@@ -7,6 +7,7 @@ import {
   MILITARY_BANDS,
   TIERED_BAND_INDEX,
   TIERED_BUILDING_IDS,
+  TRAINER_COST_MULT,
   RESOURCE_BUILDING_IDS,
   STORAGE_BUILDING_IDS,
   WARWORKS_BUILDING_IDS,
@@ -148,9 +149,22 @@ export function buildingCost(id: BuildingId, targetLevel: number): Cost {
     };
   }
   // Military: tiered trainers map levels 1/2/3 to bands 1–3 / 4–6 / 9–10.
-  const band = TIERED_BUILDING_IDS.includes(id)
-    ? MILITARY_BANDS[TIERED_BAND_INDEX[targetLevel]]
-    : MILITARY_BANDS[bandIndex(targetLevel)];
+  // Their bill rides the shared ladder times TRAINER_COST_MULT — goods and
+  // gold each on their own per-level scale, so gold is no longer pinned to
+  // GOLD_COST_SHARE of the goods.
+  if (TIERED_BUILDING_IDS.includes(id)) {
+    const band = MILITARY_BANDS[TIERED_BAND_INDEX[targetLevel]]!;
+    const base = BASE_COSTS.military * buildingCostMultiplier(targetLevel);
+    const mult = TRAINER_COST_MULT[targetLevel]!;
+    const res = base * mult.res;
+    return {
+      gold: Math.round(base * GOLD_COST_SHARE * mult.gold),
+      wood: Math.round(res * band[0]),
+      stone: Math.round(res * band[1]),
+      ore: Math.round(res * band[2]),
+    };
+  }
+  const band = MILITARY_BANDS[bandIndex(targetLevel)];
   const res = BASE_COSTS.military * buildingCostMultiplier(targetLevel);
   return split(res, band);
 }

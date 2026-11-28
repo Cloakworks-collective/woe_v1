@@ -847,7 +847,12 @@ select:focus-visible {
   padding: 6px 9px;
 }
 
-.tbl tbody tr:nth-child(even) td {
+/* Child combinators on purpose: a ReqTip inside a .tbl cell nests its own
+   little table, and the descendant form of this stripe reached into it and
+   painted parchment bands under the popover's light text (the "unreadable
+   wood row" on the siege Mend tips). The stripe belongs to THIS table's rows
+   only — a popover paints its own dark ground. */
+.tbl > tbody > tr:nth-child(even) > td {
   background: var(--panel-alt);
 }
 
@@ -2213,9 +2218,15 @@ a.repair-hint:hover {
 }
 .charter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  /* Two titles to a row — wide enough that the holder list breathes. */
+  grid-template-columns: repeat(2, 1fr);
   gap: 9px;
   margin-top: 7px;
+}
+@media (max-width: 560px) {
+  .charter-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .charter {
   position: relative;
@@ -3029,8 +3040,20 @@ a.repair-hint:hover {
   overflow-y: auto;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.55);
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s, transform 0.12s;
+  /* Closing gets a GRACE PERIOD, not an instant kill. The old shape (pointer-
+     events flipping off the moment the trigger unhovered) meant any mouse path
+     that briefly left the tip's hit area — a diagonal toward a link in the
+     popover, a pixel of dead zone between rows — closed the popover before it
+     could be reached. Now the popover stays visible and hit-testable for
+     ~0.4s after unhover; reaching it within that window re-opens it, because
+     the popover is a descendant of .tip and hovering it IS hovering the tip.
+     `visibility` (not pointer-events) gates hit-testing while hidden. */
+  visibility: hidden;
+  pointer-events: auto;
+  transition:
+    opacity 0.15s ease 0.4s,
+    transform 0.15s ease 0.4s,
+    visibility 0s linear 0.55s;
 }
 
 /* Keep edge tooltips on-screen: first-in-row anchors left, last anchors right. */
@@ -3080,8 +3103,11 @@ a.repair-hint:hover {
 .tip:hover .tip-pop,
 .tip:focus-within .tip-pop {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0);
   pointer-events: auto;
+  /* Open promptly; the delays above are for CLOSING only. */
+  transition-delay: 0s;
 }
 
 .tip:first-child:hover .tip-pop,
@@ -3419,6 +3445,58 @@ a.repair-hint:hover {
   }
   .throne-body {
     width: 100%;
+  }
+}
+
+/* ── The Charter's feature ledger (premium page) ───────────── */
+
+.prem-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 8px 0 4px;
+}
+.prem-feat {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold) 6%, transparent);
+}
+.prem-feat img {
+  flex: none;
+  margin-top: 2px;
+}
+.prem-feat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14.5px;
+}
+/* The cap chip answers "how much do I get" before the prose does. */
+.prem-cap {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--heading);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  white-space: nowrap;
+}
+.prem-feat-body {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .prem-grid {
+    grid-template-columns: 1fr;
   }
 }
 

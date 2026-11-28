@@ -89,6 +89,12 @@ export default async function AlmanacPage({ searchParams }: { searchParams: Prom
             {cat.label}
           </Link>
         ))}
+        <Link href="/almanac/costs" className="cat-tab">
+          <span className="cat-tab-icon" aria-hidden>
+            🧾
+          </span>
+          The Ledger — costs &amp; units
+        </Link>
       </nav>
 
       {/* selected category */}

@@ -63,6 +63,7 @@ import {
   setMemberRole,
   transferLeadership,
   depositToClan,
+  dischargeSpecialists,
   dischargeTroops,
   trainTroops,
   military,
@@ -376,6 +377,12 @@ function dispatch(
         put(trainTroops(player, args.type as never, args.tier as never, num(args.count)).player),
         undefined
       );
+    case "dischargeSpies":
+      return put(dischargeSpecialists(player, "spy", num(args.count)).player), undefined;
+    case "dischargeScouts":
+      return put(dischargeSpecialists(player, "scout", num(args.count)).player), undefined;
+    case "dischargeEngineers":
+      return put(dischargeSpecialists(player, "engineer", num(args.count)).player), undefined;
     case "dischargeTroops":
       return (
         put(dischargeTroops(player, args.type as never, args.tier as never, num(args.count)).player),

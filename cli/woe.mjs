@@ -150,6 +150,7 @@ function resourceBar(st) {
       (r) => `${RES_ICON[r]} ${RES_COLOR[r](fmt(e.resources[r]))}`,
     ),
     `⏳ ${brightCyan(e.actionTurns)}`,
+    ...(e.spyTurns !== undefined ? [`🗝 ${brightMagenta(e.spyTurns)}`] : []),
   ];
   console.log("  " + parts.join(dim(" │ ")));
 }
@@ -189,7 +190,7 @@ function showStatus(st) {
     `  ⚔ ${red(fmt(corps(a.footmen)))} footmen ${dim("·")} 🏹 ${green(fmt(corps(a.archers)))} archers ${dim("·")} 🐎 ${yellow(fmt(corps(a.cavalry)))} cavalry ${dim("·")} 🛠 ${cyan(fmt(a.siegeEngineers))} engineers ${dim("·")} 💰 ${magenta(fmt(mercCount))} mercs`,
   );
   console.log(
-    `  stamina ${bar(a.stamina / 100)} ${a.stamina} ${dim("·")} experience ${bar(a.experience / 100, 20, brightMagenta)} ${a.experience}`,
+    `  stamina ${bar(a.stamina / 100)} ${a.stamina} ${dim("·")} veterancy ${bar((a.veterancyPct ?? 0) / 60, 20, brightMagenta)} +${(a.veterancyPct ?? 0).toFixed(1)}%`,
   );
   console.log(`  walls: ${bold(st.walls.name)} ${st.walls.integrity < 1 ? red(`(${Math.round(st.walls.integrity * 100)}% — repair!)`) : green("(sound)")}`);
   console.log("");
@@ -396,6 +397,37 @@ function showProfile(data) {
   console.log("");
 }
 
+function showArmy(st) {
+  const a = st.army, m = a.mercenaries ?? {};
+  title();
+  console.log(head("The Army — regulars & hirelings, rank by rank"));
+  console.log(dim("  arm       tier     regulars     hired   screen"));
+  const ARMS = [["footmen", "⚔"], ["archers", "🏹"], ["cavalry", "🐎"]];
+  for (const [arm, icon] of ARMS) {
+    for (const tier of ["light", "medium", "heavy"]) {
+      const regs = a[arm]?.[tier] ?? 0;
+      const hired = m[arm]?.[tier] ?? 0;
+      if (regs + hired === 0) continue;
+      // A rank of regulars with no sellswords beside it takes the whole blow
+      // on real population — the census's red flag, told the terminal way.
+      const screen = regs === 0 ? dim("hired only")
+        : hired === 0 ? brightRed("BARE — no merc screen")
+        : green(`${hired} shield`);
+      console.log(`  ${icon} ${white(arm.padEnd(8))} ${tier.padEnd(7)} ${bold(String(fmt(regs)).padStart(9))} ${magenta(String(fmt(hired)).padStart(9))}   ${screen}`);
+    }
+  }
+  console.log("");
+  console.log(head("The Specialists"));
+  console.log(`  🛠 engineers ${bold(fmt(a.siegeEngineers))} ${dim("(+")}${magenta(fmt(m.engineers ?? 0))}${dim(" hired)")}  🗡 spies ${bold(fmt(a.spies))} ${dim("(+")}${magenta(fmt(m.spies ?? 0))}${dim(" hired)")}  👁 scouts ${bold(fmt(a.scouts))} ${dim("(+")}${magenta(fmt(m.scouts ?? 0))}${dim(" hired)")}`);
+  console.log(`  stamina ${bar(a.stamina / 100)} ${a.stamina} ${dim("·")} veterancy ${brightMagenta("+" + (a.veterancyPct ?? 0).toFixed(1) + "%")}`);
+  const gear = Object.entries(a.siegeGear ?? {}).filter(([, v]) => (v?.count ?? v) > 0);
+  const counters = Object.entries(a.siegeCounters ?? {}).filter(([, v]) => (v?.count ?? v) > 0);
+  const show = (list) => list.map(([t, v]) => `${t} ×${fmt(v?.count ?? v)}`).join(dim(" · ")) || gray("none");
+  console.log(`  🏰 train: ${show(gear)}`);
+  console.log(`  🛡 battery: ${show(counters)}`);
+  console.log("");
+}
+
 // ── Target resolution ───────────────────────────────────────────────────────
 
 async function resolveTarget(nameOrRank) {
@@ -414,6 +446,7 @@ async function resolveTarget(nameOrRank) {
 // ── Commands ────────────────────────────────────────────────────────────────
 
 const RACES = ["human", "elf", "orc", "troll", "dwarf", "gnoll"];
+const WORKER_ROLES = ["farmers", "quarrymen", "miners", "lumberjacks", "merchants", "researchers"];
 
 async function doJoin(rl, args) {
   let [name, race] = args;
@@ -432,29 +465,46 @@ async function doJoin(rl, args) {
 }
 
 const HELP = `
-  ${head("Commands")}
+  ${head("The Court")}
   ${bold("status")} ${dim("(s)")}                     the throne room — everything at a glance
+  ${bold("army")} ${dim("(a)")}                       troop disposition — every rank, screens, engines
   ${bold("buildings")} ${dim("(b)")}                  levels & next costs
   ${bold("build <id>")} ${dim("/")} ${bold("queue <id>")}        raise a building (queue = Steward ✦)
   ${bold("repair <id|walls>")}             mend a bombarded building
+
+  ${head("The People")}
+  ${bold("assign <job> <n>")} ${dim("/")} ${bold("recall <job> <n>")}   farmers|quarrymen|miners|lumberjacks|merchants|researchers
   ${bold("troop <type> <tier> <n>")}       train footman|archer|cavalry × light|medium|heavy
-  ${bold("discharge <type> <tier> <n>")}   send soldiers home (gear lost)
   ${bold("train <what> <n>")}              spies | scouts | engineers
-  ${bold("tax <pct>")} ${dim("·")} ${bold("rest")} ${dim("·")} ${bold("bank <n>")}     decrees (negative n withdraws)
-  ${bold("research [field]")}              show fields / direct the scholars
-  ${bold("rankings")} ${dim("(r)")}                   the ladder — your hunting ground
-  ${bold("battles [n]")} ${dim("·")} ${bold("profile <who>")}   the public War Ledger · one empire's record
-  ${bold("attack <who> <mode>")}           raid | siege | revenge | bombard
-  ${bold("spy <who> <op> <n>")} ${dim("·")} ${bold("scout <who>")}   ops: coffers|defences|sabotage|torch|unrest
-  ${bold("market")} ${dim("·")} ${bold("buy <res> <n>")} ${dim("·")} ${bold("sell <res> <n> <price>")}
-  ${bold("mercs <type> <tier> <n>")} ${dim("·")} ${bold("gear <type> <n>")}   black market · siege works
-  ${bold("token")} ${dim("·")} ${bold("link <token> [url]")} ${dim("·")} ${bold("join")}
-  ${bold("quit")} ${dim("(q)")}
+  ${bold("discharge <type> <tier> <n>")}   send soldiers home — or discharge <spies|scouts|engineers> <n>
+  ${bold("tax <pct>")} ${dim("·")} ${bold("rest [pts]")} ${dim("·")} ${bold("bank [res] <n>")}   decrees (negative n withdraws)
+  ${bold("research [field]")}              show all 16 fields / direct the scholars
+
+  ${head("The War")}
+  ${bold("rankings")} ${dim("(r)")} ${dim("·")} ${bold("battles [n]")} ${dim("·")} ${bold("profile <who>")}
+  ${bold("attack <who> <mode>")}           raid | castle | bombard | revenge
+  ${bold("spy <who> <op> <n> [turns]")}    ops: torch|steal|sabotage|undermine|unrest|doubt|hunt|learn
+  ${bold("scout <who> <op> <n> [turns]")}  ops: coffers|walls|army|siege|research ${dim("(extra turns = preparation)")}
+  ${bold("mercs <arm> [tier] <n>")} ${dim("·")} ${bold("dismiss <arm> [tier] <n>")}   battle line takes a tier; engineer|spy|scout don't
+  ${bold("gear <type> <n>")} ${dim("·")} ${bold("counter <type> <n>")} ${dim("·")} ${bold("mend <type>")} ${dim("·")} ${bold("scrap <type> <n>")}
+
+  ${head("The Coin")}
+  ${bold("market")} ${dim("·")} ${bold("buy <res> <n>")} ${dim("·")} ${bold("sell <res> <n> <price>")} ${dim("·")} ${bold("fence <sell|buy> <res> <n>")}
+
+  ${bold("token")} ${dim("·")} ${bold("link <token> [url]")} ${dim("·")} ${bold("join")} ${dim("·")} ${bold("quit")} ${dim("(q)")}
 `;
 
+// Short names → the engine's covert op ids. Scouts watch, spies wound; both
+// go through the one cmd:covert entry point with an agent count and optional
+// extra turns (anything above the op's minimum buys preparation).
+const SCOUT_OPS = {
+  coffers: "survey_coffers", walls: "map_walls", army: "map_army",
+  siege: "map_siege", research: "map_research",
+};
 const SPY_OPS = {
-  coffers: "survey_coffers", defences: "map_defences", sabotage: "sabotage_engines",
-  torch: "torch_stores", unrest: "incite_unrest",
+  torch: "torch_stores", steal: "steal_resources", sabotage: "sabotage_siege",
+  undermine: "sabotage_walls", unrest: "incite_unrest", doubt: "sow_doubt",
+  hunt: "assassinate_scouts", learn: "steal_research",
 };
 
 async function dispatch(rl, line) {
@@ -509,6 +559,20 @@ async function dispatch(rl, line) {
       console.log(brightGreen(`  👥 ${args[1]} ${args[0]} trained.`));
       break;
     }
+    case "assign": {
+      if (!WORKER_ROLES.includes(args[0]) || !args[1])
+        throw new Error(`assign <${WORKER_ROLES.join("|")}> <n>`);
+      await cmd("assignWorkers", { role: args[0], count: Number(args[1]) });
+      console.log(brightGreen(`  🧑‍🌾 ${args[1]} peasants put to work as ${args[0]}.`));
+      break;
+    }
+    case "recall": {
+      if (!WORKER_ROLES.includes(args[0]) || !args[1])
+        throw new Error(`recall <${WORKER_ROLES.join("|")}> <n>`);
+      await cmd("recallWorkers", { role: args[0], count: Number(args[1]) });
+      console.log(yellow(`  🧺 ${args[1]} ${args[0]} recalled to idleness.`));
+      break;
+    }
     case "troop":
     case "equip": {
       if (args.length < 3) throw new Error("troop <footman|archer|cavalry> <light|medium|heavy> <n>");
@@ -518,7 +582,15 @@ async function dispatch(rl, line) {
       break;
     }
     case "discharge": {
-      if (args.length < 3) throw new Error("discharge <footman|archer|cavalry> <light|medium|heavy> <n>");
+      // Specialists come as `discharge spies 5` — no tier, their own command.
+      const special = { spies: "dischargeSpies", scouts: "dischargeScouts", engineers: "dischargeEngineers" };
+      if (special[args[0]]) {
+        if (!args[1]) throw new Error(`discharge ${args[0]} <n>`);
+        await cmd(special[args[0]], { count: Number(args[1]) });
+        console.log(brightGreen(`  🏡 ${args[1]} ${args[0]} return to the peasantry (training gold is spent).`));
+        break;
+      }
+      if (args.length < 3) throw new Error("discharge <footman|archer|cavalry> <light|medium|heavy> <n> — or discharge <spies|scouts|engineers> <n>");
       await cmd("dischargeTroops", { type: args[0], tier: args[1], count: Number(args[2]) });
       const plural = { footman: "footmen", archer: "archers", cavalry: "cavalry" }[args[0]] ?? args[0];
       console.log(brightGreen(`  🏡 ${args[2]} ${args[1]} ${plural} sent home to civilian life.`));
@@ -530,20 +602,44 @@ async function dispatch(rl, line) {
       console.log(yellow(`  📜 Decreed: the tax stands at ${args[0]}%.`));
       break;
     }
-    case "rest": await cmd("rest"); console.log(green("  😴 The army rests (+20 stamina).")); break;
+    case "rest": {
+      const pts = Math.max(1, Number(args[0]) || 1);
+      await cmd("rest", { points: pts });
+      console.log(green(`  😴 The army rests: +${pts} stamina (paid in food, not turns).`));
+      break;
+    }
     case "bank": {
-      await cmd("bank", { amount: Number(args[0]) });
-      console.log(RES_COLOR.gold(`  🏦 ${Number(args[0]) >= 0 ? "Deposited" : "Withdrew"} ${fmt(Math.abs(Number(args[0])))} gold.`));
+      // `bank 5000` vaults gold; `bank wood 5000` vaults a resource. Negative
+      // amounts withdraw, either way.
+      const isRes = ["food", "wood", "stone", "ore"].includes(args[0]);
+      const amount = Number(isRes ? args[1] : args[0]);
+      if (!Number.isFinite(amount)) throw new Error("bank <n> — or bank <food|wood|stone|ore> <n> (negative withdraws)");
+      if (isRes) {
+        await cmd("bankRes", { what: args[0], amount });
+        console.log(RES_COLOR[args[0]](`  🏦 ${amount >= 0 ? "Vaulted" : "Withdrew"} ${fmt(Math.abs(amount))} ${args[0]}.`));
+      } else {
+        await cmd("bank", { amount });
+        console.log(RES_COLOR.gold(`  🏦 ${amount >= 0 ? "Deposited" : "Withdrew"} ${fmt(Math.abs(amount))} gold.`));
+      }
       break;
     }
     case "research": {
       const st = await get("/api/state");
       if (!args[0]) {
         console.log(head(`The Collegium — +${st.research.ratePerTurn} RP/turn`));
-        for (const [f, lvl] of Object.entries({ crop_rotation: 0, forestry: 0, masonry: 0, deep_smelting: 0, tradecraft: 0, pathfinding: 0, art_of_war: 0, shieldcraft: 0, siegecraft: 0, statecraft: 0 })) {
-          const cur = st.research.levels[f] ?? lvl;
+        // The known catalog, merged with whatever fields the server reports —
+        // a field added in a future age shows up here without a CLI release.
+        const KNOWN = [
+          "crop_rotation", "forestry", "masonry", "deep_smelting", "tradecraft",
+          "pathfinding", "art_of_war", "shieldcraft", "siegecraft", "medicine",
+          "free_companies", "statecraft", "granarycraft", "kings_roads",
+          "merchants_charter", "scholarship",
+        ];
+        const fields = [...new Set([...KNOWN, ...Object.keys(st.research.levels ?? {}), ...Object.keys(st.research.banked ?? {})])];
+        for (const f of fields) {
+          const cur = st.research.levels[f] ?? 0;
           const active = st.research.activeField === f;
-          console.log(`  ${active ? brightCyan("⚗") : " "} ${(active ? brightCyan : white)(f.padEnd(14))} ${bar(cur / 5, 10, brightMagenta)} ${cur}/5 ${dim(`banked ${fmt(st.research.banked[f] ?? 0)}`)}`);
+          console.log(`  ${active ? brightCyan("⚗") : " "} ${(active ? brightCyan : white)(f.padEnd(18))} ${bar(cur / 5, 10, brightMagenta)} ${cur}/5 ${dim(`banked ${fmt(st.research.banked[f] ?? 0)}`)}`);
         }
         console.log(dim("  research <field> directs the scholars.\n"));
       } else {
@@ -552,6 +648,7 @@ async function dispatch(rl, line) {
       }
       break;
     }
+    case "army": case "troops": case "a": showArmy(await get("/api/state")); break;
     case "rankings": case "r": showRankings(await get("/api/rankings")); break;
     case "battles": {
       const n = Math.min(100, Math.max(1, Number(args[0]) || 25));
@@ -566,9 +663,10 @@ async function dispatch(rl, line) {
       break;
     }
     case "attack": {
-      if (args.length < 2) throw new Error("attack <empire|#rank> <raid|siege|revenge|bombard>");
+      if (args.length < 2) throw new Error("attack <empire|#rank> <raid|castle|bombard|revenge>");
       const target = await resolveTarget(args[0]);
-      const mode = args[1].toLowerCase();
+      // The web UI says "castle attack"; the engine's mode is "siege". Both work.
+      const mode = { castle: "siege" }[args[1].toLowerCase()] ?? args[1].toLowerCase();
       console.log(dim(`  Marching on ${target.name} (#${target.rank}, score ${fmt(target.score)})…`));
       const res = await cmd("attack", { targetId: target.id, mode });
       if (res.battleId) {
@@ -580,17 +678,24 @@ async function dispatch(rl, line) {
       break;
     }
     case "spy": {
-      if (args.length < 3) throw new Error(`spy <empire> <${Object.keys(SPY_OPS).join("|")}> <spies>`);
+      if (args.length < 3) throw new Error(`spy <empire> <${Object.keys(SPY_OPS).join("|")}> <agents> [turns]`);
       const target = await resolveTarget(args[0]);
       const op = SPY_OPS[args[1]] ?? args[1];
-      const res = await cmd("spy", { targetId: target.id, op, spies: Number(args[2]) });
+      const res = await cmd("covert", {
+        targetId: target.id, op, agents: Number(args[2]),
+        ...(args[3] ? { turns: Number(args[3]) } : {}),
+      });
       console.log(brightMagenta(`  🗡 ${res.message}`));
       break;
     }
     case "scout": {
-      if (!args[0]) throw new Error("scout <empire>");
+      if (args.length < 3) throw new Error(`scout <empire> <${Object.keys(SCOUT_OPS).join("|")}> <scouts> [turns]`);
       const target = await resolveTarget(args[0]);
-      const res = await cmd("scout", { targetId: target.id });
+      const op = SCOUT_OPS[args[1]] ?? args[1];
+      const res = await cmd("covert", {
+        targetId: target.id, op, agents: Number(args[2]),
+        ...(args[3] ? { turns: Number(args[3]) } : {}),
+      });
       console.log(brightCyan(`  👁 ${res.message}`));
       break;
     }
@@ -608,15 +713,59 @@ async function dispatch(rl, line) {
       break;
     }
     case "mercs": {
-      if (args.length < 3) throw new Error("mercs <footman|archer|cavalry> <light|medium|heavy> <n>");
-      await cmd("buyMercs", { type: args[0], tier: args[1], count: Number(args[2]) });
-      console.log(magenta(`  💰 ${args[2]} ${args[1]} ${args[0]} sellswords join (they die first; feed them gold).`));
+      // Battle line takes a tier; specialists (engineer|spy|scout) don't —
+      // `mercs spy 5` hires five hired knives on top of your own caps.
+      const [type, a1, a2] = args;
+      const specialist = ["engineer", "spy", "scout"].includes(type);
+      const tier = specialist ? "light" : a1;
+      const n = specialist ? Number(a1) : Number(a2);
+      if (!type || !Number.isFinite(n) || (!specialist && !a2))
+        throw new Error("mercs <footman|archer|cavalry> <light|medium|heavy> <n> — or mercs <engineer|spy|scout> <n>");
+      await cmd("buyMercs", { type, tier, count: n });
+      console.log(magenta(`  💰 ${n} hired ${type}${specialist ? "s" : ` (${tier})`} join (they die first; feed them gold).`));
+      break;
+    }
+    case "dismiss": {
+      const [type, a1, a2] = args;
+      const specialist = ["engineer", "spy", "scout"].includes(type);
+      const tier = specialist ? "light" : a1;
+      const n = specialist ? Number(a1) : Number(a2);
+      if (!type || !Number.isFinite(n) || (!specialist && !a2))
+        throw new Error("dismiss <footman|archer|cavalry> <light|medium|heavy> <n> — or dismiss <engineer|spy|scout> <n>");
+      await cmd("dismissMercs", { type, tier, count: n });
+      console.log(yellow(`  👋 ${n} hired ${type}${specialist ? "s" : ""} paid off — the bed is freed, the gold is gone.`));
       break;
     }
     case "gear": {
-      if (args.length < 2) throw new Error("gear <ropes|ladders|rams|ballistae|trebuchets> <n>");
+      if (args.length < 2) throw new Error("gear <ropes|ladders|rams|ballistae|siege_towers|trebuchets> <n>");
       await cmd("buySiegeGear", { type: args[0], count: Number(args[1]) });
-      console.log(cyan(`  🏹 ${args[1]} ${args[0]} forged in the War Foundry.`));
+      console.log(cyan(`  🏹 ${args[1]} ${args[0]} forged in the Engine Yard.`));
+      break;
+    }
+    case "counter": {
+      if (args.length < 2) throw new Error("counter <billhooks|forkpoles|boiling_oil|hoardings|fire_pots|counter_engine> <n>");
+      await cmd("buySiegeCounter", { type: args[0], count: Number(args[1]) });
+      console.log(cyan(`  🛡 ${args[1]} ${args[0].replace(/_/g, " ")} raised on the ramparts.`));
+      break;
+    }
+    case "mend": {
+      if (!args[0]) throw new Error("mend <engine-or-counter type> — restores the whole type to full");
+      await cmd("repairSiege", { type: args[0] });
+      console.log(brightGreen(`  🔧 The ${args[0].replace(/_/g, " ")} are mended to full condition.`));
+      break;
+    }
+    case "scrap": {
+      if (args.length < 2) throw new Error("scrap <type> <n> — the fence pays half the build cost");
+      await cmd("sellSiege", { type: args[0], count: Number(args[1]) });
+      console.log(yellow(`  ⚒ ${args[1]} ${args[0].replace(/_/g, " ")} broken up for salvage.`));
+      break;
+    }
+    case "fence": {
+      const [dir, res, n] = args;
+      if (!["sell", "buy"].includes(dir) || !res || !n)
+        throw new Error("fence <sell|buy> <food|wood|stone|ore> <n> — instant, at the fence's price");
+      const res2 = await cmd(dir === "sell" ? "blackMarketSell" : "blackMarketBuy", { resource: res, amount: Number(n) });
+      console.log(yellow(`  🕯 ${res2.message ?? "Done."}`));
       break;
     }
     case "quit": case "q": case "exit": return "quit";

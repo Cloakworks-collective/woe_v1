@@ -680,3 +680,14 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--wb-line);
 }
+/* ── The Quartermaster's Ledger (/almanac/costs) ─────────────────────────── */
+/* Section heads between table groups — the ledger is one long page, and these
+   are its chapter marks. */
+.ledger-head {
+  margin: 26px 0 4px;
+  font: 700 21px var(--font-heading, Georgia), Georgia, serif;
+  letter-spacing: 0.3px;
+}
+.ledger-head:first-child {
+  margin-top: 0;
+}

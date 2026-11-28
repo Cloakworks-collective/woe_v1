@@ -25,7 +25,7 @@ type Row = {
  */
 export function Census({ player: p }: { player: Player }) {
   const civilianRows: Row[] = [
-    { key: "idle", glyph: "🧍", label: "Idle peasants", count: p.idlePeasants, muted: p.idlePeasants === 0 },
+    { key: "idle", art: "workers/idle", label: "Idle peasants", count: p.idlePeasants, muted: p.idlePeasants === 0 },
     { key: "farmers", art: "workers/farmers", label: "Farmers", count: p.workers.farmers },
     { key: "quarrymen", art: "workers/quarrymen", label: "Quarrymen", count: p.workers.quarrymen },
     { key: "miners", art: "workers/miners", label: "Miners", count: p.workers.miners },

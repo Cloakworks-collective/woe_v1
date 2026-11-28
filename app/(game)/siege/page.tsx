@@ -566,9 +566,9 @@ export default async function SiegePage({
                           heading={`Mend ${row.name}`}
                           body="Restores the whole type to full condition. Cost scales with the damage taken."
                           rows={[
-                            { icon: "gold" as ResKind, label: "Gold", need: mend.gold, have: p.gold },
-                            { icon: "wood" as ResKind, label: "Wood", need: mend.wood, have: p.resources.wood },
-                            { icon: "ore" as ResKind, label: "Ore", need: mend.ore, have: p.resources.ore },
+                            { icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: mend.gold, have: p.gold },
+                            { icon: <ResIcon kind="wood" size={16} />, label: "Wood", need: mend.wood, have: p.resources.wood },
+                            { icon: <ResIcon kind="ore" size={16} />, label: "Ore", need: mend.ore, have: p.resources.ore },
                           ]}
                           disabledReason={!worn ? "These are sound — nothing to mend." : undefined}
                         >

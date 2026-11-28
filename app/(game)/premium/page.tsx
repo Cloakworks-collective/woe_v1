@@ -1,3 +1,4 @@
+import { Art } from "@/components/Art";
 import { LearnLink } from "@/components/LearnLink";
 import { Flash } from "@/components/Flash";
 import { Panel } from "@/components/Panel";
@@ -40,6 +41,34 @@ function CharterCard() {
   );
 }
 
+/** One entry of the feature ledger. */
+function Feature({
+  art,
+  race,
+  name,
+  cap,
+  children,
+}: {
+  art: string;
+  race?: string;
+  name: string;
+  cap: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="prem-feat">
+      <Art path={art} race={race} size={56} title={name} />
+      <div>
+        <div className="prem-feat-head">
+          <b>{name}</b>
+          <span className="prem-cap">{cap}</span>
+        </div>
+        <p className="prem-feat-body">{children}</p>
+      </div>
+    </div>
+  );
+}
+
 export default async function PremiumPage({
   searchParams,
 }: {
@@ -64,33 +93,48 @@ export default async function PremiumPage({
       <Panel title="👑 The Royal Charter — premium">
         <p style={{ fontSize: 14.5 }}>
           For {price} <b>an age</b>, the Royal Charter places <b>the Steward</b> in your court — a
-          tireless officer who works every turn, even while you sleep. When the era turns and the
-          world is made anew, every crown starts uncharted again:
+          tireless officer who works every turn, even while you sleep. Everything he does is a
+          command you could give yourself, by hand, for free — what the Charter buys is{" "}
+          <b>not having to be at the keyboard</b>.
         </p>
-        <ul style={{ fontSize: 14.5, margin: "6px 0 6px 18px" }}>
-          <li>
-            <b>Build queue</b> — line up to {WORK_QUEUE_CAP} constructions on the Buildings page;
-            each is raised the moment the treasury can pay for it.
-          </li>
-          <li>
-            <b>Research queue</b> — chart a course of up to {WORK_QUEUE_CAP} levels in the
-            Collegium; the scholars move to the next field the instant a level completes, and the
-            switch costs you nothing because you declared it in advance.
-          </li>
-          <li>
-            <b>Standing orders</b> — intelligent commands: <i>“once the Drill Yard is built, train
-            1,000 light footmen”</i>, <i>“when gold reaches 50,000, raise the walls”</i>. The Steward
-            executes them the moment conditions are met, paying as resources allow.
-          </li>
-          <li>
-            <b>Auto-banking</b> — every turn the Steward vaults your goods into their storage
-            buildings, up to capacity. Free rulers must bank by hand; yours is never left in the
-            open for raiders.
-          </li>
-        </ul>
-        <p style={{ fontSize: 13.5, color: "var(--ink-soft)" }}>
-          All Steward actions are the same instant commands you could give yourself — the Charter
-          buys attention, never power. No stat, troop, or resource advantages, ever.
+
+        <div className="prem-grid">
+          <Feature art="buildings/masons_yard" name="Build queue" cap={`${WORK_QUEUE_CAP} deep`}>
+            Line up constructions on the <a href="/buildings">Buildings</a> page, beside the
+            structure itself. Each is raised the moment the treasury can pay for it — no sitting up
+            for the last coin.
+          </Feature>
+
+          <Feature art="buildings/collegium" name="Research queue" cap={`${WORK_QUEUE_CAP} deep`}>
+            Chart a course of levels in the <a href="/research">Collegium</a>. The scholars move to
+            the next field the instant a level completes — and the switch costs nothing, because
+            you declared it in advance.
+          </Feature>
+
+          <Feature art="buildings/drill_yard" name="Standing orders" cap={`${STEWARD_QUEUE_CAP} orders`}>
+            Intelligent “once X, do Y” commands. Watch for a building or research level, a gold
+            mark, or a resource stock — then train troops of any arm and tier (in batches, as room
+            and gold allow), train spies, scouts or siege engineers, raise a building, or set the
+            tax rate. Fired the moment the condition is met.
+          </Feature>
+
+          <Feature art="buildings/counting_house" name="Auto-banking" cap="every turn">
+            The Steward vaults your goods into their storage buildings each turn, up to capacity.
+            Free rulers must bank by hand — yours is never left in the open for the first raider
+            who rides past.
+          </Feature>
+
+          <Feature art="advisors/economic" race={p.race} name="The Steward’s chamber" cap="one page">
+            <a href="/steward">One desk</a> showing everything the Steward is doing — both queues
+            and every standing order, cancellable in place. The same lists also appear beside the
+            work itself on the Buildings and Collegium pages.
+          </Feature>
+        </div>
+
+        <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 8 }}>
+          <b>The Charter buys attention, never power.</b> No stat, troop, or resource advantages,
+          ever. It lasts until the era turns — when the world is made anew, every crown starts
+          uncharted again.
         </p>
       </Panel>
 

@@ -183,12 +183,33 @@ export function cloneWorld(world: World): World {
   return copy;
 }
 
+/**
+ * Every Supabase read must actually reach Supabase.
+ *
+ * Inside a Server Component render, React memoizes identical GET `fetch`es for
+ * the life of the request — and the world read is the same URL every time. So
+ * a `commitWithRetry` that lost its compare-and-swap would "reload", be handed
+ * the same stale row from the memo, and lose again at the same version until
+ * its attempts ran out ("version N was overtaken" on a page load). React skips
+ * the memo for any request carrying an AbortSignal, so we always carry one;
+ * `no-store` keeps Next's data cache out of it as well.
+ */
+const unmemoizedFetch: typeof fetch = (input, init) =>
+  fetch(input, {
+    ...init,
+    cache: "no-store",
+    signal: init?.signal ?? new AbortController().signal,
+  });
+
 function supabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   if (!g.__woeSb) {
-    g.__woeSb = createClient(url, key, { auth: { persistSession: false } });
+    g.__woeSb = createClient(url, key, {
+      auth: { persistSession: false },
+      global: { fetch: unmemoizedFetch },
+    });
   }
   return g.__woeSb;
 }

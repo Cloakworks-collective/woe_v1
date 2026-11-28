@@ -224,13 +224,13 @@ resourceCost(level) = baseCost × 1.5^(level − 1)   // split by ratio table
 goldCost(level)     = 0.5 × resourceCost(level)    // gold always required
 ```
 
-**baseCost values** — calibrated so the starting purse (5,000 gold + 1,000
+**baseCost values** — calibrated so the starting purse (5,000 gold + 2,000
 each resource, `architecture.md`) buys **2–3 entry-level buildings**:
 
 | Category                        | baseCost (resources) | Level-1 example (gold + wood / stone) |
 |---------------------------------|----------------------|------------------------------------|
 | Civilian (levelled)             | 800                  | 400g + 480 wood / 320 stone        |
-| Military (levelled/tiered)      | 1,200                | 600g + 540 wood / 660 stone        |
+| Military (levelled/tiered)      | 1,200                | see trainer multipliers below      |
 | Hearthstead (per instance)      | 300                  | 150g + 180 wood / 120 stone        |
 | Muster Hall (per instance)      | 500                  | 250g + 225 wood / 275 stone        |
 
@@ -239,6 +239,17 @@ third build waits on production. Working as intended.)
 
 Counted buildings (Hearthstead, Muster Hall) have a flat per-instance cost
 using the level 1–3 ratio of their category.
+
+**Tiered trainers are priced apart** (`TRAINER_COST_MULT`, 2026-08-17). The
+Drill Yard, Fletcher's Range and Knights' Stables ride the shared military
+ladder times a per-level multiplier — goods and gold each on their own scale,
+so a tier gate costs more than the first batch of troops it unlocks:
+
+| Level | Goods mult | Gold mult | Bill (gold + wood / stone / ore)          |
+|-------|-----------|-----------|--------------------------------------------|
+| 1     | ×100      | ×200      | 120,000g + 66,000 / 54,000 / 0             |
+| 2     | ×240      | ×750      | 675,000g + 129,600 / 302,400 / 0           |
+| 3     | ×300      | ×900      | 1,215,000g + 121,500 / 445,500 / 243,000   |
 
 **All construction and upgrades are instant** — pay the cost, get the level.
 There are no build timers or queues; pacing comes entirely from resource

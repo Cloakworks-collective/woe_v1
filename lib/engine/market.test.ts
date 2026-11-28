@@ -71,7 +71,7 @@ describe("the Grand Bazaar", () => {
     const { buyer: b2, orders: left, fills, totalCost } = buyFromMarket(buyer, orders, "wood", 500);
     expect(fills.map((f) => f.orderId)).toEqual(["b", "c"]); // 300 @2, 200 @3
     expect(totalCost).toBe(300 * 2 + 200 * 3);
-    expect(b2.resources.wood).toBe(1000 + 500);
+    expect(b2.resources.wood).toBe(2000 + 500);
     expect(left.find((o) => o.id === "c")!.remaining).toBe(100);
     expect(marketPrice(left, "wood")).toBe(3); // the cheap end was eaten
   });
@@ -172,7 +172,7 @@ describe("the Grand Bazaar", () => {
 
     const bought = blackMarketBuy(sold.player, "food", 50);
     expect(bought.cost).toBe(50 * BLACK_MARKET.BUY_PRICE);
-    expect(bought.player.resources.food).toBe(1000 + 50);
+    expect(bought.player.resources.food).toBe(2000 + 50);
 
     // The spread is the safety argument: a round trip through the fence always
     // loses money, so there is no arbitrage loop to farm.

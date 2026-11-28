@@ -11,7 +11,9 @@ import { mercTotal, type Player } from "./types";
 
 function lord(): Player {
   const p = newEmpire({ id: "L", name: "Lord", race: "human" });
-  p.gold = 1_000_000;
+  // 20 hired crews alone are 840k now (42,000 each) — the purse must carry
+  // crews, knives and rangers in one test.
+  p.gold = 2_000_000;
   p.buildings = {
     ...p.buildings,
     drill_yard: 3,
@@ -38,8 +40,8 @@ describe("Free Companies actually cuts the price", () => {
 
     const a = hireMercenaries(plain, "footman", "light", 10).player;
     const b = hireMercenaries(studied, "footman", "light", 10).player;
-    const paidPlain = 1_000_000 - a.gold;
-    const paidStudied = 1_000_000 - b.gold;
+    const paidPlain = 2_000_000 - a.gold;
+    const paidStudied = 2_000_000 - b.gold;
 
     expect(paidStudied).toBeLessThan(paidPlain);
     // −10%/level, so a maxed field is half off.

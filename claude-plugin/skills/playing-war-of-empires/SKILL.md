@@ -50,18 +50,34 @@ Military: `trainTroops {type: footman|archer|cavalry, tier: light|medium|
 heavy, count}` trains peasants straight into the unit (no warrior step; tier N
 needs trainer N + Forge N + a free Muster Hall slot) · `dischargeTroops {type,
 tier, count}` sends them home (gear lost; needs a free Hearthstead bed) ·
-`trainSpies/trainScouts/trainEngineers {count}` · `buyMercs {type, tier,
-count}` hires typed/tiered sellswords (same buildings as regulars; gold only;
-die first; ≤25% of the regular army) · `buySiegeGear {type: ropes|ladders|
-rams|ballistae|trebuchets, count}`
+`trainSpies/trainScouts/trainEngineers {count}` ·
+`dischargeSpies/dischargeScouts/dischargeEngineers {count}` release
+specialists back to the peasantry (engineers need a free Hearthstead bed) ·
+`assignWorkers/recallWorkers {role, count}` (farmers|quarrymen|miners|
+lumberjacks|merchants|researchers) · `buyMercs {type, tier, count}` hires
+typed/tiered sellswords — type may also be engineer|spy|scout (tier "light");
+gold only; die first; capped against your own of the same arm ·
+`dismissMercs {type, tier, count}` · `buySiegeGear {type: ropes|ladders|rams|
+ballistae|siege_towers|trebuchets, count}` · `buySiegeCounter {type:
+billhooks|forkpoles|boiling_oil|hoardings|fire_pots|counter_engine, count}` ·
+`repairSiege {type}` mends a whole type · `sellSiege {type, count}`
 
 War: `attack {targetId, mode: raid|siege|revenge|bombard}` (response carries
-`battleId`) · `spy {targetId, op, spies}` (ops: survey_coffers, map_defences,
-sabotage_engines, torch_stores, incite_unrest) · `scout {targetId}`
+`battleId`; "siege" is the web UI's *castle attack*) · the shadow war is ONE
+command: `covert {targetId, op, agents, turns?}` — extra turns above the op's
+minimum buy preparation (multiplies the take, capped). Scout ops (overt, never
+intercepted): survey_coffers, map_walls, map_army, map_siege, map_research.
+Spy ops (covert, interceptable, named if caught): torch_stores,
+steal_resources, sabotage_siege, sabotage_walls, incite_unrest, sow_doubt,
+assassinate_scouts, steal_research. Both arms spend from the SAME spy-turn
+pool (`economy.spyTurns` in /api/state) — hired agents are sent over the wall
+first, and your regulars count double.
 
-Research: `setResearch {field}` (crop_rotation, forestry, masonry,
-deep_smelting, tradecraft, pathfinding, art_of_war, shieldcraft, siegecraft,
-statecraft)
+Research: `setResearch {field}` — 16 fields: crop_rotation, forestry,
+masonry, deep_smelting, tradecraft, pathfinding, art_of_war, shieldcraft,
+siegecraft, medicine, free_companies, statecraft, granarycraft, kings_roads,
+merchants_charter, scholarship. Switching away halves the old field's banked
+progress (Scholarship reduces the penalty).
 
 Market: `marketBuy {resource, amount}` · `marketPost {resource, amount,
 price}` · `marketCancel {orderId}`
@@ -90,8 +106,9 @@ it's always player-readable.
   capacity ahead of growth.
 - **Tiers**: trainer level N + Forge level N unlock light/medium/heavy.
   Heavy ≈ 3× light power, one barracks slot either way.
-- **Action turns**: +2/turn, cap 500. Attacks cost 10, spy 5, scout 2,
-  rest 5.
+- **Action turns**: +2/turn, cap 500; attacks spend them. The shadow war
+  runs on its own scarcer pool of SPY TURNS (cap 200) — covert ops price by
+  agents sent, and rest is paid in food, not turns.
 - **Attack modes**: **raid** = open-field, steals 25% of resources outside
   storage (never gold) · **siege** = walls + full assault, steals unbanked
   gold + unstored goods · **revenge** = kills troops, no loot, only within

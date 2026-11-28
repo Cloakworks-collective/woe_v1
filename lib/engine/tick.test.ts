@@ -24,7 +24,7 @@ describe("turn tick", () => {
   it("deducts food upkeep before production (0.1 × pop)", () => {
     const { player } = processTurnTick(fresh());
     // 80 civilians + 20 footmen = 100 pop → 10 food
-    expect(player.resources.food).toBe(990);
+    expect(player.resources.food).toBe(1990);
   });
 
   it("output scales with building level and is UNCAPPED by slots (10×level per worker)", () => {
@@ -37,7 +37,7 @@ describe("turn tick", () => {
     // to 187 (stocks are whole; see ROUNDING in tick.ts). Upkeep taken first:
     // 10 for the people, plus 30 workers × 5 rations = 160.
     expect(workerOutputAtLevel(1)).toBe(10);
-    expect(player.resources.food).toBe(1000 - 160 + 187);
+    expect(player.resources.food).toBe(2000 - 160 + 187);
   });
 
   it("a bombarded production building yields proportionally less", () => {
@@ -49,7 +49,7 @@ describe("turn tick", () => {
     const { player } = processTurnTick(p);
     // 20 × (10 × 1 × 0.5 tax) × 0.5 integrity × 1.25 human = 62.5 → floored to
     // 62, minus upkeep 10 + 20 workers × 5 = 110.
-    expect(player.resources.food).toBe(1000 - 110 + 62);
+    expect(player.resources.food).toBe(2000 - 110 + 62);
   });
 
   it("a cracked Collegium banks research slower", () => {
@@ -98,7 +98,7 @@ describe("turn tick", () => {
     const { player } = processTurnTick(p);
     // 20 × (10 × 2 level × 0.5 tax) × 1.25 human = 250 food, minus upkeep
     // 12 + 20 workers × 5 = 112 — statecraft multiplies none of it.
-    expect(player.resources.food).toBe(1000 - 112 + 250);
+    expect(player.resources.food).toBe(2000 - 112 + 250);
   });
 
   it("the granary vault feeds the people when loose food runs dry", () => {
@@ -115,11 +115,11 @@ describe("turn tick", () => {
     const p = fresh();
     p.premium = true;
     const { player } = processTurnTick(p);
-    // Food: 1000 − 10 upkeep = 990 loose, then vaulted. Wood: all 1000 vaulted.
+    // Food: 2000 − 10 upkeep = 1990 loose, then vaulted. Wood: all 2000 vaulted.
     expect(player.resources.food).toBe(0);
-    expect(player.bankedResources!.food).toBe(990);
+    expect(player.bankedResources!.food).toBe(1990);
     expect(player.resources.wood).toBe(0);
-    expect(player.bankedResources!.wood).toBe(1000);
+    expect(player.bankedResources!.wood).toBe(2000);
   });
 
   it("starves at 0 food: no tax, no production, flag set, event emitted", () => {

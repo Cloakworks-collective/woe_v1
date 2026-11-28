@@ -37,7 +37,9 @@ export const NEWCOMER_SHIELD_HOURS = 72; // hours
 /** What every new banner begins with (lib/engine/newEmpire.ts). */
 export const START = {
   GOLD: 5000, // gold
-  RESOURCES_EACH: 1000, // food/wood/stone/ore, each
+  /** Doubled 2026-08-17 alongside PRODUCER_COST — the opening keeps its old
+   *  shape: the first producer consumes the whole starting wood+stone pile. */
+  RESOURCES_EACH: 2000, // food/wood/stone/ore, each
   IDLE_PEASANTS: 80,
   LIGHT_FOOTMEN: 20, // total starting pop = peasants + footmen = 100
   STAMINA: 100,
@@ -309,7 +311,7 @@ export const MERC_PRICE_BY_ARM = {
   footman: 600, // 100 raised
   archer: 900, // 150
   cavalry: 1440, // 240
-  engineer: 1200, // 200
+  engineer: 42000, // 7,000
   // Held at MERC_PRICE_MULTIPLE × the raised cost, which mercenaryPricing.test
   // enforces. When spies went to 5,000 and rangers to 3,000 these had to follow,
   // or hiring a knife would have been cheaper than training one — and there
@@ -397,11 +399,13 @@ export const STORAGE_COST = {
  * last two or three levels are arithmetic nobody can complete — not a hard
  * choice, an impossible one.
  *
- * Doubling the base instead buys the same weight without that cost: a level-1
- * producer is a real building at 2,200 goods rather than pocket change at 800.
+ * Doubling the base instead buys the same weight without that cost — and the
+ * 2026-08-17 pass doubled it AGAIN, everything including gold: a level-1
+ * producer is a real building at 4,400 goods + 4,000 gold rather than pocket
+ * change at 800.
  */
 export const PRODUCER_COST = {
-  BASE: { gold: 2000, wood: 1000, stone: 1000, ore: 200 },
+  BASE: { gold: 4000, wood: 2000, stone: 2000, ore: 400 },
   RATE: 2.0,
 } as const;
 
@@ -476,6 +480,22 @@ export const MILITARY_BANDS: RatioBand[] = [
 
 /** Tiered trainers (3 levels): which cost band each tier level uses. */
 export const TIERED_BAND_INDEX: Record<number, number> = { 1: 0, 2: 1, 3: 3 };
+
+/**
+ * Tiered trainers (Drill Yard, Fletcher's Range, Knights' Stables) — priced
+ * apart in the 2026-08-17 pass. On the shared military ladder a tier gate cost
+ * less than the first batch of troops it unlocked (1,200 goods and 600 gold for
+ * level 1); these multiply that ladder per level, gold on its own steeper
+ * scale, so unlocking an arm's next tier is a real campaign decision:
+ * level 1 ≈ 120k goods + 120k gold, level 2 ≈ 432k + 675k, and level 3 —
+ * the heavy tier of an arm — ≈ 810k goods + 1.215M gold (raised again
+ * 2026-08-17: levels 2–3 goods ×2, gold ×3 on top of the first pass).
+ */
+export const TRAINER_COST_MULT: Record<number, { res: number; gold: number }> = {
+  1: { res: 100, gold: 200 },
+  2: { res: 240, gold: 750 },
+  3: { res: 300, gold: 900 },
+};
 
 /**
  * THE WALLS — priced apart from every other structure, on purpose.
@@ -687,7 +707,11 @@ export const TRAINING_COSTS = {
   footman: { gold: 100, wood: 20, stone: 0, ore: 90 }, // muster + sword, shield, mail
   archer: { gold: 150, wood: 50, stone: 0, ore: 55 }, // muster + arrowheads + bow
   cavalry: { gold: 240, wood: 30, stone: 0, ore: 100 }, // muster + barding, lance, blade
-  siegeEngineer: { gold: 200, wood: 0, stone: 0, ore: 0 },
+  // 7,000 as of 2026-08-17 — a crew is a specialist, not a levy. Priced in the
+  // spy/scout band rather than the footman band: engineers gate the entire
+  // siege game, and the engines themselves are cheap on purpose (the cost of a
+  // siege park is the CREWS, not the timber).
+  siegeEngineer: { gold: 7000, wood: 0, stone: 0, ore: 0 },
   // The shadow war is a SPECIALIST'S game, and the price says so. A spy or a
   // ranger costs no timber, no ore and no barracks bed — only coin and a head of
   // population — so gold is the only dial that can make an intelligence service
@@ -868,15 +892,16 @@ export const LODGE_COST = {
  * levels out of anyone who was not already winning.
  */
 export const WARWORKS_COST = {
-  BASE: { gold: 10000, wood: 1000, stone: 1000, ore: 3000 },
+  BASE: { gold: 20000, wood: 2000, stone: 2000, ore: 6000 },
   RATE: LODGE_COST.RATE,
 } as const;
 
 /**
  * THE WAR FOUNDRY — the siege ladder, off the shared military path.
  *
- * The dearest ENTRY of any building in the game (15,000 gold, 8,000 goods) on
- * the gentlest rate. That shape is the point: on the shared ladder the whole
+ * The dearest ENTRY of any building on a LEVELLED ladder for its time (15,000
+ * gold, 8,000 goods) on the gentlest rate — the 2026-08 trainer repricing has
+ * since passed it, but the shape still holds. That shape is the point: on the shared ladder the whole
  * ten-level ladder came to 135,998 goods — less than a level-6 wall — so every
  * gate on an empire's offensive capability was nearly free. A Trebuchet, the
  * engine that breaches a Citadel, was unlocked by a 30,754-goods building.

@@ -85,6 +85,7 @@ export async function GET(req: NextRequest) {
       },
       productionPerTurn: productionRates(p),
       actionTurns: p.turnsAvailable,
+      spyTurns: p.spyTurnsAvailable,
     },
     army: { ...p.army, stamina: p.army.stamina, veterancyPct: veterancyBonus(p.army.experiencePoints) * 100 },
     buildings: [

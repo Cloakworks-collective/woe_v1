@@ -1,12 +1,15 @@
 {
-  "name": "war-of-empires",
-  "description": "War of Empires — play the persistent multiplayer strategy game from Claude Code.",
+  "name": "woe",
   "owner": { "name": "Saurav Dhar" },
+  "metadata": {
+    "description": "War of Empires — play the persistent multiplayer strategy game from inside Claude Code",
+    "version": "0.1.0"
+  },
   "plugins": [
     {
       "name": "woe",
       "source": "./claude-plugin",
-      "description": "Play War of Empires from Claude Code — /woe founds an empire, shows your court in ASCII, and wages war over the same backend as the web UI."
+      "description": "The court herald: /woe renders your empire in ASCII and executes your decrees — status, attacks, building, trade, the shadow war."
     }
   ]
 }

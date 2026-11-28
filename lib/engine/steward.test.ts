@@ -222,8 +222,10 @@ describe("standing orders", () => {
 describe("integration: queue feeds orders in the same pass", () => {
   it("a queued build can satisfy a building condition within one steward pass", () => {
     let p = charterHolder();
-    p.gold = 50_000;
-    p.resources = { food: 5000, wood: 20000, stone: 5000, ore: 5000 };
+    // A trainer is a campaign purchase now (120k gold + 120k goods at level 1,
+    // TRAINER_COST_MULT) — the treasury must be sized like one.
+    p.gold = 300_000;
+    p.resources = { food: 5000, wood: 80_000, stone: 80_000, ore: 5000 };
     p.buildings.muster_hall = 5; // room for 30 more troops
     p.buildings.forge = 1; // the Forge is already up; the queue raises the yard
     p = queueBuild(p, "drill_yard").player;

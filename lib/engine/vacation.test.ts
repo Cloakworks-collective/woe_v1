@@ -42,8 +42,8 @@ describe("vacation — production penalty", () => {
     // The vacation factor is folded into the PER-WORKER rate, exactly as the
     // tick does it: 20 × (10 × 0.5 × 0.2) × 1.25 = 25. Upkeep is the same
     // either way: 10 for the people + 20 workers × 5 rations = 110.
-    const normalGain = normal.resources.food - 1000; // 125 − 110 = 15
-    const flaggedGain = flagged.resources.food - 1000; // 25 − 110 = −85
+    const normalGain = normal.resources.food - 2000; // 125 − 110 = 15
+    const flaggedGain = flagged.resources.food - 2000; // 25 − 110 = −85
     expect(normalGain).toBe(15);
     expect(flaggedGain).toBe(-85);
   });

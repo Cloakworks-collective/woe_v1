@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assignWorkers,
+  dischargeSpecialists,
   bankGold,
   bankResource,
   build,
@@ -78,7 +79,7 @@ describe("building costs (spec/empire.md examples)", () => {
   });
 
   it("producers are priced apart, and double what a worker digs per level", () => {
-    expect(buildingCost("grange", 1)).toEqual({ gold: 2000, wood: 1000, stone: 1000, ore: 200 });
+    expect(buildingCost("grange", 1)).toEqual({ gold: 4000, wood: 2000, stone: 2000, ore: 400 });
     // All four share the path — a deeper mine is the same mine.
     for (const id of ["grange", "sawyers_mill", "masons_quarry", "deepvein_mine"] as const) {
       expect(buildingCost(id, 1)).toEqual(buildingCost("grange", 1));
@@ -88,27 +89,33 @@ describe("building costs (spec/empire.md examples)", () => {
       const prev = buildingCost("grange", l - 1);
       const cur = buildingCost("grange", l);
       expect(cur.gold / prev.gold).toBeCloseTo(PRODUCER_COST.RATE, 4);
-      expect(cur.ore / cur.wood).toBeCloseTo(200 / 1000, 3);
+      expect(cur.ore / cur.wood).toBeCloseTo(400 / 2000, 3);
     }
-    // The rate is chosen so the TOP of the ladder stays payable. Output is
-    // linear, so marginal is flat at +10; the workers needed for level 10 to
-    // repay itself in a day must stay inside what an empire can field (~1,400
-    // per resource by day 60, harness D). At 2.0 that is 782 — at 2.5 it would
-    // be 2,914 and nobody would ever finish the ladder.
+    // The rate keeps the TOP of the ladder within sight. Output is linear, so
+    // marginal is flat at +10; at the original base, level 10 repaid in a day
+    // with 782 diggers. The 2026-08-17 doubling moved that to 1,564 — beyond
+    // the ~1,400 an empire fields by day 60 (harness D), so the last rung is
+    // now a multi-day payback by design. The guard holds the line at "one
+    // season", not "one day": past ~2,000 the ladder tips back into arithmetic
+    // nobody can complete.
     const l10 = buildingCost("grange", 10);
     const goods = l10.wood + l10.stone + l10.ore;
     const marginal = workerOutputAtLevel(10) - workerOutputAtLevel(9);
-    expect(Math.round(goods / (marginal * TURNS_PER_DAY))).toBeLessThan(1000);
+    expect(Math.round(goods / (marginal * TURNS_PER_DAY))).toBeLessThan(2000);
   });
 
-  it("military level 1: 600g + 660 wood / 540 stone", () => {
+  it("trainers: the old 600g yard now costs a campaign — 120k gold + 120k goods", () => {
     // The Drill Yard. The shared military ladder has been whittled down to the
-    // three tiered trainers — walls, the war-works and the Engine Yard all took
-    // their own cost blocks in the 2026-08 pass. This case pins the SHARED path,
-    // so it needs a building actually still on it.
-    expect(buildingCost("drill_yard", 1)).toEqual({ gold: 600, wood: 660, stone: 540, ore: 0 });
+    // three tiered trainers, and TRAINER_COST_MULT (2026-08-17) multiplied it
+    // per level — goods and gold on separate scales, so a tier gate costs more
+    // than the first batch of troops it unlocks, not less.
+    expect(buildingCost("drill_yard", 1)).toEqual({ gold: 120_000, wood: 66_000, stone: 54_000, ore: 0 });
+    expect(buildingCost("drill_yard", 2)).toEqual({ gold: 675_000, wood: 129_600, stone: 302_400, ore: 0 });
+    expect(buildingCost("drill_yard", 3)).toEqual({ gold: 1_215_000, wood: 121_500, stone: 445_500, ore: 243_000 });
     for (const id of ["fletchers_range", "knights_stables"] as const) {
-      expect(buildingCost(id, 1)).toEqual(buildingCost("drill_yard", 1));
+      for (const lvl of [1, 2, 3]) {
+        expect(buildingCost(id, lvl)).toEqual(buildingCost("drill_yard", lvl));
+      }
     }
   });
 
@@ -206,7 +213,7 @@ describe("building costs (spec/empire.md examples)", () => {
   });
 
   it("the war-works are ten levels, ore-heavy, and identically priced", () => {
-    expect(buildingCost("forge", 1)).toEqual({ gold: 10000, wood: 1000, stone: 1000, ore: 3000 });
+    expect(buildingCost("forge", 1)).toEqual({ gold: 20000, wood: 2000, stone: 2000, ore: 6000 });
     expect(buildingCost("armoury", 1)).toEqual(buildingCost("forge", 1));
     expect(maxLevel("forge")).toBe(10);
     expect(maxLevel("armoury")).toBe(10);
@@ -236,7 +243,7 @@ describe("build command", () => {
   it("pays the cost and raises the level", () => {
     const { player, events } = build(fresh(), "grange");
     expect(player.buildings.grange).toBe(1);
-    expect(player.gold).toBe(5000 - 2000);
+    expect(player.gold).toBe(5000 - 4000);
     // A first Grange now takes the ENTIRE starting woodpile and quarry — the
     // opening is one producer and then a trip to the Black Market. That is the
     // deliberate consequence of PRODUCER_COST; if it ever wants softening, the
@@ -252,12 +259,47 @@ describe("build command", () => {
     expect(() => build(p, "grange")).toThrowError(/wood/i);
   });
 
-  it("the starting purse is wood-bound — timber is the early bottleneck", () => {
+  it("the starting purse is gold-bound — the first harvest funds the second build", () => {
     let p = fresh();
     p = build(p, "grange").player;
-    // Timber is the early bottleneck now: the second build already outruns the
-    // starting woodpile, so the first thing a new realm must do is cut trees.
-    expect(() => build(p, "sawyers_mill")).toThrowError(/wood/i);
+    // The 2026-08-17 producer doubling flipped the early bottleneck from
+    // timber to coin: the grange leaves 1,000 gold against the mill's 4,000
+    // (the goods are gone too — the check just hits gold first). Either way
+    // the opening is one producer, then patience.
+    expect(() => build(p, "sawyers_mill")).toThrowError(/gold/i);
+  });
+});
+
+describe("discharging specialists", () => {
+  it("spies and scouts return to the peasantry with no housing check — they were civilians all along", () => {
+    const p = fresh();
+    p.army.spies = 10;
+    p.army.scouts = 8;
+    const idle = p.idlePeasants;
+    const r1 = dischargeSpecialists(p, "spy", 4).player;
+    expect(r1.army.spies).toBe(6);
+    expect(r1.idlePeasants).toBe(idle + 4);
+    const r2 = dischargeSpecialists(r1, "scout", 8).player;
+    expect(r2.army.scouts).toBe(0);
+    expect(r2.idlePeasants).toBe(idle + 12);
+  });
+
+  it("engineers need a vacant Hearthstead bed, like any soldier going home", () => {
+    const p = fresh();
+    p.army.siegeEngineers = 5;
+    // Fill every bed so there is nowhere to go home to.
+    p.idlePeasants = p.buildings.hearthstead! * 10;
+    expect(() => dischargeSpecialists(p, "engineer", 1)).toThrowError(/hearthstead/i);
+    p.idlePeasants -= 2;
+    const r = dischargeSpecialists(p, "engineer", 2).player;
+    expect(r.army.siegeEngineers).toBe(3);
+  });
+
+  it("refuses to release more than are serving, and zero or negative counts", () => {
+    const p = fresh();
+    p.army.spies = 2;
+    expect(() => dischargeSpecialists(p, "spy", 3)).toThrowError(/not that many/i);
+    expect(() => dischargeSpecialists(p, "spy", 0)).toThrowError(/count/i);
   });
 });
 
@@ -474,10 +516,10 @@ describe("economy commands", () => {
   it("vaults and withdraws goods within the store's capacity", () => {
     const p = fresh(); // granary 1 → 20k food capacity
     const { player } = bankResource(p, "food", 800);
-    expect(player.resources.food).toBe(200);
+    expect(player.resources.food).toBe(1200);
     expect(player.bankedResources!.food).toBe(800);
     const back = bankResource(player, "food", -300).player;
-    expect(back.resources.food).toBe(500);
+    expect(back.resources.food).toBe(1500);
     expect(back.bankedResources!.food).toBe(500);
     expect(() => bankResource(back, "food", -600)).toThrowError(/vaulted/i);
     const full = fresh();

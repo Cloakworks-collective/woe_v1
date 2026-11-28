@@ -337,6 +337,47 @@ export function trainSiegeEngineers(input: Player, count: number): EngineResult 
   return { player: p, events: [] };
 }
 
+/**
+ * Release specialists back to the peasantry. The training gold is spent and
+ * none of it comes back — this frees the HEADROOM (the covert caps, the crew
+ * cap, the muster beds), not the coin.
+ *
+ * Spies and scouts are civilians already — they hold day jobs as cover — so a
+ * release is pure reclassification: nobody moves house. Engineers live in the
+ * Muster Halls like troops, so they need a vacant Hearthstead bed to go home
+ * to and may not drop the guard below the scatter line, exactly as a
+ * discharged footman would.
+ */
+export function dischargeSpecialists(
+  input: Player,
+  kind: "spy" | "scout" | "engineer",
+  count: number,
+): EngineResult {
+  const p = structuredClone(input);
+  if (!Number.isInteger(count) || count <= 0) throw new EngineError("count", "Invalid count");
+  if (kind === "engineer") {
+    if (p.army.siegeEngineers < count) throw new EngineError("troops", "Not that many engineers");
+    const vacant = level(p, "hearthstead") * HOUSING_PER_HEARTHSTEAD - civilians(p);
+    if (vacant < count) throw new EngineError("housing", "No vacant Hearthstead space");
+    if (
+      totalPopulation(p) >= SCATTERING.EXEMPT_BELOW_POPULATION &&
+      military(p) - count < SCATTERING.TROOP_RATIO * (civilians(p) + count)
+    ) {
+      throw new EngineError("scatter", "That would drop your guard below the 30% line");
+    }
+    p.army.siegeEngineers -= count;
+  } else {
+    const key = kind === "spy" ? "spies" : "scouts";
+    if (p.army[key] < count) throw new EngineError("troops", `Not that many ${key}`);
+    p.army[key] -= count;
+  }
+  p.idlePeasants += count;
+  // Hired blades serve under your own of their arm — release the regulars and
+  // the over-ratio hirelings are paid off and ride away.
+  settleMercenaries(p);
+  return { player: p, events: [] };
+}
+
 /** Build or upgrade a building. Instant — pay the cost, get the level.
  *  A cracked work must be mended first: masons will not raise a higher storey
  *  on a broken one, so bombardment stalls your growth until you repair. */
