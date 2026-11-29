@@ -120,9 +120,10 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   // it, exactly as it does in a battle, and the ladder reports one thing —
   // strength — instead of strength plus a separate note about strength.
   //
-  // It does not touch the sellswords. They are excluded from the veterancy pool
-  // in the field (see bonusPool), and a ladder that paid for veteran mercenaries
-  // would be describing an army that does not exist.
+  // It does not touch the sellswords HERE. In the field a sellsword fights
+  // exactly as a regular does (see bonusPool), but the ladder scores them flat
+  // and at a discount on purpose: rank is meant to show what you have built,
+  // and an afternoon's gold should not buy it.
   const vet = 1 + veterancyBonus(n(a.experiencePoints));
   const line =
     (armPower(a.footmen, "footman", raceUnitFactor(race, "footman")) +

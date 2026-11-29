@@ -244,8 +244,9 @@ describe("daily reset — scattering", () => {
 });
 
 // A BARE arm is regulars with no sellswords of the same arm in front of them.
-// Hired blades take the first 70% of every blow aimed at their arm, so a bare
-// arm puts real population in the front rank — which is why the councillor
+// Sellswords shield the regulars of their arm — a cheaper hired rank
+// completely, a shared rank for most of what lands — so a bare arm takes every
+// blow on real population, which is why the councillor
 // raises it (see AdvisorAlerts) and the Census badges it.
 describe("bare arms", () => {
   const p0 = () => {
@@ -278,6 +279,18 @@ describe("bare arms", () => {
     const p = p0();
     p.army.cavalry.heavy = 50;
     p.army.mercenaries.footmen.light = 500; // wrong arm entirely
+    expect(bareArms(p)).toEqual(["cavalry"]);
+  });
+
+  it("counts sellswords in a cheaper rank as a screen, but not in a dearer one", () => {
+    // Ranks die cheapest first and completely: light hirelings stand in front
+    // of heavy regulars; heavy hirelings do not stand in front of light ones.
+    const p = p0();
+    p.army.footmen.heavy = 100;
+    p.army.mercenaries.footmen.light = 10;
+    expect(bareArms(p)).toEqual([]);
+    p.army.cavalry.light = 100;
+    p.army.mercenaries.cavalry.heavy = 10;
     expect(bareArms(p)).toEqual(["cavalry"]);
   });
 

@@ -1130,7 +1130,7 @@ export const CLAN_BUILD_COSTS = {
 export const FOUNDING_MEMBERS = 5; // legacy member-cap fallback (Hall L1 cap)
 
 export const WAR = {
-  DAMAGE_BONUS: 1.0, // frac — +100% battle damage both ways
+  DAMAGE_BONUS: 1.0, // frac — +100% damage DEALT by both sides; nobody's health moves
   NET_REGULAR_KILLS_TO_WIN: 200,
   XP_TRANSFER: 0.05, // frac — losers −5% army XP, winners +5% (cap 100)
   TRIBUTE_RATE: 0.2, // frac of production per turn…
@@ -1191,8 +1191,8 @@ export const CLAN_MUTE_DAYS = [1, 3] as const;
  *
  * A share of the SELLSWORDS who fall defending you are carried off the field
  * alive instead of buried. It reads as mercy and works as arithmetic: hired
- * blades take the first CASUALTY_SPLIT.MERC_SHARE of every blow aimed at their
- * arm, so a screen that survives a raid is a screen still standing in front of
+ * blades die before or beside your own (see CASUALTY_SPLIT), so a screen that
+ * survives a raid is a screen still standing in front of
  * your regulars during the next one. Medicine does not save a single regular
  * directly — it makes the thing that saves them last longer.
  *

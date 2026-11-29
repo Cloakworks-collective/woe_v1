@@ -23,11 +23,9 @@
  * screen works: every regular in heavy, and the sellswords 20% heavy / 80%
  * medium with nothing at light.
  *
- * It is worth measuring precisely because it has a hole in it. Casualties walk
- * light -> medium -> heavy and the hired take MERC_SHARE of whatever lands at
- * THEIR rank. Nothing stands at light and only sellswords stand at medium, so
- * the share that finds no regular to kill at those ranks falls through to the
- * heavies — where the entire population is standing.
+ * Casualties walk light -> medium -> heavy and each rank is emptied before the
+ * next: the medium sellswords shield the heavies completely, and the heavy
+ * sellswords take MERC_SHARE of whatever finally reaches that rank.
  */
 import { ACTION_TURNS, CASUALTY_SPLIT, COMBAT_TEMPO, MAX_FIELD_LEVEL, MEDICINE, MERCENARIES, DAMAGE_TAKEN, STAMINA, YIELD } from "../lib/constants";
 import { mercPrice, restFoodCost } from "../lib/engine";
@@ -106,7 +104,7 @@ console.log(
   `RAIDS · all regulars HEAVY · screen 20% heavy / 80% medium · capped at ${(MERCENARIES.CAP_RATIO * 100).toFixed(0)}% of the arm`,
 );
 console.log(
-  `MERC_SHARE ${CASUALTY_SPLIT.MERC_SHARE} at each rank · COMBAT_TEMPO ${COMBAT_TEMPO} · ` +
+  `MERC_SHARE ${CASUALTY_SPLIT.MERC_SHARE} in a shared rank · COMBAT_TEMPO ${COMBAT_TEMPO} · ` +
     `MEDICINE ${MAX_FIELD_LEVEL}/5 (revives regulars too) · yield at ${YIELD.WORTH_ADVANTAGE}x worth\n` +
       `dodge (regular AND hired alike) — foot ${((1 - DAMAGE_TAKEN.footman) * 100).toFixed(0)}% · ` +
       `horse ${((1 - DAMAGE_TAKEN.cavalry) * 100).toFixed(0)}% · bow ${((1 - DAMAGE_TAKEN.archer) * 100).toFixed(0)}%\n` +

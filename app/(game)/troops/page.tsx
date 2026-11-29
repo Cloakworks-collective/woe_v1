@@ -724,7 +724,8 @@ export default async function TroopsPage({
                 at 30%. There is no floor under it.
               </li>
               <li>
-                Below <b>{STAMINA.MERCY_FLOOR}</b> you lay down arms to anything but a revenge.
+                Below <b>{STAMINA.MERCY_FLOOR}</b> you lay down arms to anything but a revenge —
+                below <b>{STAMINA.MERCY_FLOOR_WAR}</b> in a clan war.
               </li>
               <li>
                 Recovers <b>{STAMINA.PASSIVE_RECOVERY_PER_TURN}/turn</b> on its own.

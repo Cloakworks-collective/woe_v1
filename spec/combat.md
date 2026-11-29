@@ -22,6 +22,11 @@ bloodlust, unit-role bonuses — they sum into one pool. A new bonus therefore
 contributes exactly what it says and never multiplies the whole stack. This is
 what keeps the ceiling predictable as the game grows.
 
+**Clan war and revenge bloodlust add to DAMAGE only.** They make a host hit
+harder and nobody harder to kill. In the health pool as well, a war's +100%
+doubled damage and health together and cancelled itself — and, sitting beside
+the wall's +50%, shrank the wall's edge, so declaring war left a garrison safer.
+
 **Delivery MULTIPLIES**, and only three things qualify. Each answers *what
 fraction of my power actually shows up?*
 
@@ -370,7 +375,7 @@ fire freely.
 1  WALLS          rams grind masonry, trebuchets throw, their engines answer
 2  ARCHERS        spread fire; attackers shoot badly at an intact parapet
 3  CAVALRY        aimed: cavalry → footmen → archers
-4  FOOTMEN        aimed: footmen → archers → cavalry; ram crews join a breach
+4  FOOTMEN        aimed: footmen → cavalry → archers; ram crews join a breach
 5  SORTIE         the defender rides out, if they chose to
 ```
 
@@ -382,6 +387,38 @@ either is applied. Phases themselves are sequential.
 **Engineers are never a target for a charge.** They die in the duel, or to a
 sortie that got past the screen, and nowhere else.
 
+### Holding the line
+
+An arm can only occupy so many of the enemy, **counted in men, not power**
+(`LINE_HOLD`). Regulars and sellswords count alike. One rule for raid, castle
+attack, revenge and sortie.
+
+| Strike | First met by | Then | What is left reaches |
+|---|---|---|---|
+| Cavalry | cavalry — **2** riders each | footmen — **1** rider each | the archers |
+| Footmen | footmen — **2** footmen each | cavalry — **1** footman each | the archers |
+
+```
+500 riders into 100 horse, 150 foot, 300 bows
+  100 horse hold 200   →  40% of the charge lands on the horse
+  150 foot  hold 150   →  30% on the foot
+  150 ride through     →  30% on the bows
+```
+
+The shares are read once, before either side's blow lands. A share that kills
+the arm it was aimed at carries on down the order. Evenly matched lines are
+untouched: nothing spills until one side has more than double the other's arm.
+
+Before this, a charge spent itself entirely on the enemy's horse until the last
+was dead — fifty riders screened an army from five hundred, at the price of
+being annihilated, and nothing behind them was touched.
+
+An arm holds its own kind two-for-one and the other kind one-for-one: horse
+answer horse, and a shield wall answers a shield wall, better than either
+answers the other. That makes "enough horse and foot to
+cover the bows" a real composition question, and it is what lets a sortie reach
+a siege park through a line that is too thin.
+
 ### Ram crews
 
 Six pairs of hands per ram, drawn **footmen → cavalry → archers**, with
@@ -392,10 +429,11 @@ the beams and join the assault.
 
 ### The sortie
 
-A standing order the defender sets out of combat. It is **three battles fought
-in sequence**, not a formula — the forces present fight, and both sides bleed in
-each. Defenders keep the wall's protection throughout. **A revenge is never met
-with a sortie**: an answering strike expects the gates shut.
+A standing order the defender sets out of combat. The garrison's horse and foot
+ride out and **the cavalry and footmen steps are fought again** in front of the
+siege lines, by the same rules as the main battle — both sides bleed. Defenders
+keep the wall's protection throughout. **A revenge is never met with a sortie**:
+an answering strike expects the gates shut.
 
 **The gates open** only when three things are true. Below any of them they stay
 shut and the phase is silent.
@@ -408,37 +446,33 @@ shut and the phase is silent.
    for the charge in your own population. Hired archers and engineers are not
    counted — they stay behind the wall and cushion nothing.
 
-Note where (2) sits relative to `STAMINA.MERCY_FLOOR` (30). Between the two a
+Note where (2) sits relative to `STAMINA.MERCY_FLOOR` (40). Between the two a
 garrison is well enough to FIGHT but not well enough to SALLY, and that band is
 deliberate: **a sortie is a first answer, not a last one.** A defender being
 ground down through a morning stops riding out long before they stop resisting,
 so an attacker cannot be counter-charged forever by a host they have already
 worn to nothing.
 
-**The charge is drawn off by the HEAD, not by weight.** Settled once, before a
-blow lands:
+**Who meets the sally** is `LINE_HOLD`, exactly as in the cavalry and footmen
+steps (see *Holding the line*), read once before a blow lands:
 
-```
-heldByFoot   = min(riders, FOOTMEN_HOLD × the besieger's footmen)
-heldByCav    = min(what is left, CAVALRY_HOLD × their cavalry)
-throughHeads = whatever neither arm could occupy
-```
+| The sally's | First met by | Then | What is left reaches |
+|---|---|---|---|
+| Cavalry | the besieger's cavalry — 2 each | their footmen — 1 each | the rear guard |
+| Footmen | the besieger's footmen — 2 each | their cavalry — 1 each | the rear guard |
 
-Each stage then receives that SHARE of the charge's damage. Power decides who
-wins a clash; numbers decide who is in it — so a screen protects the siege train
-by being **numerous**, and cheap troops out front are a real answer to a sortie
-rather than a worse version of expensive ones.
+The besieger's cavalry and footmen strike back by the same orders and holds.
 
-**Clash 1 · foot against horse.** Each footman draws off `FOOTMEN_HOLD` riders.
-**Clash 2 · horse against horse.** Their own cavalry counter-charge what spilled
-past, `CAVALRY_HOLD` riders each. **Clash 3 · the rear guard.** Only the
-remainder reaches the **archers**, fighting at **50% power** (a bow is a poor
-weapon at knife range), and the **engineers** at 10 power. What the riders land
-there is split **half into the siege park, half into the men holding it**.
+**The rear guard** is what stands where the order of battle would say
+"archers": the **archers**, fighting at **50% power** (a bow is a poor weapon at
+knife range), and the **engineers** at 10 power. A screen protects the siege
+train by being **numerous** — every rider it cannot occupy is in among the
+engines. What lands at the rear is split **half into the siege park, half into
+the men holding it**.
 
-**One multiplier survives the whole phase**, and it belongs to the garrison:
-horse coming out of a gate at speed are worth **+50%**. The besieger's footmen
-and cavalry fight at flat power in clashes 1 and 2, entrenched or not.
+**One multiplier is the sortie's own**, and it belongs to the garrison: horse
+coming out of a gate at speed are worth **+50%**. The besieger's footmen and
+cavalry fight at flat power, entrenched or not.
 
 Engines are **worn, not fired**: damage comes off integrity tallest-engine
 first (trebuchets → ballistae → towers → rams) and an engine is only lost once
@@ -449,12 +483,48 @@ now costs the besieger a repair bill and three or four sorties' patience.
 
 ## Casualties
 
-Damage into an arm splits **70% to the sellswords, 30% to your own**. Regulars
-therefore ALWAYS leak a little, even while the buffer holds — which is what
-keeps losing them the worst thing that can happen to you.
+Two rules decide who dies when a blow lands on an arm:
 
-Within each pool the cheap ranks fall first: **light → medium → heavy**. A layer
-of light troops beneath your heavies is a genuine shock absorber.
+1. **By rank.** Light, then medium, then heavy — and **everyone in a rank dies
+   before the next rank is touched**, hired and raised alike.
+2. **Inside a rank.** Where sellswords and your own stand in the same rank, the
+   sellswords take **80%** of what lands there and your own **20%**
+   (`CASUALTY_SPLIT.MERC_SHARE`). If either cannot absorb its share the other
+   takes the difference. A rank holding only one kind takes all of it.
+
+```
+100 heavy regulars · 60 medium hired · 15 heavy hired
+  a blow lands on the 60 medium hired until all 60 are dead   regulars lose nothing
+  then on the heavy rank: 80% on the 15 hired, 20% on the regulars
+  once the 15 are dead: everything on the regulars
+```
+
+So regulars are only ever hurt **at their own rank**. A hired rank in front of
+them is a complete shield until it is dead; hired men beside them take most of
+what reaches it; and a rank with no sellswords at it or below it takes every
+blow on real population. Crews (engineers, and the men pushing rams) follow the
+same two rules by the head.
+
+**Hired and raised fight as one army.** A sellsword has the power and the
+health of your own soldier of the same arm and rank — race, veterancy, Forge,
+Armoury, research and the wall all reach them.
+
+**Hearthsworn.** What your own people have that no contract buys is each other.
+A regular was raised from your Hearthsteads: he stands beside his neighbours and
+in front of his own roof, and when he goes down there are hands to drag him back
+behind the shields. A sellsword who falls is stepped over. So it takes
+**2×** the damage to kill one of your own (`HEARTHSWORN.RESOLVE`).
+
+It is read in the casualty rule and nowhere else — not health, not the dodge,
+not power — so it changes how many regulars *die* and nothing about who wins,
+who yields or how fast anyone tires. Sellswords die exactly as they would
+without it.
+
+```
+a shared heavy rank takes a blow worth 50 men
+  80% on the hired   →  40 sellswords dead
+  20% on your own    →  10 men's worth, which kills 5
+```
 
 A side **breaks** below 30% of its starting power.
 
@@ -493,9 +563,16 @@ every skirmish.
 
 Before the first round, a defender lays down arms if either holds:
 
-- their defensive power is below **60%** of the attacker's (walls count only on
-  castle attacks — a raid is open field), **or**
-- their stamina is below the mercy floor of **25**.
+- the attacker's **worth** — power plus health, the whole host — is more than
+  **1.4×** theirs (`YIELD.WORTH_ADVANTAGE`), **or**
+- their stamina is below the mercy floor: **40**, or **30** in a declared clan
+  war (`STAMINA.MERCY_FLOOR` / `MERCY_FLOOR_WAR`), where a host holds out longer.
+
+**The wall counts for only a quarter here** (`YIELD.WALL_SHARE`). In any fight
+that happens it protects in full; when a garrison weighs whether to fight at
+all, only 25% of its edge is counted. Counted in full, stone made a beaten
+garrison feel half again as tough, so it stood and lost battles — and regulars
+— it would have declined in the open. A raid is open field and counts no wall.
 
 A yield resolves as a real battle with `rounds: 0` and the attacker victorious:
 full loot for the mode, the defending **regulars untouched**, their sellswords

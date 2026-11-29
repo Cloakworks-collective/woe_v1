@@ -3,14 +3,11 @@
  *
  *     npx tsx scripts/sortieTest.ts
  *
- * The sortie is three battles fought in sequence, and this measures all of them:
- *
- *   1 FOOT vs HORSE   the attacker's dug-in footmen draw off and fight
- *     FOOTMEN_HOLD times their own weight of the charge.
- *   2 HORSE vs HORSE  the attacker's own cavalry counter-charge what spilled
- *     past them and hold CAVALRY_HOLD times theirs.
- *   3 REAR GUARD      only what neither could draw off reaches the archers and
- *     engineers at the engines. Half of what lands there goes into the park.
+ * The sortie is the cavalry and footmen steps fought again outside the gates,
+ * by the main battle's rules (LINE_HOLD): riders are held two-for-one by the
+ * besieger's horse and the rest fall on their footmen; only what gets past
+ * BOTH line arms reaches the archers and engineers at the engines, where half
+ * of what lands goes into the park.
  *
  * THE QUESTION UNDER TEST is whether a breakthrough slaughters the besieger's
  * REGULARS. The target: 5-10% of them in an ordinary sortie, and no worse than
@@ -24,6 +21,7 @@
  */
 import {
   DAMAGE_TAKEN,
+  LINE_HOLD,
   MAX_FIELD_LEVEL,
   MERCENARIES,
   SIEGE_GEAR,
@@ -132,7 +130,7 @@ console.log(
 console.log(
   `gates open at ${SORTIE.TRIGGER_RATIO}x the screen · sortieing cavalry +${(SORTIE.CAVALRY_BONUS * 100).toFixed(0)}% in the open — ` +
     `the ONLY multiplier in the phase\n` +
-    `each besieger footman draws off ${SORTIE.FOOTMEN_HOLD} riders, each of their horse ${SORTIE.CAVALRY_HOLD} · ` +
+    `each besieger horseman holds ${LINE_HOLD.CAVALRY} riders, each footman ${LINE_HOLD.FOOTMEN} footmen · ` +
     `counted in MEN, not power\n` +
     `archers fight at ${(SORTIE.ARCHER_MELEE * 100).toFixed(0)}% power in the rear guard · ` +
     `${(SORTIE.ENGINE_SHARE * 100).toFixed(0)}% of a breakthrough goes at the park\n` +

@@ -38,8 +38,8 @@ export function Census({ player: p }: { player: Player }) {
 
   // An arm whose regulars have no hired blades of the same arm in front of them
   // is BARE — in battle those blows land on real population.
-  // Per RANK, not per arm: heavy footmen behind light sellswords are unscreened
-  // however many hirelings the arm musters in total. See `bareTiers`.
+  // Per RANK: bare means no sellswords at that rank or any cheaper one, since
+  // cheaper ranks die first and shield everything above. See `bareTiers`.
   const armyRows: Row[] = [
     { key: "footmen", art: "units/footman", label: "Footmen", count: troopTotal(p.army.footmen), bare: bareTiers(p, "footmen"), tires: true },
     { key: "archers", art: "units/archer", label: "Archers", count: troopTotal(p.army.archers), bare: bareTiers(p, "archers"), tires: true },

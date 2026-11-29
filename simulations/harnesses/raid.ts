@@ -281,8 +281,8 @@ function campaignSection(seeds: number[]): { section: Section; bleed: number; de
  * than either. That is exactly the kind of quantity nobody should be tuning by
  * arithmetic, which is why it gets a table.
  *
- * Both sides hire sellswords to the cap here, and it is not a detail: 70% of
- * every blow lands on hired blades (CASUALTY_SPLIT.MERC_SHARE), so an army
+ * Both sides hire sellswords to the cap here, and it is not a detail: most of
+ * every blow lands on hired blades (CASUALTY_SPLIT), so an army
  * without them pays the debit on every single casualty. Measured on unhired
  * armies the same battle pays a fifth as much.
  */

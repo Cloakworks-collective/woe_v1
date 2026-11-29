@@ -343,13 +343,12 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
     });
   }
 
-  // · A BARE RANK — regulars with no hired blades standing at their own tier.
-  //   Damage walks light → medium → heavy and splits at each rank onto the
-  //   sellswords standing THERE, so the screen cannot fall through from one
-  //   tier to another: heavy footmen behind light mercenaries are unscreened
-  //   however many hirelings the arm musters. `bareTiers` is that rule, shared
-  //   with the advisor prose and the census badges. Dead regulars cost
-  //   veterancy, ranking and people; a dead sellsword costs gold.
+  // · A BARE RANK — regulars with no hired blades at their own tier or any
+  //   cheaper one. Damage walks light → medium → heavy and empties each rank
+  //   before the next, so sellswords in a cheaper rank shield completely and
+  //   sellswords in the same rank take most of what lands. `bareTiers` is that
+  //   rule, shared with the advisor prose and the census badges. Dead regulars
+  //   cost veterancy, ranking and people; a dead sellsword costs gold.
   const BARE_ARMS = [
     { key: "footmen", label: "footmen", arm: "footman" },
     { key: "archers", label: "archers", arm: "archer" },
@@ -374,16 +373,17 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       advisor: "military",
       icon: "🛡",
       headline: naked
-        ? `your ${arms} stand bare — no hired blades at that rank`
+        ? `your ${arms} stand bare — no hired blades in front of them`
         : `your ${arms} are thinly screened`,
       body: (
         <>
-          Sellswords take the <b>first {Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}%</b> of every
-          blow that lands on their own arm <b>and their own rank</b> — the screen does not fall
-          through from one tier to another, so hired light footmen do nothing for your heavy ones.{" "}
+          A blow kills the <b>cheapest rank of an arm first</b> and empties it before the next
+          is touched — so sellswords in a cheaper rank shield your own completely, and
+          sellswords in the <b>same rank</b> take{" "}
+          <b>{Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}%</b> of what lands there.{" "}
           {naked ? (
             <>
-              Your <b>{arms}</b> have none beside them
+              Your <b>{arms}</b> have none in front of them or beside them
             </>
           ) : (
             <>You have barely any of that arm</>
@@ -391,7 +391,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
           , so those blows land on your <b>own people</b>. Regular dead are the one loss you never
           get back: they cost population, they drag your ranking down for days, and your veterancy
           dies with them. A hired blade costs only gold, and they are capped against the
-          regulars of their own arm, so hire to that line — at the rank where the gap is — before
+          regulars of their own arm, so hire to that line — at that rank or a cheaper one — before
           the next raid.
         </>
       ),

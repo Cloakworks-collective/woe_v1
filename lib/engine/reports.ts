@@ -186,21 +186,22 @@ export type LineArm = "footmen" | "archers" | "cavalry";
 export const LINE_ARMS: readonly LineArm[] = ["footmen", "archers", "cavalry"];
 
 /**
- * The RANKS of one arm that field regulars with no sellswords standing at that
- * same rank.
+ * The RANKS of one arm whose regulars have no sellswords in front of them or
+ * beside them.
  *
- * Screening is per rank, not per arm. Damage walks light → medium → heavy and
- * splits at each rank onto the hired blades standing THERE — so a hundred heavy
- * footmen behind mercenaries who are all light are not screened, and every
- * blow that falls through to their rank lands on real population. This used to
- * be measured per ARM, which called that army covered.
+ * Damage walks light → medium → heavy and a rank is emptied before the next is
+ * touched, so a hired rank BELOW your own is a complete shield, and hired men
+ * AT your own rank take most of what reaches it. A rank is bare when it holds
+ * regulars and there is no sellsword of that arm at that rank or any cheaper
+ * one — every blow that arrives lands on real population.
  *
- * See CASUALTY_SPLIT.MERC_SHARE and CASUALTY_TIER_ORDER, and `applyToArm` in
- * combat/model.ts, which is the code this describes.
+ * See CASUALTY_SPLIT and `applyToArm` in combat/model.ts, which is the code
+ * this describes.
  */
 export function bareTiers(p: Player, arm: LineArm): Tier[] {
-  return (["light", "medium", "heavy"] as const).filter(
-    (t) => p.army[arm][t] > 0 && p.army.mercenaries[arm][t] === 0,
+  const ranks = ["light", "medium", "heavy"] as const;
+  return ranks.filter(
+    (t, i) => p.army[arm][t] > 0 && ranks.slice(0, i + 1).every((r) => p.army.mercenaries[arm][r] === 0),
   );
 }
 

@@ -307,7 +307,7 @@ export function RankingCalculator() {
             <tr>
               <th>
                 Sellswords{" "}
-                <Info tip={`Counted at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% of a regular's power and at BASE — hired blades bring their arms and nothing else, so race never touches them.`} />
+                <Info tip={`Counted at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% of a regular's power and at BASE — on the ladder only: in battle a sellsword fights exactly as your own do, but rank scores them flat so that gold alone cannot buy it.`} />
               </th>
               <th>Light</th>
               <th>Medium</th>

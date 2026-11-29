@@ -420,31 +420,23 @@ export const ARTILLERY_DUEL = {
 // the point: a cavalry-heavy defender rides out; a footman-heavy one holds.
 // The defender chooses whether to sortie at all (a standing order).
 
-// A sortie is not a formula, it is THREE battles fought in sequence, and the
-// charge is drawn off a piece at a time as it goes:
+// A sortie is the cavalry and footmen steps fought AGAIN, in front of the
+// siege lines, by the same rules as the main battle (see LINE_HOLD):
 //
-//   1 FOOT vs HORSE      the attacker's footmen draw off and occupy
-//                        FOOTMEN_HOLD riders EACH.
-//   2 HORSE vs HORSE     the attacker's own cavalry counter-charge and occupy
-//                        CAVALRY_HOLD riders each.
-//   3 REAR GUARD         only what neither could draw off reaches the archers
-//                        and engineers standing at the engines. Half of what
-//                        the riders land there goes into the park, half into
-//                        the men holding it.
+//   CAVALRY   held two-for-one by the besieger's horse; the rest ride round
+//             into their footmen.
+//   FOOTMEN   held two-for-one by the besieger's footmen; the rest go at their
+//             horse.
+//   THE REAR  whatever gets past BOTH line arms reaches the archers and
+//             engineers standing at the engines. Half of what lands there goes
+//             into the park, half into the men holding it.
 //
-// Every stage is a real exchange — both sides take losses at each — and the
-// gates only open at all if the garrison clears TRIGGER_RATIO.
+// Both sides take losses, and the gates only open at all if the garrison
+// clears TRIGGER_RATIO.
 //
-// The holds are counted in MEN, and the charge is split by the share of riders
-// each stage drew off. Power then decides who WINS each clash — never who is
-// in it. That separation is the point: a screen protects the siege train by
-// being NUMEROUS, so cheap troops out front are a real answer to a sortie and
-// not merely a worse version of expensive ones.
-//
-// Only ONE multiplier survives in the whole phase, and it belongs to the
-// garrison: horse coming out of a gate at speed are worth half again — see
-// CAVALRY_BONUS. The besieger's footmen and cavalry fight at flat power in
-// clashes 1 and 2, entrenched or not.
+// Only ONE multiplier is the sortie's own, and it belongs to the garrison:
+// horse coming out of a gate at speed are worth half again — see
+// CAVALRY_BONUS. The besieger's footmen and cavalry fight at flat power.
 
 export const SORTIE = {
   /** Only worth attempting when the defender's field arm outweighs the
@@ -454,7 +446,7 @@ export const SORTIE = {
    * A garrison will not open its gates below this much stamina. Tired men do
    * not counter-attack — they hold the wall and wait.
    *
-   * Note how far ABOVE `STAMINA.MERCY_FLOOR` (30) this sits. Between the two a
+   * Note how far ABOVE `STAMINA.MERCY_FLOOR` (40) this sits. Between the two a
    * defender is well enough to fight but not well enough to sally, which is the
    * band the whole clause exists to create: sorties are a FIRST answer, not a
    * last one. A garrison being ground down stops riding out long before it
@@ -473,16 +465,6 @@ export const SORTIE = {
   MIN_SCREEN: 0.7, // frac of the hire cap in footmen + cavalry
   /** Cavalry lead the charge and fight at their best in the open. */
   CAVALRY_BONUS: 0.5, // frac, additive
-  /** How many riders ONE of the attacker's FOOTMEN draws off and occupies.
-   *  COUNTED IN MEN, not power: a hundred footmen tie up two hundred riders
-   *  whoever those riders are and whatever anyone's research says. What a
-   *  shield wall does is occupy people, and every rider it occupies is a rider
-   *  not reaching the archers, the crews and the engines. */
-  FOOTMEN_HOLD: 2, // riders per footman
-  /** …and how many one of the attacker's own CAVALRY draw off, counter-
-   *  charging. More than footmen manage: horse answer horse better than
-   *  anything else does. Also counted in men. */
-  CAVALRY_HOLD: 3, // riders per horseman
   /** What an archer manages with horse already inside the lines. A bow is a
    *  poor weapon at knife range, but the man holding it is still a soldier —
    *  half power, which is still near three times an engineer. Read ONLY by the
@@ -534,11 +516,40 @@ export const RAM_CREW = {
 
 // ─── 10 · CASUALTIES ────────────────────────────────────────────────────────
 
-/** Sellswords are the front line of their own arm. Damage into a category
- *  splits this way — so regulars ALWAYS leak a little, which is what keeps
- *  "losing regulars is the worst thing" true even when the buffer holds. */
+/**
+ * Who dies when a blow lands on an arm. Two rules, and nothing else:
+ *
+ *   BY RANK   light, then medium, then heavy (CASUALTY_TIER_ORDER). Everyone
+ *             in a rank dies before the next rank is touched, hired and raised
+ *             alike.
+ *   IN A RANK where sellswords and your own stand together, the sellswords
+ *             take MERC_SHARE of what lands and your own the rest. A rank
+ *             holding only one kind takes all of it.
+ *
+ * So regulars are only ever hurt at their OWN rank: a hired rank in front of
+ * them is a complete shield until it is dead, and hired men beside them take
+ * most of what reaches it.
+ */
 export const CASUALTY_SPLIT = {
-  MERC_SHARE: 0.7, // frac of a phase's damage onto the merc pool
+  MERC_SHARE: 0.8, // frac of what lands on a shared rank that the hired take
+};
+
+/**
+ * HEARTHSWORN — why your own people are harder to kill than men you paid for.
+ *
+ * A regular was raised from your own Hearthsteads. He stands in the line beside
+ * his neighbours and in front of his own roof, and when he goes down there are
+ * hands to drag him back behind the shields. A sellsword who falls is stepped
+ * over: nobody on that field is his kin, and the contract does not cover
+ * carrying him.
+ *
+ * So it takes RESOLVE times the damage to kill one of your own. It is read in
+ * the casualty rule and nowhere else — not health, not the dodge, not power —
+ * so it changes how many regulars DIE and nothing about who wins, who yields or
+ * how fast anyone tires. Sellswords die exactly as they did.
+ */
+export const HEARTHSWORN = {
+  RESOLVE: 2, // × the damage it takes to kill a regular (1 = no different from the hired)
 };
 
 /**
@@ -579,8 +590,7 @@ export const DAMAGE_TAKEN: Record<"footman" | "archer" | "cavalry" | "engineer",
  */
 export const REGULAR_DAMAGE_TAKEN = DAMAGE_TAKEN;
 
-/** Within regulars and within mercs alike, the cheap ranks fall first — so a
- *  layer of light troops beneath your heavies is a genuine shock absorber. */
+/** The cheap ranks fall first — and completely, before the next is touched. */
 export const CASUALTY_TIER_ORDER = ["light", "medium", "heavy"] as const;
 
 /**
@@ -680,9 +690,11 @@ export const STAMINA = {
    * stamina scale — cut through the whole host and you are spent. This weights
    * that by WHO did the cutting, so an army's tiring rate follows its shape:
    *
-   *   archers  1.5  loose from a standing line and never close
-   *   cavalry  2.0  one committed charge, then a fight on horseback
-   *   footmen  2.5  the melee, where the work is hardest and longest
+   *   archers  1.8  loose from a standing line and never close
+   *   cavalry  2.4  one committed charge, then a fight on horseback
+   *   footmen  3.0  the melee, where the work is hardest and longest
+   * (Each raised 20% from 1.5 / 2.0 / 2.5, so a grind reaches the mercy floor
+   * in fewer strikes and less of it is paid for in regulars.)
    *
    * Engine fire is NOT in this table and contributes nothing. A windlass being
    * cranked does not tire the men standing in the line, and stamina measures
@@ -699,9 +711,9 @@ export const STAMINA = {
    * less tiring, so a long grind could never grind anyone down.
    */
   DRAIN_RATE: {
-    archer: 1.5,
-    cavalry: 2.0,
-    footman: 2.5,
+    archer: 1.8,
+    cavalry: 2.4,
+    footman: 3.0,
   } as Record<"archer" | "cavalry" | "footman", number>,
   /**
    * Delivery gate: staminaMod = MOD_BASE + MOD_PER_POINT × stamina.
@@ -717,21 +729,55 @@ export const STAMINA = {
    */
   MOD_BASE: 0,
   MOD_PER_POINT: 0.01,
-  /** At or below this a defender yields to anything but revenge. Raised from
-   *  25: with stamina now driving intensity in a straight line, an army at 30
-   *  is already fighting at less than a third and the extra five points of
-   *  grinding bought the attacker nothing but corpses. */
-  MERCY_FLOOR: 30,
+  /** Below this a defender yields to anything but revenge. With stamina
+   *  driving intensity in a straight line, an army at 40 is fighting at two
+   *  fifths, and grinding it further buys the attacker nothing but corpses —
+   *  the defender's regulars, lost in fights already decided. Killing regulars
+   *  is what a REVENGE is for. */
+  MERCY_FLOOR: 40,
+  /** …and in a declared clan war, where both sides chose the fight: they hold
+   *  out longer before laying down arms. */
+  MERCY_FLOOR_WAR: 30,
 
   // Where the troops START LOOKING tired (components/TiredArt.tsx). Art only —
   // no engine code reads these, and moving them changes no arithmetic.
   //
   // Placed on thresholds that already mean something rather than on round
-  // numbers. Below ART_SPENT_BELOW an army is at the MERCY_FLOOR and will lay
-  // down arms rather than be cut apart, so the torn-armour sprite and the
-  // surrender are the same moment. Keep the two in step if either moves.
+  // numbers. Below ART_SPENT_BELOW an army is well under the MERCY_FLOOR and
+  // will lay down arms rather than be cut apart. (The floors have since moved
+  // to 40 in peace and 30 in war; the sprite still turns at 25.)
   ART_WORN_BELOW: 70,
   ART_SPENT_BELOW: 25,
+};
+
+// ─── 11b · HOLDING THE LINE ─────────────────────────────────────────────────
+
+/**
+ * An arm can only occupy so many of the enemy — counted in MEN, not in power.
+ * One rule for raid, castle attack, revenge and sortie:
+ *
+ *   A CAVALRY strike   each enemy horseman holds CAVALRY riders. Of those that
+ *                      ride round the horse, each enemy footman holds
+ *                      FOOTMEN_VS_CAVALRY. Whatever is left reaches the archers
+ *                      (in a sortie: the rear guard and the engines).
+ *   A FOOTMEN strike   each enemy footman holds FOOTMEN of them. Of those
+ *                      that get past the foot, each enemy horseman holds
+ *                      CAVALRY_VS_FOOTMEN. Whatever is left reaches the archers.
+ *
+ * Before this a charge spent itself ENTIRELY on the enemy's horse until the
+ * last of them was dead, so fifty riders "screened" an army from five hundred
+ * — at the price of being annihilated — and nothing behind them was touched.
+ *
+ * Regulars and sellswords of an arm count alike; a man holding a rider is a
+ * man holding a rider. An arm holds its own kind two-for-one and the other
+ * kind one-for-one: horse answer horse and a shield wall answers a shield
+ * wall better than either answers the other.
+ */
+export const LINE_HOLD = {
+  CAVALRY: 2, // enemy riders held per horseman
+  FOOTMEN: 2, // enemy footmen held per footman
+  FOOTMEN_VS_CAVALRY: 1, // riders held per footman, of those past the horse
+  CAVALRY_VS_FOOTMEN: 1, // footmen held per horseman, of those past the foot
 };
 
 // ─── 12 · THE BATTLEFIELD YIELD ─────────────────────────────────────────────
@@ -753,6 +799,16 @@ export const YIELD = {
    * attacker needs half again the host, whatever either side is made of.
    */
   WORTH_ADVANTAGE: 1.4,
+  /**
+   * How much of the WALL'S edge counts toward that comparison. The wall makes
+   * a garrison harder to kill in any fight that happens — that is untouched —
+   * but at 1 it also makes them feel half again as tough when deciding whether
+   * to fight at all, so a beaten garrison stands behind stone and loses battles
+   * (and regulars) it would have declined in the open. At 0 a garrison decides
+   * exactly as it would on a raid; the wall then protects only those who would
+   * have fought anyway. A quarter: stone buys a little resolve, not half again.
+   */
+  WALL_SHARE: 0.25, // frac of the wall edge counted when weighing a surrender
   /** The sellswords cover the retreat. That is what sellswords are for. */
   MERC_LOSS_FRACTION: 0.25,
 };

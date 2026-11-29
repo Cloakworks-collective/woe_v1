@@ -11,7 +11,7 @@ import { newEmpire } from "./newEmpire";
 import { seededRng } from "./rng";
 import { MERCENARIES, SORTIE, STAMINA, storageShelterAtLevel } from "../constants";
 import { buildingIntegrity, type Player } from "./types";
-import { bonusPool } from "./combat/model";
+import { bonusPool, buildSide } from "./combat/model";
 import { WAR, WALL_EDGE, SCORE } from "../constants";
 import { blendWallEdge, wallHealth } from "./combat/walls";
 import { rankingScore } from "./score";
@@ -32,8 +32,10 @@ const CTX: AttackContext = {
 };
 
 describe("battle resolution — the spec's worked example", () => {
-  // 100 light footmen + 2 crewed ladder teams vs 60 light footmen behind
-  // Curtain Wall (5) at full integrity, no Fork Poles → attacker wins.
+  // 100 light footmen + 2 crewed ladder teams vs 75 light footmen behind a
+  // Curtain Wall (5) at full integrity. (The spec's example had 60 behind the
+  // wall; since YIELD.WALL_SHARE counts only a quarter of the wall toward a
+  // surrender, 60 lay down arms to 100 and there is no battle to measure.)
   function setup(defForkPoles: boolean) {
     const attacker = empire("Attacker", (p) => {
       p.army.footmen.light = 100;
@@ -42,7 +44,7 @@ describe("battle resolution — the spec's worked example", () => {
       p.buildings.muster_hall = 15;
     });
     const defender = empire("Defender", (p) => {
-      p.army.footmen.light = 60;
+      p.army.footmen.light = 75;
       p.buildings.walls = 5;
       p.buildings.muster_hall = 8;
       if (defForkPoles) {
@@ -54,15 +56,13 @@ describe("battle resolution — the spec's worked example", () => {
     return { attacker, defender };
   }
 
-  // The spec's example was "100 light footmen + 2 ladder teams beat 60 behind a
-  // Curtain Wall". They no longer do, and that is the balance pass working as
-  // intended: defenders behind stone dodge four blows in five and keep the
-  // wall's edge on top of it, so 100 against 60 is not the odds it looks.
+  // A garrison that DOES fight behind stone holds: defenders dodge four blows
+  // in five and keep the wall's full edge on top of it, so 100 against 75 is
+  // not the odds it looks.
   //
   // Worth knowing what sits either side of this: at 100 the defence holds
-  // outright; by 150 the attacker is 1.4x their worth and the garrison YIELDS
-  // without a fight. There is no force in between that produces a real
-  // engagement — see the case below, which pins that gap deliberately.
+  // outright; by 150 the attacker is past 1.4x their worth and the garrison
+  // YIELDS without a fight — see the case below, which pins that deliberately.
   it("without Fork Poles a 100-strong assault is thrown back", () => {
     const { attacker, defender } = setup(false);
     const { report } = resolveBattle(attacker, defender, "siege", { ...OPTS, rng: seededRng(7) });
@@ -114,13 +114,15 @@ describe("battle resolution — the spec's worked example", () => {
       p.buildings.muster_hall = 40;
     });
     const defender = empire("Defender", (p) => {
-      p.army.footmen.light = 60;
-      p.army.archers.light = 20;
+      // Enough of a garrison to FIGHT: a quarter of the wall counts toward a
+      // surrender (YIELD.WALL_SHARE), and 80 lay down arms to this host.
+      p.army.footmen.light = 100;
+      p.army.archers.light = 40;
       p.buildings.walls = 5;
       p.buildings.war_foundry = 6;
       p.army.siegeCounters.boiling_oil = 6; // crewed Boiling Oil scalds the beams
       p.army.siegeEngineers = 12; // crew of 2 apiece
-      p.buildings.muster_hall = 10;
+      p.buildings.muster_hall = 20;
     });
     const { report } = resolveBattle(attacker, defender, "siege", { ...OPTS, rng: seededRng(11) });
     const log = report.log.map((l) => l.text).join("\n");
@@ -212,11 +214,9 @@ describe("mercenaries die first", () => {
       p.buildings.muster_hall = 6;
     });
     const { report } = resolveBattle(attacker, defender, "raid", { ...OPTS, rng: seededRng(1) });
-    // Sellswords take CASUALTY_SPLIT.MERC_SHARE of every blow aimed at their
-    // arm, so they die faster than the regulars they serve beside. Was
-    // `toBe(10)` — every last one — which only held while a battle ground on
-    // for ten rounds. One exchange kills some of them, not all of them; what
-    // has to stay true is that they are the ones bleeding.
+    // Hired and raised share the light rank here, so the sellswords take
+    // CASUALTY_SPLIT.MERC_SHARE of what lands on it (see casualties.test.ts)
+    // and die faster than the regulars they stand beside.
     expect(report.defenderLosses.mercenaries).toBeGreaterThan(0);
     expect(report.defenderLosses.mercenaries).toBeGreaterThan(report.defenderLosses.footmen);
   });
@@ -231,12 +231,12 @@ describe("stripping the dead", () => {
   };
 
   it("the victor strips BOTH sides' fallen, and the loser gets nothing", () => {
-    // Deliberately CLOSE. At 400 against 150 the defender is outweighed past
-    // YIELD.WORTH_ADVANTAGE and lays down arms, so nobody falls and there is
-    // nothing on the field to strip — which is what this case used to measure
-    // and silently stopped measuring.
-    const a0 = empire("A", host(400));
-    const d0 = empire("D", host(340));
+    // Deliberately CLOSE. A lopsided raid ends in a yield, where nobody falls
+    // and there is nothing on the field to strip. And deliberately LARGE: ore
+    // comes off dead REGULARS, who take HEARTHSWORN.RESOLVE times the killing,
+    // so a few hundred a side leave only sellswords on the ground.
+    const a0 = empire("A", host(4000));
+    const d0 = empire("D", host(3400));
     const { report, attacker, defender } = resolveBattle(a0, d0, "raid", {
       ...OPTS,
       rng: seededRng(5),
@@ -509,6 +509,26 @@ describe("battlefield yield", () => {
     expect(report.loot.resources.food).toBeGreaterThan(0);
   });
 
+  it("lays down arms sooner in peace than in a declared war", () => {
+    // Between the two floors: spent enough to yield to a raid in peace, still
+    // willing to fight one between warring clans.
+    expect(STAMINA.MERCY_FLOOR_WAR).toBeLessThan(STAMINA.MERCY_FLOOR);
+    const between = (STAMINA.MERCY_FLOOR + STAMINA.MERCY_FLOOR_WAR) / 2;
+    const fight = (stamina: number, warBonus: boolean) =>
+      resolveBattle(
+        empire("A", (p) => { p.army.footmen.light = 500; p.buildings.muster_hall = 200; p.shieldUntilTick = 0; }),
+        // The larger host, so it is never OUTMATCHED — tired men hit softly,
+        // and that alone must not be what makes them yield here.
+        empire("D", (p) => { p.army.footmen.light = 700; p.buildings.muster_hall = 200; p.army.stamina = stamina; p.shieldUntilTick = 0; }),
+        "raid",
+        { ...OPTS, rng: seededRng(2), warBonus },
+      ).report;
+    expect(fight(between, false).yielded).toBe(true);
+    expect(fight(between, true).yielded).toBeFalsy();
+    expect(fight(STAMINA.MERCY_FLOOR_WAR - 1, true).yielded).toBe(true);
+    expect(fight(STAMINA.MERCY_FLOOR, false).yielded).toBeFalsy();
+  });
+
   it("yields when the defender is below the stamina mercy floor, even if strong", () => {
     const a = empire("A", strongHost);
     const d = empire("D", (p) => {
@@ -631,25 +651,22 @@ describe("the war-works", () => {
     expect(atk(mailed)).toBeCloseTo(atk(plain), 6);
   });
 
-  it("sellswords are armed from YOUR forge and drilled to YOUR doctrine", () => {
-    const merc = (f: number, r: number) => {
-      const p = armed(f, 0);
-      p.research.levels.art_of_war = r;
-      return bonusPool(p, { kind: "attack", arm: "footman", isMerc: true });
-    };
-    // The war-works reach hired blades exactly as they reach regulars…
-    expect(merc(10, 0) - merc(0, 0)).toBeCloseTo(0.5, 6);
-    // …and so does the research.
-    expect(merc(0, 5) - merc(0, 0)).toBeCloseTo(1.0, 6);
-    // What they still do NOT get: your blood, and your veterans' scars.
-    const p = armed(0, 0);
+  it("hired and raised fight as one army — same blow, same health", () => {
+    // There is no mercenary branch in the bonus pool any more: a sellsword of
+    // an arm and rank is built with exactly the regular's stats.
+    const p = armed(10, 10);
+    p.research.levels.art_of_war = 3;
     p.army.experiencePoints = 5_000_000;
-    const hired = bonusPool(p, { kind: "attack", arm: "footman", isMerc: true });
-    const raised = bonusPool(p, { kind: "attack", arm: "footman" });
-    expect(raised).toBeGreaterThan(hired);
+    p.army.footmen.heavy = 10;
+    p.army.mercenaries.footmen.heavy = 10;
+    const side = buildSide(p, { home: true, wallEdge: 0.5, war: true, engineersPresent: false });
+    const of = (isMerc: boolean) =>
+      side.groups.find((g) => g.arm === "footman" && g.tier === "heavy" && g.isMerc === isMerc)!;
+    expect(of(true).power).toBe(of(false).power);
+    expect(of(true).health).toBe(of(false).health);
   });
 
-  it("moving the shared bonuses above the merc branch did not double-count them", () => {
+  it("applies every situational modifier exactly once", () => {
     // Every situational modifier is applied exactly once for regulars too.
     const p = armed(0, 0);
     const base = bonusPool(p, { kind: "defence", arm: "footman" });
@@ -901,30 +918,41 @@ describe("each counter is described by what it actually does", () => {
   });
 });
 
-describe("the sortie is two battles, not a demolition", () => {
-  /** A besieger: a screen out front, archers and engineers at the engines. */
-  const besieger = (screen: number) => (p: Player) => {
+describe("the sortie is the line fight again, outside the gates", () => {
+  /** A besieger: whatever line it has out front, archers and engineers at the
+   *  engines. Rams are optional because their crews come OUT of the line. */
+  type Line = { foot?: number; horse?: number; rams?: number; tier?: "light" | "heavy" };
+  const besieger = (line: Line) => (p: Player) => {
+    // `tier` because holds are counted in MEN: a light line has the same heads
+    // as a heavy one at a third of the power, so it can hold a sally without
+    // outweighing it (which would keep the gates shut).
+    const { foot = 0, horse = 0, rams = 30, tier = "heavy" } = line;
     p.buildings.muster_hall = 900;
     p.buildings.war_foundry = 10;
-    p.army.footmen.heavy = screen;
-    p.army.mercenaries.footmen.heavy = Math.floor(screen / 3);
+    p.army.footmen[tier] = foot;
+    p.army.mercenaries.footmen[tier] = Math.floor(foot / 3);
+    p.army.cavalry[tier] = horse;
+    p.army.mercenaries.cavalry[tier] = Math.floor(horse / 3);
     p.army.archers.heavy = 400;
     p.army.mercenaries.archers.heavy = 130;
     p.army.siegeEngineers = 300;
     p.army.mercenaries.engineers = 90;
-    p.army.siegeGear = { ...p.army.siegeGear, trebuchets: 40, ballistae: 24, rams: 30, siege_towers: 18 };
+    p.army.siegeGear = { ...p.army.siegeGear, trebuchets: 40, ballistae: 24, rams, siege_towers: 18 };
     p.army.sortieEnabled = false;
     p.shieldUntilTick = 0;
   };
 
   /** A garrison that rides out, with no counters so only the sortie can touch
    *  the attacker's park. */
-  const holder = (riders: number) => (p: Player) => {
+  const holder = (sally: { horse?: number; foot?: number }) => (p: Player) => {
+    const { horse = 0, foot = 0 } = sally;
     p.buildings.muster_hall = 900;
     p.buildings.walls = 9;
     p.wallIntegrity = 1;
-    p.army.cavalry.heavy = riders;
-    p.army.mercenaries.cavalry.heavy = Math.floor(riders / 3);
+    p.army.cavalry.heavy = horse;
+    p.army.mercenaries.cavalry.heavy = Math.floor(horse / 3);
+    p.army.footmen.heavy = foot;
+    p.army.mercenaries.footmen.heavy = Math.floor(foot / 3);
     p.army.siegeCounters = {
       billhooks: 0, forkpoles: 0, fire_pots: 0,
       boiling_oil: 0, hoardings: 0, counter_engine: 0,
@@ -933,42 +961,92 @@ describe("the sortie is two battles, not a demolition", () => {
     p.shieldUntilTick = 0;
   };
 
-  const ride = (screen: number, riders: number, seed = 7) =>
-    resolveBattle(empire("A", besieger(screen)), empire("D", holder(riders)), "siege", {
+  const ride = (
+    line: Line,
+    sally: Parameters<typeof holder>[0],
+    seed = 7,
+  ) =>
+    resolveBattle(empire("A", besieger(line)), empire("D", holder(sally)), "siege", {
       ...OPTS,
       rng: seededRng(seed),
     });
 
-  it("does not fire when the garrison cannot outweigh the screen", () => {
+  const sortieLine = (r: ReturnType<typeof ride>) => r.report.log.find((l) => l.phase === "sortie");
+  /** The park is only ever worn by a sortie here — the garrison has no counters. */
+  const reachedTheEngines = (r: ReturnType<typeof ride>) =>
+    r.attacker.army.siegeGearIntegrity.trebuchets < 1;
+  const UNTOUCHED = /Not one of them reaches the engines/;
+
+  it("does not fire when the garrison cannot outweigh the line", () => {
     // Well under TRIGGER_RATIO — the gates stay shut and the phase is silent.
-    const { report } = ride(600, 40);
-    expect(report.log.some((l) => l.phase === "sortie")).toBe(false);
+    expect(sortieLine(ride({ foot: 600 }, { horse: 40 }))).toBeUndefined();
   });
 
-  it("costs the garrison riders — a sortie is no longer free", () => {
-    // The whole point of E: before this, the defender could ride out and lose
-    // nothing whatever the outcome, which made the standing order a pure win.
-    const { report } = ride(120, 500);
-    expect(report.log.some((l) => l.phase === "sortie")).toBe(true);
-    expect(report.defenderLosses.mercenaries + report.defenderLosses.cavalry).toBeGreaterThan(0);
+  it("costs the garrison riders — a sortie is not free", () => {
+    const r = ride({ foot: 120 }, { horse: 500 });
+    expect(sortieLine(r)).toBeDefined();
+    expect(r.report.defenderLosses.mercenaries + r.report.defenderLosses.cavalry).toBeGreaterThan(0);
   });
+
+  // ── Who meets the sally: LINE_HOLD, the same rule as the main battle ────
+
+  it("footmen hold one rider each, and the rest ride on to the engines", () => {
+    // Cavalry strike cavalry → footmen → rear. No horse to meet 666 riders,
+    // and 160 footmen can only occupy 160 of them.
+    const thin = ride({ foot: 120, rams: 0 }, { horse: 500 });
+    expect(reachedTheEngines(thin)).toBe(true);
+    expect(thin.report.attackerLosses.footmen + thin.report.attackerLosses.mercenaries).toBeGreaterThan(0);
+  });
+
+  it("a line with the numbers stops the whole sally short of the engines", () => {
+    // 800 riders. 320 horse hold 640 and 240 footmen the other 160.
+    const r = ride({ horse: 240, foot: 180, rams: 0 }, { horse: 600 });
+    expect(sortieLine(r)!.text).toMatch(UNTOUCHED);
+    expect(reachedTheEngines(r)).toBe(false);
+    expect(r.attacker.army.siegeEngineers).toBe(300);
+  });
+
+  it("horse hold two riders each, and the rest ride past them", () => {
+    // 666 riders. 80 horse hold 160 of them; with no footmen behind, the
+    // other three-quarters of the charge is in among the engines.
+    const thin = ride({ horse: 60, rams: 0 }, { horse: 500 });
+    expect(reachedTheEngines(thin)).toBe(true);
+    // 400 horse can hold 800 — the whole sally stops on them.
+    const thick = ride({ horse: 300, rams: 0 }, { horse: 500 });
+    expect(sortieLine(thick)!.text).toMatch(UNTOUCHED);
+    expect(reachedTheEngines(thick)).toBe(false);
+  });
+
+  it("footmen who sally are held two each by footmen and one each by horse", () => {
+    // Footmen strike footmen → cavalry → rear. 800 sally: 320 light foot hold
+    // 640 and 320 light horse another 320, so nothing reaches the park…
+    const screened = ride({ foot: 240, horse: 240, rams: 0, tier: "light" }, { foot: 600 });
+    expect(sortieLine(screened)).toBeDefined();
+    expect(reachedTheEngines(screened)).toBe(false);
+    expect(
+      screened.report.attackerLosses.cavalry + screened.report.attackerLosses.mercenaries,
+    ).toBeGreaterThan(0);
+    // …but 80 foot and 133 horse hold only 293 of 666, and the rest walk in.
+    expect(reachedTheEngines(ride({ foot: 60, horse: 100, rams: 0 }, { foot: 500 }))).toBe(true);
+  });
+
+  // ── What a breakthrough does, once it is at the rear ────────────────────
 
   it("wears the siege train rather than firing it outright", () => {
-    const { attacker, report } = ride(120, 500);
-    const line = report.log.find((l) => l.phase === "sortie");
-    expect(line).toBeDefined();
+    const r = ride({}, { horse: 500 });
+    expect(sortieLine(r)).toBeDefined();
     // Engines are damaged...
-    expect(attacker.army.siegeGearIntegrity.trebuchets).toBeLessThan(1);
+    expect(reachedTheEngines(r)).toBe(true);
     // ...but the sortie itself smashes none of them: integrity never fell past
     // SIEGE_DESTROYED_BELOW. Asserted against the sortie's OWN report rather
     // than the surviving park, because a besieger who loses the field forfeits
     // gear (SIEGE_GEAR_LOSS_ON_DEFEAT) and that forfeit would read as sortie
-    // damage — which is exactly the confound this phase used to have.
-    expect(line!.text).not.toMatch(/smashed past repair/);
+    // damage.
+    expect(sortieLine(r)!.text).not.toMatch(/smashed past repair/);
   });
 
   it("spends itself on the tall engines first", () => {
-    const { attacker } = ride(120, 500);
+    const { attacker } = ride({}, { horse: 500 });
     // Trebuchets are what the sally was for; rams sit at the back of the queue.
     expect(attacker.army.siegeGearIntegrity.trebuchets).toBeLessThan(
       attacker.army.siegeGearIntegrity.rams,
@@ -976,8 +1054,7 @@ describe("the sortie is two battles, not a demolition", () => {
   });
 
   it("kills hired crews before regular engineers", () => {
-    const { attacker, report } = ride(120, 500);
-    expect(report.log.some((l) => l.phase === "sortie")).toBe(true);
+    const { attacker } = ride({}, { horse: 500 });
     const regularsDead = 300 - attacker.army.siegeEngineers;
     const hiredDead = 90 - attacker.army.mercenaries.engineers;
     expect(hiredDead).toBeGreaterThan(0);
@@ -985,10 +1062,10 @@ describe("the sortie is two battles, not a demolition", () => {
   });
 
   it("leaves most engineers alive — they run rather than fight", () => {
-    // DAMAGE_TAKEN.engineer is the lowest in the table and this is why: a
-    // breakthrough used to kill crews by a flat surplus/200 with no defence at
-    // all. The crews must survive to crew anything afterwards.
-    const { attacker } = ride(120, 500);
+    // DAMAGE_TAKEN.engineer is the lowest in the table and this is why. The
+    // crews must survive to crew anything afterwards — even here, with no
+    // line at all in front of them.
+    const { attacker } = ride({}, { horse: 500 });
     expect(attacker.army.siegeEngineers).toBeGreaterThan(300 * 0.8);
   });
 });
@@ -1061,8 +1138,8 @@ describe("a garrison in no condition to sally stays behind the wall", () => {
 });
 
 describe("a breach assault leaves the whole siege camp at home", () => {
-  const stormer = (trebuchets: number) => empire("A", (p) => {
-    p.army.footmen.heavy = 300;
+  const stormer = (trebuchets: number, footmen = 300) => empire("A", (p) => {
+    p.army.footmen.heavy = footmen;
     p.army.archers.heavy = 300;
     p.army.siegeEngineers = 200;
     p.army.siegeGear.trebuchets = trebuchets;
@@ -1093,8 +1170,10 @@ describe("a breach assault leaves the whole siege camp at home", () => {
     // Half of a breakthrough is aimed at the siege park. Against a parkless
     // besieger that half used to hit an empty park and simply evaporate —
     // wreckPark now hands the unspendable share back, and it falls on the men.
-    const withPark = resolveBattle(stormer(40), breached(8), "siege", { ...OPTS, rng: seededRng(9) });
-    const without = resolveBattle(stormer(0), breached(8), "siege", { ...OPTS, rng: seededRng(9) });
+    // No footmen and no horse: with either in the way the riders never reach
+    // the rear at all (LINE_HOLD), and there would be no breakthrough to spend.
+    const withPark = resolveBattle(stormer(40, 0), breached(8), "siege", { ...OPTS, rng: seededRng(9) });
+    const without = resolveBattle(stormer(0, 0), breached(8), "siege", { ...OPTS, rng: seededRng(9) });
     const men = (r: typeof withPark) =>
       r.report.attackerLosses.footmen + r.report.attackerLosses.archers +
       r.report.attackerLosses.cavalry + r.report.attackerLosses.mercenaries;

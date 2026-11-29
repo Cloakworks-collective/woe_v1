@@ -14,6 +14,7 @@ import {
   GOLD_PER_CIVILIAN_AT_FULL_TAX,
   REVENGE_WINDOW_HOURS,
   CASUALTY_SPLIT,
+  HEARTHSWORN,
   DAMAGE_TAKEN,
   SIEGE_SALVAGE_VALUE,
   STAMINA,
@@ -316,7 +317,8 @@ export default function GuidePage() {
             <i>power and the health</i> of your regulars, so{" "}
             <b>{fmt(EXPERIENCE.POINTS_FOR_DOUBLE)}</b> is +100% and nothing stops it there. You earn
             it by killing and <b>spend it by dying</b> — veterancy lives in the veterans. Sellswords
-            earn none and cost none.
+            earn none and cost none when they die — but while they stand in your line they fight
+            exactly as your own do, with your race, your veterancy and your steel.
           </li>
           <li>
             Fighting drains <b>stamina</b>, and the drain scales with the damage you{" "}
@@ -381,11 +383,14 @@ export default function GuidePage() {
             <b>70 stamina</b> or your hired horse and foot have fallen below <b>70% of the hire
             cap</b> — tired men with no screen hold the wall instead. Past that, the gates only
             open if your horse outweigh their screen half again. Past that it is{" "}
-            <b>three battles, not a formula</b>: their footmen draw off <b>two riders each</b> and
-            their own horse <b>three each</b> — counted in <i>men</i>, so a screen protects the
-            siege train by being NUMEROUS and cheap troops out front are a real answer. Only riders
-            neither arm can occupy reach the engines, where their bowmen and engineers turn on you
-            and half of what you land goes into the siege train, half into the men holding it.
+            the <b>same fight as the open field</b>: their horse hold <b>two of your riders
+            each</b>, their footmen <b>one each</b> of those that get round the horse, and
+            whatever neither can occupy is in among the engines — counted in <i>men</i>, not
+            power, so a screen protects the siege train by being NUMEROUS. Your own footmen are
+            held <b>two each</b> by theirs and <b>one each</b> by their horse, and the rest walk
+            in among the engines too. At the engines their
+            bowmen and engineers turn on you, and half of what you land goes into the siege train,
+            half into the men holding it.
             Engines are <b>battered, not burned</b>: it takes several sorties to put a trebuchet
             past repair. <b>A revenge is never met with a sortie</b> — an answering strike expects
             the gates shut.
@@ -426,7 +431,9 @@ export default function GuidePage() {
             and a wall of shields are judged by the same measure.
           </li>
           <li>
-            Or they are <b>spent</b>: stamina below <b>{STAMINA.MERCY_FLOOR}</b>. Slow, stubborn
+            Or they are <b>spent</b>: stamina below <b>{STAMINA.MERCY_FLOOR}</b> (or{" "}
+            <b>{STAMINA.MERCY_FLOOR_WAR}</b> in a declared clan war, where a host holds out
+            longer). Slow, stubborn
             armies tend to break this way — they win the arithmetic long after they have run out of
             legs.
           </li>
@@ -439,14 +446,19 @@ export default function GuidePage() {
         </p>
         <h4>Who dies, and who dodges</h4>
         <p>
-          Damage walks <b>light → medium → heavy</b>, and at each rank the hired take{" "}
+          Damage walks <b>light → medium → heavy</b>, and <b>everyone in a rank dies before the
+          next is touched</b>. Where hired blades and your own share a rank, the hired take{" "}
           <b>{Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}%</b> of what lands there. Then skill
           decides how many of those blows tell: a <b>footman turns{" "}
           {Math.round((1 - DAMAGE_TAKEN.footman) * 100)}%</b> of them behind his shield,{" "}
           <b>cavalry {Math.round((1 - DAMAGE_TAKEN.cavalry) * 100)}%</b>, and an{" "}
           <b>archer only {Math.round((1 - DAMAGE_TAKEN.archer) * 100)}%</b> — hands full of bow, no
           shield, standing still to shoot. A hired blade dodges exactly as well as your own: an
-          archer is an archer whoever is paying.
+          archer is an archer whoever is paying. What your own have that no contract buys is each
+          other — they are <b>hearthsworn</b>, fighting beside their neighbours and in front of
+          their own roofs, and a man who goes down is dragged back behind the shields. It takes{" "}
+          <b>{HEARTHSWORN.RESOLVE}×</b> the damage to kill one of your regulars; a sellsword who
+          falls is stepped over.
         </p>
         <p className="guide-tip">
           💡 Winning is binary and it is not the point. You win to take the loot; you attack{" "}

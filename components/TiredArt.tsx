@@ -17,11 +17,11 @@ import { Art, resolveArtPath } from "./Art";
  *
  *   70–100  fresh       ×0.85–1.00 delivery
  *   25–70   worn        ×0.63–0.85 — scuffed kit, dulled colours
- *    0–25   spent       below ×0.63, and below STAMINA.MERCY_FLOOR, where a
- *                       defender lays down arms rather than be cut apart
+ *    0–25   spent       below ×0.63 — and well under STAMINA.MERCY_FLOOR,
+ *                       where a defender lays down arms rather than be cut apart
  *
- * The bottom band deliberately coincides with the mercy floor: the sprite that
- * shows torn armour is the sprite that shows an army about to surrender.
+ * The bottom band sits under both mercy floors (40 in peace, 30 in war): an
+ * army showing torn armour has already been surrendering for a while.
  */
 export function tiredSuffix(stamina: number): "" | "-worn" | "-spent" {
   if (stamina >= STAMINA.ART_WORN_BELOW) return "";

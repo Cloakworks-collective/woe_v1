@@ -155,14 +155,16 @@ describe("in a real battle", () => {
   function pair(): { a: Player; d: Player } {
     const a = fresh();
     a.id = "A";
-    a.army.footmen.heavy = 400;
-    a.army.cavalry.heavy = 100;
+    // Large enough that regulars actually die: one of your own takes
+    // HEARTHSWORN.RESOLVE times the killing, and a few hundred a side lose none.
+    a.army.footmen.heavy = 2000;
+    a.army.cavalry.heavy = 500;
     a.shieldUntilTick = 0;
     const d = fresh();
     d.id = "D";
-    d.army.footmen.heavy = 400;
-    d.army.cavalry.heavy = 100;
-    d.army.mercenaries.footmen.heavy = 100;
+    d.army.footmen.heavy = 2000;
+    d.army.cavalry.heavy = 500;
+    d.army.mercenaries.footmen.heavy = 500;
     d.resources.food = 1_000_000;
     d.shieldUntilTick = 0;
     return { a, d };

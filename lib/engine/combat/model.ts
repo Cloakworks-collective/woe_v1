@@ -14,6 +14,7 @@ import {
   COMBAT_TEMPO,
   DAMAGE_TAKEN,
   CASUALTY_SPLIT,
+  HEARTHSWORN,
   CASUALTY_TIER_ORDER,
   EFFECTIVENESS,
   EFFECT_PER_LEVEL,
@@ -146,52 +147,37 @@ export interface BonusContext {
   war?: boolean;
   /** Answering a blow already struck against you — the avenging side only. */
   revenge?: boolean;
-  /** Sellswords carry your EQUIPMENT and DOCTRINE — the Forge, the Armoury,
-   *  the Art of War — but none of your race or veterancy. Bought steel and
-   *  bought drill; not bought blood, not bought scars. */
-  isMerc?: boolean;
 }
 
 export function bonusPool(p: Player, ctx: BonusContext): number {
   let sum = 0;
 
-  // ── What EVERY soldier under your banner gets, hired or raised ────────────
-  //
-  // Equipment and doctrine are the empire's, not the soldier's. You arm a
-  // sellsword from your own Forge and Armoury and you drill them to your own
-  // Art of War, so these reach the whole line. Only what a mercenary CANNOT
-  // acquire by being paid is withheld below: the blood they were born with, and
-  // the years your own veterans spent earning their scars.
-  //
-  // It also keeps the arithmetic honest. When hired and raised troops share a
-  // multiplier, "what is my army worth?" is one sum rather than two, and every
-  // downstream comparison — the ranking score, the battle calculator, the
-  // harnesses — gets simpler for it.
+  // HIRED AND RAISED ARE ONE ARMY. A sellsword of an arm and rank hits exactly
+  // as hard and takes exactly as much killing as your own: every bonus here
+  // reaches both. What sets them apart is elsewhere — they cost gold instead of
+  // people, they die first, and they earn and carry no veterancy of their own.
+
+  // ── Equipment and doctrine ────────────────────────────────────────────────
   sum += researchLevel(p, ctx.kind === "attack" ? "art_of_war" : "shieldcraft") * EFFECT_PER_LEVEL;
   sum += level(p, ctx.kind === "attack" ? "forge" : "armoury") * WARWORKS_BONUS_PER_LEVEL;
 
-  // ── Situational: the ground, not the soldier ──────────────────────────────
-  if (ctx.wallEdge) sum += ctx.wallEdge;
-  if (ctx.war) sum += WAR.DAMAGE_BONUS;
-  // Bloodlust. Reaches the HIRED as well, on the same rule as a clan war: it is
-  // the host's fury, and a sellsword marching in an avenging column marches in
-  // the same column. Flip this above the `isMerc` return if it should be your
-  // own people only.
-  if (ctx.revenge) sum += REVENGE_BLOODLUST;
-
-  // Hired blades stop here. No race, no veterancy — and no wall ROLE bonus,
-  // which is a drilled position rather than a place to stand.
-  if (ctx.isMerc) return 1 + sum;
-
+  // ── Race — a global stat modifier plus a per-arm one ──────────────────────
   const race = RACES[p.race];
-
-  // Race — a global stat modifier plus a per-arm one.
   sum += (ctx.kind === "attack" ? race.attack : race.defence) - 1;
   if (ctx.arm) sum += race.units[ctx.arm as TroopType] - 1;
 
-  // Veterancy. +100% at POINTS_FOR_DOUBLE — and no ceiling above it, so a
-  // legendary army really is worth more than a merely seasoned one.
+  // ── Veterancy. +100% at POINTS_FOR_DOUBLE, and no ceiling above it ────────
   sum += veterancyBonus(p.army.experiencePoints);
+
+  // ── Situational: the ground and the cause ─────────────────────────────────
+  if (ctx.wallEdge) sum += ctx.wallEdge;
+  // War and bloodlust make a host HIT harder; they make nobody harder to kill.
+  // (In the defence pool as well, a war doubled health alongside damage and
+  // cancelled itself — and diluted the wall, so it left a garrison SAFER.)
+  if (ctx.kind === "attack") {
+    if (ctx.war) sum += WAR.DAMAGE_BONUS;
+    if (ctx.revenge) sum += REVENGE_BLOODLUST;
+  }
 
   return 1 + sum;
 }
@@ -303,19 +289,18 @@ export function buildSide(p: Player, opts: SideOptions): Side {
   const groups: Group[] = [];
   const stam = staminaDelivery(p);
 
-  const push = (arm: Arm, tier: Tier, count: number, isMerc: boolean) => {
-    if (count <= 0) return;
+  // `onBeams` keeps an EMPTY group alive when its whole rank is pushing a ram.
+  // returnRamCrew puts those men back into their group at a breach, and a rank
+  // with no group had nowhere to return to — it simply vanished from the army.
+  const push = (arm: Arm, tier: Tier, count: number, isMerc: boolean, onBeams = 0) => {
+    if (count <= 0 && onBeams <= 0) return;
     const stats = UNIT_STATS[arm][tier];
-    const atkCtx: BonusContext = { kind: "attack", arm, war: opts.war, isMerc, revenge: opts.revenge };
-    // Everything EXCEPT the wall, which moves during the battle.
-    const defCtx: BonusContext = {
-      kind: "defence",
-      arm,
-      war: opts.war,
-      isMerc,
-    };
+    // One set of stats per arm and rank, hired and raised alike — see
+    // `bonusPool`. Health here is everything EXCEPT the wall, which moves
+    // during the battle.
     const healthBase = stats.health;
-    const healthMult = bonusPool(p, defCtx);
+    const healthMult = bonusPool(p, { kind: "defence", arm });
+    const powerMult = bonusPool(p, { kind: "attack", arm, war: opts.war, revenge: opts.revenge });
     groups.push({
       arm,
       tier,
@@ -323,7 +308,7 @@ export function buildSide(p: Player, opts: SideOptions): Side {
       isMerc,
       // Stamina is folded in here (it applies to everything this side does);
       // luck and effectiveness are applied per-phase, per-target.
-      power: stats.power * bonusPool(p, atkCtx) * stam,
+      power: stats.power * powerMult * stam,
       healthBase,
       healthMult,
       health: healthBase * (healthMult + opts.wallEdge),
@@ -336,8 +321,10 @@ export function buildSide(p: Player, opts: SideOptions): Side {
       // Ram crews are on the beams, not in the line — and sellswords go on the
       // beams first, so both pools have to be netted off.
       const held = opts.ramCrew?.[arm];
-      push(arm, tier, Math.max(0, p.army[src][tier] - (held?.regular[tier] ?? 0)), false);
-      push(arm, tier, Math.max(0, p.army.mercenaries[src][tier] - (held?.merc[tier] ?? 0)), true);
+      const regHeld = held?.regular[tier] ?? 0;
+      const mercHeld = held?.merc[tier] ?? 0;
+      push(arm, tier, Math.max(0, p.army[src][tier] - regHeld), false, regHeld);
+      push(arm, tier, Math.max(0, p.army.mercenaries[src][tier] - mercHeld), true, mercHeld);
     }
   }
 
@@ -404,15 +391,11 @@ export const totalHealth = (s: Side): number =>
 
 export const headcount = (s: Side): number => s.groups.reduce((sum, g) => sum + g.count, 0);
 
-/** Heads in one arm, hired and raised alike. The SORTIE holds are counted in
- *  men rather than power: a hundred footmen distract two hundred riders whoever
- *  those riders are, because what a shield wall does is occupy people. */
+/** Heads in one arm, hired and raised alike. LINE_HOLD is counted in men
+ *  rather than power: a hundred footmen occupy two hundred of the enemy's
+ *  whoever they are, because what a shield wall does is occupy people. */
 export const armHeads = (s: Side, arm: Arm): number =>
   s.groups.reduce((n, g) => (g.arm === arm ? n + g.count : n), 0);
-
-/** …and the whole line that can hold ground or ride out. Archers are not in it,
- *  for the same reason they are not in `fieldPower`. */
-export const fieldHeads = (s: Side): number => armHeads(s, "footman") + armHeads(s, "cavalry");
 
 /** Power of the arms that can hold a line — what a sortie must get through and
  *  what the screen is measured in. Archers and engines don't count. */
@@ -441,51 +424,62 @@ function kill(side: Side, g: Group, n: number) {
 }
 
 /**
+ * WITHIN ONE RANK: sellswords take CASUALTY_SPLIT.MERC_SHARE of what lands and
+ * your own the rest. If either pool cannot absorb its share the other takes
+ * the difference, so nothing leaves the rank while anyone in it is standing.
+ * A rank holding only one kind takes the whole of it.
+ *
+ * `mercs` and `regs` are HEADS, and `perHead` is what it costs to kill one
+ * sellsword — damage for the line, 1 for crews killed outright. One of your own
+ * costs HEARTHSWORN.RESOLVE times that. Returns the dead of each kind (whole
+ * men) and how much of `amount` the rank absorbed.
+ */
+export function splitRank(amount: number, mercs: number, regs: number, perHead = 1) {
+  const regCost = perHead * HEARTHSWORN.RESOLVE;
+  const mercRoom = mercs * perHead;
+  const regRoom = regs * regCost;
+  const first = Math.min(regRoom > 0 ? amount * CASUALTY_SPLIT.MERC_SHARE : amount, mercRoom);
+  const toReg = Math.min(amount - first, regRoom);
+  const toMerc = Math.min(amount - toReg, mercRoom);
+  return {
+    mercDead: Math.min(mercs, Math.floor(toMerc / perHead + 1e-9)),
+    regDead: Math.min(regs, Math.floor(toReg / regCost + 1e-9)),
+    absorbed: toMerc + toReg,
+  };
+}
+
+/**
  * THE CASUALTY RULE, and it is one rule for every blow in the game.
  *
- * Damage walks the tiers in order — LIGHT, then MEDIUM, then HEAVY — and at each
- * tier it splits CASUALTY_SPLIT.MERC_SHARE onto the sellswords standing there
- * and the remainder onto your own. Whatever a tier cannot absorb carries to the
- * next and is split again.
+ * Damage walks the ranks in order — LIGHT, then MEDIUM, then HEAVY — and
+ * EVERYONE in a rank dies before the next rank is touched. Inside a rank,
+ * `splitRank` divides it between the hired and your own.
  *
- * Two things follow, and both are the point:
+ * So cheap ranks are a real shield, whoever is standing in them: twenty medium
+ * sellswords in front of a hundred heavy regulars take the whole blow until
+ * the last of them is down. And a rank holding only your own takes it all on
+ * your own — there is nobody else there.
  *
- *   CHEAP RANKS ARE A REAL SHIELD. A tier holding sellswords and no regulars
- *   absorbs everything that reaches it, because the regulars' share has nobody
- *   to land on and simply carries forward. Twenty medium sellswords in front of
- *   a hundred heavy regulars is not a saving, it is armour.
- *
- *   BARE RANKS ARE A HOLE. A tier holding regulars and no sellswords takes the
- *   WHOLE blow on your own people — the screen's share cannot fall through to
- *   mercenaries of another rank. Screening is per rank, and the advisor shouts
- *   about a bare one for exactly this reason.
- *
- * This used to split first and walk tiers second, inside each pool separately,
- * which meant the 30% found your heavy regulars from the first exchange no
- * matter what stood in front of them — the cushion could not cushion.
+ * Returns the damage absorbed; the rest is for the next arm in the order.
  */
 export function applyToArm(side: Side, arm: Arm, damage: number): number {
   let left = damage;
   for (const tier of CASUALTY_TIER_ORDER) {
     if (left <= 0) break;
-    const merc = side.groups.find((g) => g.arm === arm && g.tier === tier && g.isMerc && g.count > 0);
-    const reg = side.groups.find((g) => g.arm === arm && g.tier === tier && !g.isMerc && g.count > 0);
-    // What it COSTS to wipe each pool out, which is more than its health: only
-    // a share of a blow tells against a man who can turn one, so finishing
-    // either group takes proportionally more damage than the pool suggests.
-    // A regular dodges four blows in five, a hireling two in five.
-    // ONE dodge for the arm, whoever is holding the weapon. A hired archer is
-    // still an archer: hands full of bow, no shield, standing still to shoot.
-    const dodge = DAMAGE_TAKEN[arm];
-    const mercCapacity = merc ? (merc.count * merc.health) / dodge : 0;
-    const regCapacity = reg ? (reg.count * reg.health) / dodge : 0;
-    if (mercCapacity + regCapacity <= 0) continue;
-
-    const toMerc = Math.min(left * CASUALTY_SPLIT.MERC_SHARE, mercCapacity);
-    const toReg = Math.min(left - toMerc, regCapacity);
-    if (merc && toMerc > 0) kill(side, merc, (toMerc * dodge) / merc.health);
-    if (reg && toReg > 0) kill(side, reg, (toReg * dodge) / reg.health);
-    left -= toMerc + toReg;
+    const at = (isMerc: boolean) =>
+      side.groups.find((g) => g.arm === arm && g.tier === tier && g.isMerc === isMerc && g.count > 0);
+    const merc = at(true);
+    const reg = at(false);
+    const anyone = merc ?? reg;
+    if (!anyone) continue;
+    // What it COSTS to kill one man is more than his health: only a share of a
+    // blow tells against someone who can turn one (DAMAGE_TAKEN). Hired and
+    // raised of a rank share one health and one dodge.
+    const perHead = anyone.health / DAMAGE_TAKEN[arm];
+    const { mercDead, regDead, absorbed } = splitRank(left, merc?.count ?? 0, reg?.count ?? 0, perHead);
+    if (merc) kill(side, merc, mercDead);
+    if (reg) kill(side, reg, regDead);
+    left -= absorbed;
   }
   return damage - left;
 }
@@ -506,51 +500,18 @@ export function spreadDamage(target: Side, damage: number) {
 
 /** Damage aimed at particular arms, in order — cavalry and the line, which do
  *  choose. Within an arm it is the same rule as everything else. */
-export function aimDamage(target: Side, damage: number, order: Arm[]) {
+export function aimDamage(target: Side, damage: number, order: Arm[]): number {
   let left = damage;
   for (const arm of order) {
-    if (left <= 0) return;
+    if (left <= 0) break;
     left -= applyToArm(target, arm, left);
   }
+  // What no arm in the order could absorb. Only the sortie reads it.
+  return Math.max(0, left);
 }
 
-/** Engineer casualties by the head — the duel kills this way, because a counter
- *  that overwhelms an engine kills the men standing at it and there is no
- *  fight to be had. Sellsword crews go first. */
-export function killEngineers(side: Side, n: number) {
-  let left = Math.max(0, Math.floor(n));
-  const fromMerc = Math.min(side.mercEngineers, left);
-  side.mercEngineers -= fromMerc;
-  side.losses.mercenaries += fromMerc;
-  side.mercFallen.engineers += fromMerc;
-  left -= fromMerc;
-  const fromReg = Math.min(side.engineers, left);
-  side.engineers -= fromReg;
-  side.losses.engineers += fromReg;
-  side.mercFallen.regularEngineers += fromReg;
-}
-
-/** Engineer casualties by DAMAGE — the rear-guard clash kills this way, because
- *  there the engineers are fighting back and a blow aimed at one may not land.
- *
- *  Same rule as every other arm: the sellsword crews take CASUALTY_SPLIT.
- *  MERC_SHARE of it, what they cannot absorb falls through to your own, and
- *  DAMAGE_TAKEN.engineer decides how much of a blow tells at all. Engineers
- *  carry the lowest number in that table — they are not turning blows, they
- *  are running, and most of them get away. */
-export function damageEngineers(side: Side, damage: number): number {
-  if (damage <= 0) return 0;
-  const dodge = DAMAGE_TAKEN.engineer;
-  const hp = UNIT_POWER.engineer.health;
-  const mercCapacity = (side.mercEngineers * hp) / dodge;
-  const regCapacity = (side.engineers * hp) / dodge;
-  if (mercCapacity + regCapacity <= 0) return 0;
-
-  const toMerc = Math.min(damage * CASUALTY_SPLIT.MERC_SHARE, mercCapacity);
-  const toReg = Math.min(damage - toMerc, regCapacity);
-  const mercDead = Math.min(side.mercEngineers, Math.floor((toMerc * dodge) / hp));
-  const regDead = Math.min(side.engineers, Math.floor((toReg * dodge) / hp));
-
+/** Record engineer dead — hired crews and your own — on the side's ledgers. */
+function buryEngineers(side: Side, mercDead: number, regDead: number): number {
   side.mercEngineers -= mercDead;
   side.losses.mercenaries += mercDead;
   side.mercFallen.engineers += mercDead;
@@ -558,6 +519,27 @@ export function damageEngineers(side: Side, damage: number): number {
   side.losses.engineers += regDead;
   side.mercFallen.regularEngineers += regDead;
   return mercDead + regDead;
+}
+
+/** Engineer casualties by the head — the duel kills this way, because a counter
+ *  that overwhelms an engine kills the men standing at it and there is no
+ *  fight to be had. Crews are one rank, so it is `splitRank` and nothing else. */
+export function killEngineers(side: Side, n: number) {
+  const { mercDead, regDead } = splitRank(Math.max(0, Math.floor(n)), side.mercEngineers, side.engineers);
+  buryEngineers(side, mercDead, regDead);
+}
+
+/** Engineer casualties by DAMAGE — the rear-guard clash kills this way, because
+ *  there the engineers are fighting back and a blow aimed at one may not land.
+ *
+ *  The same rank rule as every arm, and DAMAGE_TAKEN.engineer decides how much
+ *  of a blow tells at all. Engineers carry the lowest number in that table —
+ *  they are not turning blows, they are running, and most of them get away. */
+export function damageEngineers(side: Side, damage: number): number {
+  if (damage <= 0) return 0;
+  const perHead = UNIT_POWER.engineer.health / DAMAGE_TAKEN.engineer;
+  const { mercDead, regDead } = splitRank(damage, side.mercEngineers, side.engineers, perHead);
+  return buryEngineers(side, mercDead, regDead);
 }
 
 /** The two things standing between a breakthrough and the engines, kept apart

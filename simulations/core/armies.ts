@@ -40,8 +40,8 @@ export interface ArmySpec {
    * Hire sellswords up to MERCENARIES.CAP_RATIO of the regulars, as a real
    * empire does.
    *
-   * Matters far more than it looks. CASUALTY_SPLIT.MERC_SHARE puts 70% of every
-   * blow onto the hired blades, so an army WITHOUT them takes every casualty on
+   * Matters far more than it looks. The hired die before or beside your
+   * own (CASUALTY_SPLIT), so an army WITHOUT them takes every casualty on
    * its regulars — and regulars are what the experience ledger charges you for,
    * what the mercenary cascade keys off, and what the victory floors count. A
    * harness that never hires is measuring a fight nobody has.
