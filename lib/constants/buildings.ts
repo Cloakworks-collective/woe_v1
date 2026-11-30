@@ -167,10 +167,11 @@ export const WAR_FOUNDRY_LADDER: FoundryStep[] = [
   { level: 6, side: "defense", name: "Boiling Oil", counters: "rams" },
   { level: 7, side: "offense", name: "Ballista", gearKey: "ballistae" },
   { level: 7, side: "offense", name: "Siege Tower", gearKey: "siege_towers" },
+  { level: 7, side: "defense", name: "Springalds" },
   { level: 8, side: "defense", name: "Hoardings", counters: "ballistae" },
   { level: 8, side: "defense", name: "Fire Pots", counters: "siege_towers" },
   { level: 9, side: "offense", name: "Trebuchet", gearKey: "trebuchets" },
-  { level: 10, side: "defense", name: "Counter-Engine", counters: "trebuchets" },
+  { level: 10, side: "defense", name: "Tower Catapults", counters: "trebuchets" },
 ];
 
 export type CounterType =
@@ -179,26 +180,25 @@ export type CounterType =
   | "fire_pots"
   | "boiling_oil"
   | "hoardings"
-  | "counter_engine";
+  | "counter_engine"
+  | "springalds";
 
-/** Counter types heaviest-crew first — the order engineers man them (like gear). */
+/** The Battlements in the order engineers man them — the heavy engines first.
+ *  The Wall Works and Wall Stores need no crew and are simply all in play. */
 export const COUNTER_TYPES: CounterType[] = [
   "counter_engine",
-  "hoardings",
-  "boiling_oil",
-  "fire_pots",
+  "springalds",
   "forkpoles",
   "billhooks",
+  "hoardings",
+  "fire_pots",
+  "boiling_oil",
 ];
 
-/** The counter that answers each offensive engine. */
-export const COUNTER_FOR: Record<GearKey, CounterType> = {
+/** The two escalade tools and the Wall Engine that throws each one back. */
+export const COUNTER_FOR: Partial<Record<GearKey, CounterType>> = {
   ropes: "billhooks",
   ladders: "forkpoles",
-  siege_towers: "fire_pots",
-  rams: "boiling_oil",
-  ballistae: "hoardings",
-  trebuchets: "counter_engine",
 };
 
 export const WALL_NAMES = [

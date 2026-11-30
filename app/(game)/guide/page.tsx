@@ -15,6 +15,10 @@ import {
   REVENGE_WINDOW_HOURS,
   CASUALTY_SPLIT,
   HEARTHSWORN,
+  LINE_HOLD,
+  MATCHUP,
+  PEACE_MERCY,
+  SORTIE,
   DAMAGE_TAKEN,
   SIEGE_SALVAGE_VALUE,
   STAMINA,
@@ -367,13 +371,13 @@ export default function GuidePage() {
         </p>
         <ul>
           <li>
-            <b>Where your trebuchets aim</b> — a stone can only be thrown once. A{" "}
-            <b>general barrage</b> puts a share on whatever battery answers and drops the rest on the
-            wall (or on the town once it is breached). <b>Counter-siege first</b> lays everything on
-            their Counter-Engines: your accuracy against them rises by half, and{" "}
-            <b>everything left over is wasted</b> — not a stone reaches the masonry. It is the right
-            call against a battery you cannot out-shoot and a thrown-away barrage against a token
-            one. The same order governs a bombard, a castle attack and a revenge.
+            <b>Where your trebuchets aim</b> — a stone can only be thrown once, so you give a
+            standing order. <b>Balanced</b> puts a share on their Battlements and drops the rest on
+            the wall (or the town once it is breached). <b>Duel</b> lays everything on the
+            Battlements — Tower Catapults first, then Springalds, then Hoardings — with half again
+            the accuracy, and nothing reaches the masonry until they are silent. <b>Wall</b>{" "}
+            ignores the Battlements and throws it all at the wall. The same order governs a
+            bombard, a castle attack and a revenge.
           </li>
           <li>
             <b>The sortie</b> — whether your defenders ride out to meet an attacker or hold the
@@ -383,16 +387,19 @@ export default function GuidePage() {
             <b>70 stamina</b> or your hired horse and foot have fallen below <b>70% of the hire
             cap</b> — tired men with no screen hold the wall instead. Past that, the gates only
             open if your horse outweigh their screen half again. Past that it is{" "}
-            the <b>same fight as the open field</b>: their horse hold <b>two of your riders
-            each</b>, their footmen <b>one each</b> of those that get round the horse, and
-            whatever neither can occupy is in among the engines — counted in <i>men</i>, not
-            power, so a screen protects the siege train by being NUMEROUS. Your own footmen are
-            held <b>two each</b> by theirs and <b>one each</b> by their horse, and the rest walk
-            in among the engines too. At the engines their
-            bowmen and engineers turn on you, and half of what you land goes into the siege train,
-            half into the men holding it.
+            the <b>same fight as the open field</b>, with one edge: <b>surprise</b>. Everything
+            your sallying horse and foot land is worth{" "}
+            <b>+{Math.round(SORTIE.SURPRISE * 100)}%</b>. Their horse hold{" "}
+            <b>{LINE_HOLD.CAVALRY} of your riders each</b>, their footmen{" "}
+            <b>{LINE_HOLD.FOOTMEN_VS_CAVALRY} each</b> of those that get round the horse; your own
+            footmen are held <b>{LINE_HOLD.FOOTMEN} each</b> by theirs and{" "}
+            <b>{LINE_HOLD.CAVALRY_VS_FOOTMEN} each</b> by their horse — counted in <i>men</i>, so a
+            screen protects a siege train by being NUMEROUS. Whatever gets past is in among the
+            engines, and splits in two: half wrecks them, at{" "}
+            <b>{SORTIE.ENGINE_WRECK}×</b>, and half fights the archers and engineers standing
+            there, who are caught out of their element and die as light footmen.
             Engines are <b>battered, not burned</b>: it takes several sorties to put a trebuchet
-            past repair. <b>A revenge is never met with a sortie</b> — an answering strike expects
+            past repair. The same sally answers a <b>bombardment</b>: bring a siege train without a host to cover it and the garrison rides out at your gun-line. <b>A revenge is never met with a sortie</b> — an answering strike expects
             the gates shut.
           </li>
         </ul>
@@ -459,6 +466,21 @@ export default function GuidePage() {
           their own roofs, and a man who goes down is dragged back behind the shields. It takes{" "}
           <b>{HEARTHSWORN.RESOLVE}×</b> the damage to kill one of your regulars; a sellsword who
           falls is stepped over.
+        </p>
+        <p>
+          <b>Arms have their marks.</b> Archers hit footmen{" "}
+          <b>+{Math.round(MATCHUP.ARCHERS_VS_FOOTMEN * 100)}%</b> and cavalry{" "}
+          <b>+{Math.round(MATCHUP.ARCHERS_VS_CAVALRY * 100)}%</b> harder, and a garrison&rsquo;s
+          archers another <b>+{Math.round(MATCHUP.ARCHERS_ON_WALL * 100)}%</b> from a standing
+          wall. Cavalry that reach your archers hit them{" "}
+          <b>+{Math.round(MATCHUP.CAVALRY_VS_ARCHERS * 100)}%</b> harder and footmen{" "}
+          <b>+{Math.round(MATCHUP.FOOTMEN_VS_ARCHERS * 100)}%</b> — keep a line in front of the
+          bows. In open country cavalry ride down footmen{" "}
+          <b>+{Math.round(MATCHUP.CAVALRY_VS_FOOTMEN_IN_OPEN * 100)}%</b> harder; at a castle it
+          is the footmen who have the edge on horse,{" "}
+          <b>+{Math.round(MATCHUP.FOOTMEN_VS_CAVALRY_AT_WALLS * 100)}%</b>. And outside a declared
+          clan war <b>{Math.round(PEACE_MERCY.FEWER_DEATHS * 100)}% fewer</b> die of any blow:
+          raiders take prisoners, warring clans do not.
         </p>
         <p className="guide-tip">
           💡 Winning is binary and it is not the point. You win to take the loot; you attack{" "}
@@ -619,13 +641,17 @@ export default function GuidePage() {
             so <b>repair them</b>.
           </li>
           <li>
-            <b>Buy &amp; crew defensive counters</b> at the <Link href="/siege">Siege Works</Link> —
-            bought and manned by engineers just like your offensive gear. On defence each crewed
-            counter <b>duels its paired enemy engine</b>: it does not cancel one, it shoots at them
-            until one side is wreckage, so a battery grinds a siege train down <i>over a
-            campaign</i>. Counters fire more accurately than the trebuchets they answer and shoot
-            from a fixed emplacement, but they can be broken — ground below a quarter of their
-            health the crews stand down <b>for good</b> until you pay to mend them.
+            <b>Stock your Battlements</b> at the <Link href="/siege">Siege Works</Link> — everything
+            your wall fights a siege with, in three kinds. <b>Wall Engines</b> are crewed by
+            engineers: <b>Tower Catapults</b> shoot the besieger&rsquo;s trebuchets, ballistae and
+            siege towers (which first is your standing order), <b>Springalds</b> are bolt-throwers
+            that rake the attacking host, and Fork Poles and Bill-hooks throw back ladders and
+            ropes. Ground below a quarter of their health, a Wall Engine&rsquo;s crew stands down
+            until you mend it. <b>Wall Works</b> need no crew: five <b>Hoardings</b> shelter your
+            garrison from one ballista, and are worn away by the fire they stop. <b>Wall Stores</b>{" "}
+            are ammunition, spent when thrown: ten <b>Fire Pots</b> burn one siege tower or ram,
+            and each cauldron of <b>Boiling Oil</b> scalds a tenth of the troops pushing the rams.
+            A wall only holds so much per level, so restock after a siege.
           </li>
           <li>
             <b>Store your resources &amp; bank your gold</b> — only what&apos;s sheltered survives a

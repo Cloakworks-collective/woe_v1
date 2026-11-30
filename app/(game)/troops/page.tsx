@@ -1,6 +1,7 @@
 
 import { BareBadge } from "@/components/BareBadge";
 import { Btn } from "@/components/Btn";
+import { StandingOrder } from "@/components/StandingOrder";
 import { TiredArt } from "@/components/TiredArt";
 import { CmdForm } from "@/components/CmdForm";
 import { CountInput } from "@/components/CountInput";
@@ -18,6 +19,9 @@ import {
   EXPERIENCE,
   MERCENARIES,
   SIEGE_STANCE,
+  CATAPULT_ORDERS,
+  FIRE_POT_ORDERS,
+  TREBUCHET_ORDERS,
   SORTIE,
   STAMINA,
   TIER_INFO,
@@ -133,7 +137,6 @@ export default async function TroopsPage({
   // The siege standing order, and the share it actually buys. Read from the
   // engine's own delivery gate rather than a hardcoded 20%, so Siegecraft moves
   // the copy the moment it moves the number.
-  const counterFirst = (p.army.siegeStance ?? "general") === "counter";
   const siegeShare = siegeDelivery(p, "siege");
 
   // Beds, straight from the engine. The page used to compute this itself as
@@ -610,7 +613,7 @@ export default async function TroopsPage({
                   return (
                     <ReqTip
                       heading="Take on hired crews"
-                      body="Rented engine crews. They push your trebuchets and man your Counter-Engines exactly like your own, but earn no veterancy and cost you none when they die."
+                      body="Rented engine crews. They push your trebuchets and man your Tower Catapults exactly like your own, but earn no veterancy and cost you none when they die."
                       rows={[
                         { icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: price, have: have.gold },
                         { icon: <span className="costtip-ico">🗡</span>, label: "Room under the cap", need: 1, have: room },
@@ -897,31 +900,56 @@ export default async function TroopsPage({
             </CmdForm>
           </li>
 
-          <li className="order">
-            <div className="order-head">
-              <span className="order-name">🎯 Where the trebuchets aim</span>
-              <span className={`order-state${counterFirst ? " is-on" : ""}`}>
-                {counterFirst ? "Counter-siege first" : "General barrage"}
-              </span>
-            </div>
-            <p className="order-why">
-              Trebuchets can only spend their fire once. A <b>general barrage</b> sends{" "}
-              {Math.round(siegeShare * 100)}% at whatever battery answers and drops the rest on the
-              wall — or on the town once the wall is breached. <b>Counter-siege first</b> lays every
-              engine on their Counter-Engines instead: your accuracy against them rises by half, to{" "}
-              {Math.round(Math.min(1, siegeShare * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS)) * 100)}%,
-              and everything left over is <b>wasted</b> — not a stone reaches the masonry. Worth it
-              against a battery you cannot out-shoot, and a thrown-away barrage against a token one.
-              They keep their emplacement edge either way; committing makes you better at the duel,
-              never makes it fair. The same order governs a bombard, a castle attack and a revenge.
-            </p>
-            <CmdForm name="setSiegeStance" path="/troops#strategy">
-              <input type="hidden" name="stance" value={counterFirst ? "general" : "counter"} />
-              <Btn className="btn">
-                {counterFirst ? "Back to a general barrage" : "Silence their battery first"}
-              </Btn>
-            </CmdForm>
-          </li>
+          <StandingOrder
+            icon="🎯"
+            title="Where the trebuchets aim — when you besiege"
+            why={
+              <>
+                Trebuchets can only spend their fire once. <b>Balanced</b> sends{" "}
+                {Math.round(siegeShare * 100)}% at their Battlements and the rest at the wall — or
+                the town, once the wall is breached. <b>Duel</b> lays every engine on the
+                Battlements: your accuracy there rises by half, to{" "}
+                {Math.round(Math.min(1, siegeShare * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS)) * 100)}%,
+                and nothing reaches the masonry until they are silent. They keep their emplacement
+                edge either way. The same order governs a bombard, a castle attack and a revenge.
+              </>
+            }
+            command="setSiegeStance"
+            field="stance"
+            path="/troops#strategy"
+            current={p.army.siegeStance ?? "balanced"}
+            options={TREBUCHET_ORDERS}
+          />
+          <StandingOrder
+            icon="🏰"
+            title="Where the Tower Catapults aim — when you are besieged"
+            why={
+              <>
+                Their fire is shared across the besieger&rsquo;s trebuchets, ballistae and siege
+                towers; a target that is beaten or absent hands its share to the others.
+              </>
+            }
+            command="setCatapultOrder"
+            field="order"
+            path="/troops#strategy"
+            current={p.army.catapultOrder ?? "duel"}
+            options={CATAPULT_ORDERS}
+          />
+          <StandingOrder
+            icon="🔥"
+            title="What the Fire Pots are thrown at"
+            why={
+              <>
+                Ten pots burn one siege tower or one ram, and every pot thrown is spent. Buy and
+                stock them in <a href="/siege?tab=defense">The Battlements</a>.
+              </>
+            }
+            command="setFirePotOrder"
+            field="order"
+            path="/troops#strategy"
+            current={p.army.firePotOrder ?? "towers"}
+            options={FIRE_POT_ORDERS}
+          />
         </ul>
       </Panel>
     </>

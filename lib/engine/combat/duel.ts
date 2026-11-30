@@ -12,16 +12,21 @@
 
 import {
   ARTILLERY_DUEL,
+  CATAPULT_ORDERS,
   COUNTER_DUEL,
-  COUNTER_FOR,
   COUNTER_TYPES,
+  ENGINEER_RISK,
   SIEGE_COUNTERS,
   SIEGE_DESTROYED_BELOW,
+  SIEGE_FIRE,
   SIEGE_GEAR,
+  SIEGE_STANCE,
+  WALL_STORES,
+  type TrebuchetOrder,
 } from "../../constants";
 import type { CounterType } from "../../constants/buildings";
 import { rollBand, rollCount, type Rng } from "../rng";
-import type { Player, SiegeGearType } from "../types";
+import { mercTroops, troopTotal, type Player, type SiegeGearType } from "../types";
 import { counterBatteryDelivery, effectiveness, siegeBonusPool, siegeDelivery } from "./model";
 
 export const GEAR_TYPES: SiegeGearType[] = [
@@ -60,24 +65,23 @@ export function crewCounters(
     boiling_oil: 0,
     hoardings: 0,
     counter_engine: 0,
+    springalds: 0,
   };
   let left = engineers;
   for (const t of COUNTER_TYPES) {
-    const can = Math.min(counters[t], Math.floor(left / SIEGE_COUNTERS[t].crew));
+    const crew = SIEGE_COUNTERS[t].crew;
+    // Wall Works and Wall Stores need nobody: everything owned is in play.
+    const can = crew === 0 ? counters[t] : Math.min(counters[t], Math.floor(left / crew));
     out[t] = can;
-    left -= can * SIEGE_COUNTERS[t].crew;
+    left -= can * crew;
   }
   return out;
 }
 
-/** On defence, engineers man the counters FIRST — that is what they are for —
- *  and only spare hands are left to work the offensive engines and shoot back.
- *  The same corps does both jobs, never at the same time. */
-export function defenderCrews(p: Player, engineers: number) {
-  const counters = crewCounters(p.army.siegeCounters, engineers);
-  const used = COUNTER_TYPES.reduce((s, t) => s + counters[t] * SIEGE_COUNTERS[t].crew, 0);
-  return { counters, offensive: crewGear(p.army.siegeGear, Math.max(0, engineers - used)) };
-}
+/** On defence the engineers man the Wall Engines, heaviest first (see
+ *  COUNTER_TYPES), and nothing else. A garrison's own siege train stays in its
+ *  sheds: Springalds are the wall's bolt-throwers now. */
+export const defenderCrews = (p: Player, engineers: number) => crewCounters(p.army.siegeCounters, engineers);
 
 // ── Live engine state ───────────────────────────────────────────────────────
 
@@ -137,9 +141,6 @@ export function damagePark<T extends string>(
 // ── One round of the duel ───────────────────────────────────────────────────
 
 export interface DuelRound {
-  /** Attacking engineers cut down by counters that overwhelmed their engines. */
-  attackerEngineerKills: number;
-  defenderEngineerKills: number;
   notes: string[];
 }
 
@@ -178,114 +179,209 @@ export interface DuelContext {
   only?: SiegeGearType[];
 }
 
+/** A besieging engine type the Tower Catapults still bother with: standing,
+ *  and not yet beaten below the same floor that silences a Wall Engine. */
+const unbeaten = (park: Park<SiegeGearType>, t: SiegeGearType): boolean =>
+  park.crewed[t] > 0 && park.integrity[t] >= COUNTER_DUEL.SILENCE_FLOOR;
+
 /**
- * Resolve one round of engine-versus-counter fire across every paired type.
+ * What the besieger's trebuchets shoot at in the Battlements, in the order
+ * they take it: Tower Catapults, then Springalds, then the Hoardings. A Wall
+ * Engine beaten silent is no longer a target; a Wall Work is one until it is
+ * gone. Null when there is nothing left to duel.
+ */
+export function trebuchetTarget(defPark: Park<CounterType>): CounterType | null {
+  for (const t of ["counter_engine", "springalds"] as const) {
+    if (defPark.crewed[t] > 0 && !counterSilenced(defPark, t)) return t;
+  }
+  return defPark.crewed.hoardings > 0 ? "hoardings" : null;
+}
+
+/**
+ * How a trebuchet barrage divides between the Battlements and the masonry, by
+ * the besieger's standing order (TREBUCHET_ORDERS). A trebuchet can only throw
+ * its stone at one thing.
  *
- * Each counter shoots at the engine it answers; each engine shoots back at
- * reduced accuracy (trebuchets are inaccurate against small hard targets —
- * the same characterisation that gives them 30% against walls). Where a
- * counter outguns its target by COUNTER_DUEL.OVERWHELM_RATIO it stops
- * bothering with the woodwork and starts killing the crews.
+ *   balanced   the accuracy it has against engines goes at the Battlements,
+ *              the rest at the wall
+ *   duel       sharper at the Battlements by COUNTER_FOCUS_BONUS and nothing
+ *              at the wall — until there is nothing left to duel
+ *   wall       everything at the wall
+ */
+export function trebuchetShares(attacker: Player, order: TrebuchetOrder, anythingToDuel: boolean) {
+  if (order === "wall" || !anythingToDuel) return { counterShare: 0, structureShare: 1 };
+  const base = siegeDelivery(attacker, "siege");
+  if (order === "duel") {
+    return { counterShare: Math.min(1, base * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS)), structureShare: 0 };
+  }
+  return { counterShare: base, structureShare: 1 - base };
+}
+
+/** Fire Pots are thrown at one engine type: every ten burn one, and what is
+ *  left over scorches the rest. Returns how many were burnt outright. */
+function burn(park: Park<SiegeGearType>, t: SiegeGearType, pots: number): number {
+  const burnt = Math.min(park.crewed[t], Math.floor(pots / WALL_STORES.POTS_PER_ENGINE));
+  park.crewed[t] -= burnt;
+  park.destroyed[t] = (park.destroyed[t] ?? 0) + burnt;
+  const spare = pots - burnt * WALL_STORES.POTS_PER_ENGINE;
+  if (spare > 0 && park.crewed[t] > 0) {
+    const health = SIEGE_GEAR[t].health;
+    damagePark(park, t, (spare / WALL_STORES.POTS_PER_ENGINE) * health * park.integrity[t], health);
+  }
+  return burnt;
+}
+
+/**
+ * Resolve the siege duel: the Battlements against the besieger's train.
+ *
+ *   TOWER CATAPULTS  shoot trebuchets, ballistae and siege towers, shared out
+ *                    by the garrison's standing order; a target that is beaten
+ *                    or absent hands its share to the others.
+ *   FORK POLES and BILL-HOOKS throw back ladders and grapples.
+ *   FIRE POTS        are thrown at siege towers and rams, and spent.
+ *   TREBUCHETS       answer — at the Tower Catapults, then the Springalds,
+ *                    then the Hoardings — with whatever share of their fire the
+ *                    besieger's standing order allots to the duel.
+ *
+ * Everything is read before anything lands. Boiling Oil, the Springalds and
+ * the Hoardings act on the HOST and are resolved by the battle, not here.
  */
 export function runDuelRound(ctx: DuelContext): DuelRound {
   const { attacker, defender, atkPark, defPark, war, rng } = ctx;
   const intensity = ctx.intensity ?? 1;
-  const out: DuelRound = { attackerEngineerKills: 0, defenderEngineerKills: 0, notes: [] };
+  const out: DuelRound = { notes: [] };
 
   const atkSiege = siegeBonusPool(attacker, war);
   const defSiege = siegeBonusPool(defender, war);
+  // A BOMBARD passes `only`: an artillery exchange with no soldiers in it, so
+  // the rams are in camp and the escalade tackle is on the carts.
+  const here = (t: SiegeGearType) => !ctx.only || ctx.only.includes(t);
+  const wallFire = (ct: CounterType) =>
+    counterSilenced(defPark, ct)
+      ? 0
+      : counterPower(ct, defPark) * (defSiege + ctx.defenderEdge) * counterBatteryDelivery(defender) * intensity;
 
-  for (const gear of GEAR_TYPES) {
-    const ct = COUNTER_FOR[gear];
-    if (!ct) continue;
-    // A BOMBARD is trebuchets against the battery and nothing else — see
-    // `only`. Without this the whole park duelled: boiling oil scalded rams and
-    // bill-hooks cut grapple lines in an engagement where no soldier was
-    // present and nothing was being climbed. The attacker lost escalade tackle
-    // that never left the camp, and the defender's oil and hooks were worn down
-    // answering an assault that was not happening.
-    if (ctx.only && !ctx.only.includes(gear)) continue;
+  // ── Read the field ────────────────────────────────────────────────────────
+  const trebPower = here("trebuchets") ? gearPower("trebuchets", atkPark) : 0;
+  const trebsManned = atkPark.crewed.trebuchets;
+  const catapultRaw = counterSilenced(defPark, "counter_engine") ? 0 : counterPower("counter_engine", defPark);
+  const catapultFire = wallFire("counter_engine");
+  const escaladeFire = ([["ladders", "forkpoles"], ["ropes", "billhooks"]] as const).map(([gear, ct]) => ({
+    gear,
+    ct,
+    fire: here(gear) ? wallFire(ct) : 0,
+  }));
+  const target = trebuchetTarget(defPark);
+  const returnFire = trebPower * atkSiege * (ctx.returnShare ?? siegeDelivery(attacker, "siege")) * intensity;
 
-    // A counter ground to wreckage stands down and STAYS down until mended:
-    // it does not fire, and nothing fires at it. That is what stops a defender
-    // being ground to nothing by an attacker who simply keeps coming back —
-    // and what makes mending the guns a thing they have to log in and do.
-    if (counterSilenced(defPark, ct)) continue;
-
-    const enginePwr = gearPower(gear, atkPark);
-    const counterRaw = counterPower(ct, defPark);
-    if (enginePwr <= 0 && counterRaw <= 0) continue;
-
-    // Who was STANDING at these engines when the fire came in. Read before
-    // `damagePark` below, because reading it after meant the men vanished with
-    // the machines: an engine park wiped out entirely reported zero casualties,
-    // while one that merely got scratched reported plenty. Total annihilation
-    // was the safest thing that could happen to a crew.
-    const manning = atkPark.crewed[gear];
-
-    // The counter's swing: its own bonus pool, the defender's emplacement
-    // edge, and — for boiling oil against a ram — the fact that it is being
-    // poured straight down onto men at the gate.
-    const oilBonus = ct === "boiling_oil" ? COUNTER_DUEL.BOILING_OIL_BONUS : 0;
-    const counterPwr =
-      counterRaw * (defSiege + oilBonus + ctx.defenderEdge) * counterBatteryDelivery(defender) * intensity;
-
-    // Counters wreck engines.
-    if (counterPwr > 0 && atkPark.crewed[gear] > 0) {
-      const lost = damagePark(atkPark, gear, counterPwr, SIEGE_GEAR[gear].health);
-      if (lost > 0) {
-        out.notes.push(COUNTER_VERB[ct](lost, label(gear)));
-      }
+  // ── Tower Catapults ───────────────────────────────────────────────────────
+  if (catapultFire > 0) {
+    const order = CATAPULT_ORDERS[defender.army.catapultOrder ?? "duel"];
+    const TARGETS = ["trebuchets", "ballistae", "siege_towers"] as const;
+    const standing = TARGETS.filter((t) => here(t) && atkPark.crewed[t] > 0);
+    // The unbeaten share it out; once every one of them is beaten, the fire
+    // goes on whatever is still standing and finishes it.
+    const live = standing.some((t) => unbeaten(atkPark, t)) ? standing.filter((t) => unbeaten(atkPark, t)) : standing;
+    const weight = live.reduce((sum, t) => sum + order[t], 0);
+    for (const t of live) {
+      // A ballista is a light frame, and stone goes through it.
+      const keen = t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
+      const lost = damagePark(atkPark, t, ((catapultFire * order[t]) / weight) * keen, SIEGE_GEAR[t].health);
+      if (lost > 0) out.notes.push(COUNTER_VERB.counter_engine(lost, label(t)));
     }
+  }
 
-    // Engines shoot back — badly. Escalade tackle carries no weapons at all.
-    const returnDelivery =
-      gear === "trebuchets"
-        ? siegeDelivery(attacker, "siege")
-        : effectiveness(gear, "siege");
-    // `returnShare` overrides the matrix when the caller is allocating fire
-    // rather than letting every engine shoot at everything (see DuelContext).
-    const returnFire =
-      enginePwr * atkSiege * (ctx.returnShare ?? returnDelivery) * intensity;
-    if (returnFire > 0 && defPark.crewed[ct] > 0) {
-      const lost = damagePark(defPark, ct, returnFire, SIEGE_COUNTERS[ct].health);
-      if (lost > 0) {
-        // What the ATTACKER's engines manage in return. Named as a counted
-        // noun (see COUNTER_PLURAL) and split by what is actually being hit:
-        // knocking a gallery off a wall is not the same act as burning out a
-        // cauldron crew.
-        out.notes.push(
-          ct === "hoardings"
-            ? `Our engines tear ${lost} ${COUNTER_PLURAL[ct]} off the parapet.`
-            : ct === "boiling_oil"
-              ? `Our fire scatters ${lost} ${COUNTER_PLURAL[ct]} and the oil runs cold.`
-              : `Our fire wrecks ${lost} ${COUNTER_PLURAL[ct]}.`,
-        );
-      }
+  // ── Fork Poles and Bill-hooks ─────────────────────────────────────────────
+  for (const { gear, ct, fire } of escaladeFire) {
+    if (fire <= 0 || atkPark.crewed[gear] <= 0) continue;
+    const lost = damagePark(atkPark, gear, fire, SIEGE_GEAR[gear].health);
+    if (lost > 0) out.notes.push(COUNTER_VERB[ct](lost, label(gear)));
+  }
+
+  // ── Fire Pots — thrown, and spent ─────────────────────────────────────────
+  const potOrder = defender.army.firePotOrder ?? "towers";
+  if (potOrder !== "hold" && defPark.crewed.fire_pots > 0) {
+    const first = potOrder === "towers" ? "siege_towers" : "rams";
+    let thrownInAll = 0;
+    for (const t of [first, first === "rams" ? "siege_towers" : "rams"] as const) {
+      if (!here(t) || atkPark.crewed[t] <= 0) continue;
+      const thrown = Math.min(defPark.crewed.fire_pots - thrownInAll, atkPark.crewed[t] * WALL_STORES.POTS_PER_ENGINE);
+      if (thrown <= 0) continue;
+      thrownInAll += thrown;
+      const burnt = burn(atkPark, t, thrown);
+      out.notes.push(
+        burnt > 0
+          ? `${thrown} fire pots burst against our ${label(t)} — ${burnt} of them burn to the axles.`
+          : `${thrown} fire pots burst against our ${label(t)} and the timber is left scorched.`,
+      );
     }
+    defPark.crewed.fire_pots -= thrownInAll;
+    defPark.destroyed.fire_pots = (defPark.destroyed.fire_pots ?? 0) + thrownInAll;
+  }
 
-    // Overwhelmed: the crews are next.
-    //
-    // Compared RAW against RAW — `count × power × integrity` on both sides, the
-    // same shape `batteryThreatens` uses — so OVERWHELM_RATIO means literally
-    // "three times the guns". It used to weigh the counter's fully DELIVERED
-    // fire (pool × accuracy × intensity) against the engine's raw power, which
-    // made the threshold depend on research and, once intensity arrived, on a
-    // multiplier that scales both sides equally in reality. At ×5 a counter
-    // needed only 0.6× the guns to "overwhelm" threefold.
-    if (enginePwr > 0 && counterRaw >= COUNTER_DUEL.OVERWHELM_RATIO * enginePwr) {
-      const crewAtRisk = manning * SIEGE_GEAR[gear].crew;
-      const killed = rollCount(rng, crewAtRisk, rollBand(rng, ARTILLERY_DUEL.ATTACKER_ENGINEER_RISK));
-      if (killed > 0) {
-        out.attackerEngineerKills += killed;
-        out.notes.push(
-          `Their ${COUNTER_PLURAL[ct]} overwhelm our ${label(gear)} entirely — ${killed} engineers cut down at their posts.`,
-        );
-      }
+  // ── The trebuchets answer ─────────────────────────────────────────────────
+  if (returnFire > 0 && target) {
+    // …and so is a Springald.
+    const keen = target === "springalds" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
+    const lost = damagePark(defPark, target, returnFire * keen, SIEGE_COUNTERS[target].health);
+    if (lost > 0) {
+      out.notes.push(
+        target === "hoardings"
+          ? `Our engines tear ${lost} ${COUNTER_PLURAL[target]} off the parapet.`
+          : `Our fire wrecks ${lost} ${COUNTER_PLURAL[target]}.`,
+      );
     }
   }
 
   return out;
+}
+
+// ── Crews ───────────────────────────────────────────────────────────────────
+
+/** How much health each crewed kind of engine had, and how many of it were
+ *  manned — taken before a battle so `crewsKilled` can tell what was hit. */
+export function parkHealth<T extends string>(park: Park<T>): Record<T, { manned: number; pool: number }> {
+  const out = {} as Record<T, { manned: number; pool: number }>;
+  for (const t of Object.keys(park.crewed) as T[]) {
+    out[t] = { manned: park.crewed[t], pool: park.crewed[t] * park.integrity[t] };
+  }
+  return out;
+}
+
+/** Troops per engineer: is there an army around the crews? See ENGINEER_RISK. */
+export function crewsCovered(p: Player): boolean {
+  const troops =
+    troopTotal(p.army.footmen) + troopTotal(p.army.archers) + troopTotal(p.army.cavalry) + mercTroops(p.army.mercenaries);
+  return troops >= ENGINEER_RISK.COVER * (p.army.siegeEngineers + p.army.mercenaries.engineers);
+}
+
+/**
+ * ENGINEER_RISK, applied to one side's park after a battle: for each crewed
+ * kind of engine that lost at least TRIGGER of the health it started with, a
+ * rolled share of the crews that manned it are killed. Returns the dead, to be
+ * divided between hired and raised by the ordinary casualty rule.
+ *
+ * For PROJECTILES — the duel, the bombardment, Fire Pots. A sally kills crews
+ * in the fight itself and is not judged here.
+ */
+export function crewsKilled<T extends string>(
+  rng: Rng,
+  before: Record<T, { manned: number; pool: number }>,
+  park: Park<T>,
+  crewOf: (t: T) => number,
+  covered: boolean,
+): number {
+  let dead = 0;
+  for (const t of Object.keys(before) as T[]) {
+    const crew = crewOf(t);
+    const { manned, pool } = before[t];
+    if (crew <= 0 || pool <= 0) continue;
+    const lost = 1 - (park.crewed[t] * park.integrity[t]) / pool;
+    if (lost < ENGINEER_RISK.TRIGGER) continue;
+    const chance = rollBand(rng, ENGINEER_RISK.CHANCE) * (covered ? 1 : ENGINEER_RISK.UNCOVERED);
+    dead += rollCount(rng, manned * crew, Math.min(1, chance));
+  }
+  return dead;
 }
 
 // ── Artillery strength & the give-up rule ───────────────────────────────────
@@ -327,70 +423,32 @@ export function batterySilenced(startStrength: number, now: number, attackerStre
   return lost >= ARTILLERY_DUEL.GIVE_UP_LOSS && now <= ARTILLERY_DUEL.GIVE_UP_STRENGTH * attackerStrength;
 }
 
-/** Defending engineers are only at risk once their own battery is being shot
- *  to pieces around them. */
-export function defenderEngineerRisk(
-  rng: Rng,
-  startStrength: number,
-  now: number,
-  crewAtRisk: number,
-  intensity = 1,
-): number {
-  if (startStrength <= 0 || crewAtRisk <= 0) return 0;
-  const lost = 1 - now / startStrength;
-  if (lost < ARTILLERY_DUEL.DEFENDER_ENGINEER_RISK_AFTER_LOSS) return 0;
-  const chance = Math.min(1, rollBand(rng, ARTILLERY_DUEL.DEFENDER_ENGINEER_RISK) * intensity);
-  return rollCount(rng, crewAtRisk, chance);
-}
-
-/** Whether the defender's battery is dangerous enough to threaten the crews
- *  working the attacker's engines. */
-export const batteryThreatens = (defStrength: number, atkStrength: number): boolean =>
-  atkStrength > 0 && defStrength >= ARTILLERY_DUEL.ATTACKER_ENGINEER_RISK_ABOVE * atkStrength;
-
 export function rollDefenderEdge(rng: Rng): number {
   return rollBand(rng, COUNTER_DUEL.DEFENDER_EDGE);
 }
 
-/**
- * What each counter DOES to the thing it answers, in its own words.
- *
- * Every one of these read "X smash N Y" — one verb for six entirely different
- * mechanisms. A bill-hook is a hooked polearm that cuts a grapple line; a fork
- * pole shoves a ladder off the wall; fire pots set a timber tower alight;
- * boiling oil is poured on the beams; hoardings are a covered gallery that
- * takes the bolts meant for your people. Only the Counter-Engine, which is an
- * engine throwing stones back at an engine, actually smashes anything.
- *
- * `(n, what)` so each line can put the count where its own sentence wants it.
- */
-const COUNTER_VERB: Record<CounterType, (n: number, what: string) => string> = {
-  billhooks: (n, what) =>
+/** What the Wall Engines that wreck engines do, in their own words. `(n, what)`
+ *  so each line can put the count where its own sentence wants it. */
+const COUNTER_VERB = {
+  billhooks: (n: number, what: string) =>
     `Their bill-hooks reach over the parapet and cut ${n} of our ${what} away from the stone.`,
-  forkpoles: (n, what) =>
+  forkpoles: (n: number, what: string) =>
     `Their fork poles catch ${n} of our ${what} at the top and shove them off the wall.`,
-  fire_pots: (n, what) => `Fire pots burst against ${n} of our ${what} and the timber goes up.`,
-  boiling_oil: (n, what) =>
-    `Boiling oil comes down the wall and chars ${n} of our ${what} at the gate.`,
-  // The gallery does not attack. It stands over the DEFENDERS and eats the
-  // bolts meant for them — our engines spend themselves against the timber.
-  hoardings: (n, what) =>
-    `The hoardings take our volleys — their people shelter under the timber while ${n} of our ${what} spend themselves against it.`,
-  counter_engine: (n, what) => `Their Counter-Engines answer stone for stone and smash ${n} of our ${what}.`,
+  counter_engine: (n: number, what: string) =>
+    `Their Tower Catapults answer stone for stone and smash ${n} of our ${what}.`,
 };
 
-/**
- * Counter names as a COUNTED noun. `SIEGE_COUNTERS[ct].name` is the shop label,
- * and half of it does not take a number — "our fire wrecks 15 Counter-Engine"
- * and "3 Boiling Oil" both read as typos.
- */
+/** Battlement names as a COUNTED noun. `SIEGE_COUNTERS[ct].name` is the shop
+ *  label, and half of it does not take a number — "3 Boiling Oil" reads as a
+ *  typo. */
 const COUNTER_PLURAL: Record<CounterType, string> = {
   billhooks: "bill-hook parties",
   forkpoles: "fork-pole crews",
-  fire_pots: "fire-pot stands",
+  fire_pots: "fire pots",
   boiling_oil: "cauldrons",
   hoardings: "spans of hoarding",
-  counter_engine: "Counter-Engines",
+  counter_engine: "Tower Catapults",
+  springalds: "Springalds",
 };
 
 const LABELS: Record<SiegeGearType, string> = {

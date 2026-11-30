@@ -18,6 +18,8 @@ import {
   LUCK_SWING,
   BOMBARD_INTENSITY,
   SIEGE_STANCE,
+  LINE_HOLD,
+  WALL_EDGE,
   SIEGE_COUNTERS,
   SIEGE_GEAR,
   WALL_BREACH_PIVOT,
@@ -39,17 +41,20 @@ import {
   type SiegeGearType,
   type UnitLosses,
 } from "../types";
-import { siegeBonusPool, siegeDelivery, siegeLedger, settleMercenaries } from "./model";
+import { buildSide, deathCost, siegeBonusPool, siegeDelivery, siegeLedger, settleMercenaries, splitRank } from "./model";
 import { rankingScore } from "../score";
-import { matchupMultiplier } from "./battle";
+import { applyLosses, matchupMultiplier, runSally, sallyFires } from "./battle";
 import {
   batterySilenced,
   counterSilenced,
+  trebuchetShares,
+  trebuchetTarget,
   batteryStrength,
-  batteryThreatens,
+  crewsCovered,
+  crewsKilled,
+  parkHealth,
   crewCounters,
   crewGear,
-  defenderEngineerRisk,
   makePark,
   parkStrength,
   rollDefenderEdge,
@@ -88,7 +93,7 @@ function pickTarget(defender: Player, rng: Rng): BuildingId | null {
 
 /** Empty counter tally — an attacker brings no battery of their own. */
 function crewCountersEmptyLocal(): Record<CounterType, number> {
-  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0 };
+  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
 }
 
 /**
@@ -141,6 +146,9 @@ export function resolveBombard(
     crewCounters(defender.army.siegeCounters, defEngineers),
     defender.army.siegeCounterIntegrity,
   );
+  // Before a stone is thrown — ENGINEER_RISK is judged on what the barrage took.
+  const atkParkBefore = parkHealth(atkPark);
+  const defParkBefore = parkHealth(defPark);
   const defenderEdge = rollDefenderEdge(rng);
 
   /**
@@ -155,7 +163,7 @@ export function resolveBombard(
   const openingTrebs = atkPark.crewed.trebuchets;
   const openingCounterEngines = defPark.crewed.counter_engine;
   const openingBattery = batteryStrength(defPark);
-  const stance = attacker.army.siegeStance ?? "general";
+  const stance = attacker.army.siegeStance ?? "balanced";
   // A battery beaten into silence is not a target and not a threat: the guns
   // are wreckage and the crews are behind the wall. Nothing is allotted to it,
   // so the whole barrage falls on the masonry — which is precisely the price
@@ -180,7 +188,7 @@ export function resolveBombard(
   } else {
     say(0, `${openingTrebs} crewed trebuchets wheel into range and open fire.`, { tone: "neutral" });
     if (defPark.crewed.counter_engine > 0) {
-      say(0, `${defPark.crewed.counter_engine} Counter-Engines answer from the keep.`, { tone: "bad" });
+      say(0, `${defPark.crewed.counter_engine} Tower Catapults answer from the keep.`, { tone: "bad" });
     }
   }
 
@@ -192,22 +200,14 @@ export function resolveBombard(
   // spend it once. This is the difference from a field battle, where engines
   // shoot at everything eligible in parallel: a barrage is all the artillery
   // does, so what it aims at is the whole decision.
-  const baseShare = siegeDelivery(attacker, "siege"); // 0.20, up to 0.40 with Siegecraft
-
-  // Committing to the duel sharpens the fire that reaches their engines by half
-  // — and throws the remainder away. Nothing else is touched this barrage.
-  // With no battery there is nothing to duel, so the stance is moot and the
-  // whole barrage falls on the masonry either way. Zeroing the structure share
-  // regardless would have thrown away a bombard against an undefended wall —
-  // an order to silence a battery that does not exist is not an order to stand
-  // and do nothing.
-  const focused = stance === "counter" && battery;
-  const counterShare = !battery
-    ? 0
-    : focused
-      ? Math.min(1, baseShare * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS))
-      : baseShare;
-  const structureShare = focused ? 0 : 1 - counterShare;
+  // The besieger's standing order (TREBUCHET_ORDERS). With nothing left in the
+  // Battlements to duel — no Tower Catapults or Springalds answering, and no
+  // Hoardings on the parapet — the whole barrage falls on the masonry whatever
+  // the order says: an order to silence guns that are not there is not an
+  // order to stand and do nothing.
+  const anythingToDuel = trebuchetTarget(defPark) !== null;
+  const focused = stance === "duel" && anythingToDuel;
+  const { counterShare, structureShare } = trebuchetShares(attacker, stance, anythingToDuel);
 
   if (openingTrebs > 0) {
     rounds = 1;
@@ -241,12 +241,12 @@ export function resolveBombard(
       attacker, defender, atkPark, defPark, war, rng, defenderEdge,
       intensity: BOMBARD_INTENSITY,
       returnShare: counterShare,
-      // Trebuchets and the Counter-Engines only. Nothing else is at the wall.
+      // Trebuchets against the Battlements only. Nothing else is at the wall.
       only: ["trebuchets"],
     });
     for (const note of duel.notes) log.push({ round: 1, phase: "counter-duel", text: note });
     if (focused) {
-      say(1, `Every engine is laid on their battery — the walls go untouched until it is silent.`, {
+      say(1, `Every engine is laid on their Battlements — the walls go untouched until they are silent.`, {
         tone: "neutral",
       });
     }
@@ -254,33 +254,13 @@ export function resolveBombard(
     const atkStrength = parkStrength(atkPark);
     const defStrength = batteryStrength(defPark);
 
-    // Crews die at their posts — the attacker's only once the battery is a real
-    // threat, the defender's only once theirs is being shot apart. The threat is
-    // judged on the batteries as they OPENED fire; the silence check below is
-    // the one that wants the wreckage.
-    const atRiskAtk = firingTrebs * SIEGE_GEAR.trebuchets.crew;
-    if (batteryThreatens(openingBattery, firingStrength) && atRiskAtk > 0) {
-      // 3 — ROLL the band. This took `.min` outright, so the attacker's crews
-      // always came off at the very best case the band allows while the
-      // defender's rolled properly. Nothing justified the asymmetry.
-      const killed = rollCount(
-        rng, atRiskAtk,
-        Math.min(1, rollBand(rng, ARTILLERY_DUEL.ATTACKER_ENGINEER_RISK) * BOMBARD_INTENSITY),
-      );
-      if (killed > 0) {
-        engineerLossesAtk += killed;
-        say(1, `Counter-Engine fire finds our gun-line — ${killed} engineers killed.`, {
-          attackerRegulars: killed, tone: "bad",
-        });
-      }
-    }
-    const atRiskDef = manningCounters * SIEGE_COUNTERS.counter_engine.crew;
-    const defKilled = defenderEngineerRisk(rng, openingBattery, defStrength, atRiskDef, BOMBARD_INTENSITY);
-    if (defKilled > 0) {
-      engineerLossesDef += defKilled;
-      say(1, `Their crews are cut down among the wreckage — ${defKilled} lost.`, {
-        defenderRegulars: defKilled, tone: "good",
-      });
+    // ENGINEER_RISK — the same rule as a castle attack. A kind of engine that
+    // lost a tenth of its health in this barrage costs a share of its crews.
+    // (The besieger's crews are settled just below, with their cover counted.)
+    const killedDef = crewsKilled(rng, defParkBefore, defPark, (t) => SIEGE_COUNTERS[t].crew, crewsCovered(defender));
+    if (killedDef > 0) {
+      engineerLossesDef += killedDef;
+      say(1, `Their crews are cut down among the wreckage.`, { tone: "good" });
     }
 
     // Beaten into silence THIS barrage, or already standing down when we
@@ -360,11 +340,75 @@ export function resolveBombard(
     }
   }
 
+  // ── The crews, by projectile ──────────────────────────────────────────────
+  // ENGINEER_RISK, settled on the barrage alone and before any sally: the
+  // besieger's army counts as their cover although it does not fight, because
+  // it is standing guard over the gun-line.
+  if (rounds > 0) {
+    const killedAtk = crewsKilled(rng, atkParkBefore, atkPark, (t) => SIEGE_GEAR[t].crew, crewsCovered(attackerIn));
+    if (killedAtk > 0) {
+      engineerLossesAtk += killedAtk;
+      say(1, `Our engines are broken, and their crews with them.`, { tone: "bad" });
+    }
+  }
+  engineerLossesAtk = spendEngineers(attacker, engineerLossesAtk, war);
+  engineerLossesDef = spendEngineers(defender, engineerLossesDef, war);
+
+  // ── The sally ─────────────────────────────────────────────────────────────
+  // The besieger's army does not fight in a bombardment — but it is THERE,
+  // standing guard over the gun-line, and a garrison that outweighs it can
+  // ride out at the engines exactly as it would in a castle attack: the same
+  // standing order, the same conditions, the same fight (`runSally`). This is
+  // the only way troops die in a bombardment, and the reason not to bring a
+  // siege train without a host to cover it.
+  let sortied = false;
+  let lineLossesAtk = { ...EMPTY_LOSSES };
+  let lineLossesDef = { ...EMPTY_LOSSES };
+  if (rounds > 0) {
+    const hasWall = level(defender, "walls") > 0;
+    const atk = buildSide(attacker, { home: false, wallEdge: 0, war, engineersPresent: true });
+    const def = buildSide(defender, {
+      home: true,
+      wallEdge: hasWall ? WALL_EDGE.BASE * Math.max(0, defender.wallIntegrity) : 0,
+      war,
+      engineersPresent: true,
+    });
+    if (sallyFires(defender, hasWall, atk, def)) {
+      sortied = true;
+      const crewsBefore = atk.engineers + atk.mercEngineers;
+      const hiredCrewsBefore = atk.mercEngineers;
+      const sally = runSally(
+        atk, def, atkPark,
+        {
+          cavalry: LINE_HOLD.CAVALRY,
+          footmen: LINE_HOLD.FOOTMEN,
+          footmenVsCavalry: LINE_HOLD.FOOTMEN_VS_CAVALRY,
+          cavalryVsFootmen: LINE_HOLD.CAVALRY_VS_FOOTMEN,
+        },
+        luck(rng, LUCK_SWING), luck(rng, LUCK_SWING),
+      );
+      log.push({
+        round: 1, phase: "sortie", text: sally.text,
+        attackerRegulars: sally.attackerRegulars, defenderRegulars: sally.defenderRegulars,
+        tone: sally.broke ? "bad" : "good",
+      });
+      applyLosses(attacker, atk, null, false, true);
+      applyLosses(defender, def, null, false, true);
+      // Crews cut down among the engines are reported with the engineers, not
+      // twice over with the line.
+      const hiredCrewsDead = hiredCrewsBefore - atk.mercEngineers;
+      engineerLossesAtk += crewsBefore - (atk.engineers + atk.mercEngineers);
+      lineLossesAtk = {
+        ...EMPTY_LOSSES, ...atk.losses,
+        engineers: 0, mercenaries: atk.losses.mercenaries - hiredCrewsDead,
+      };
+      lineLossesDef = { ...EMPTY_LOSSES, ...def.losses };
+    }
+  }
+
   // ── Aftermath ─────────────────────────────────────────────────────────────
   writeBack(attacker.army.siegeGear, attacker.army.siegeGearIntegrity, atkPark);
   writeBack(defender.army.siegeCounters, defender.army.siegeCounterIntegrity, defPark);
-  spendEngineers(attacker, engineerLossesAtk);
-  spendEngineers(defender, engineerLossesDef);
 
   // Terror needs no swordsman: a bombarded town loses people too.
   const displaced = rounds > 0 ? displaceCivilians(rng, defender, "bombard", false) : 0;
@@ -402,9 +446,13 @@ export function resolveBombard(
     mode: "bombard",
     rounds,
     victor: "none",
-    attackerLosses: { ...EMPTY_LOSSES, engineers: engineerLossesAtk, mercenariesDisbanded: disbandedA },
-    defenderLosses: { ...EMPTY_LOSSES, engineers: engineerLossesDef, mercenariesDisbanded: disbandedD },
-    regularsKilled: { attacker: engineerLossesDef, defender: engineerLossesAtk },
+    attackerLosses: { ...lineLossesAtk, engineers: engineerLossesAtk, mercenariesDisbanded: disbandedA },
+    defenderLosses: { ...lineLossesDef, engineers: engineerLossesDef, mercenariesDisbanded: disbandedD },
+    regularsKilled: {
+      attacker: engineerLossesDef + lineLossesDef.footmen + lineLossesDef.archers + lineLossesDef.cavalry,
+      defender: engineerLossesAtk + lineLossesAtk.footmen + lineLossesAtk.archers + lineLossesAtk.cavalry,
+    },
+    sortied: sortied || undefined,
     civiliansDisplaced: displaced,
     wallIntegrityDamage: wallHp > 0 ? wallDamage / wallHp : 0,
     /**
@@ -531,11 +579,17 @@ function writeBack<T extends string>(
   }
 }
 
-/** Sellsword crews are spent before your own engineers. */
-function spendEngineers(p: Player, n: number) {
-  let left = n;
-  const fromMerc = Math.min(p.army.mercenaries.engineers, left);
-  p.army.mercenaries.engineers -= fromMerc;
-  left -= fromMerc;
-  p.army.siegeEngineers = Math.max(0, p.army.siegeEngineers - left);
+/** Crews killed at their engines, on the casualty rule every other death
+ *  follows: one rank, split between the hired and your own, with HEARTHSWORN
+ *  and PEACE_MERCY deciding what a head costs. Returns how many actually died. */
+function spendEngineers(p: Player, n: number, war: boolean): number {
+  const { mercDead, regDead } = splitRank(
+    Math.max(0, Math.floor(n)),
+    p.army.mercenaries.engineers,
+    p.army.siegeEngineers,
+    deathCost(war),
+  );
+  p.army.mercenaries.engineers -= mercDead;
+  p.army.siegeEngineers -= regDead;
+  return mercDead + regDead;
 }

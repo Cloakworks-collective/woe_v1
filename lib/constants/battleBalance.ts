@@ -155,6 +155,8 @@ export const EFFECTIVENESS: Record<string, Record<TargetKind, number>> = {
   boiling_oil: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
   hoardings: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
   counter_engine: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
+  /** A ballista on a wall: the same one job. */
+  springalds: { troops: 0.6, walls: 0, buildings: 0, siege: 0 },
 };
 
 /** SIEGECRAFT raises the trebuchet's delivery against structures
@@ -276,51 +278,69 @@ export const BUILDING_INTEGRITY_FLOOR = 0.5; // frac
 // Power feeds the effectiveness matrix above. Health is what counter-fire eats.
 // Costs are gold/wood/ore only — stone belongs in buildings now.
 
+/**
+ * SIEGE IS NOT CHEAP. Every engine here, and every crewed or built piece of the
+ * Battlements below, costs FIVE TIMES what it did (2026-11). A siege train was
+ * priced like a few dozen footmen; it should be a real commitment, and a tower
+ * has to be worth more than the ten Fire Pots that burn it. A first pass — the
+ * whole table is due a proper pricing review.
+ */
 export const SIEGE_GEAR = {
-  ropes: { power: 0, health: 100, crew: 1, gold: 50, wood: 10, stone: 0, ore: 5, foundryLevel: 1 },
-  ladders: { power: 0, health: 200, crew: 1, gold: 100, wood: 50, stone: 0, ore: 10, foundryLevel: 3 },
-  /** The wall-breaker. Cheap, fragile, needs a footman crew to push it, and
-   *  does nothing at all once the wall is down. */
-  rams: { power: 300, health: 600, crew: 2, gold: 400, wood: 200, stone: 0, ore: 50, foundryLevel: 5 },
-  ballistae: { power: 400, health: 800, crew: 3, gold: 800, wood: 300, stone: 0, ore: 100, foundryLevel: 7 },
+  ropes: { power: 0, health: 100, crew: 1, gold: 250, wood: 50, stone: 0, ore: 25, foundryLevel: 1 },
+  ladders: { power: 0, health: 200, crew: 1, gold: 500, wood: 250, stone: 0, ore: 50, foundryLevel: 3 },
+  /** The wall-breaker. Fragile, needs a footman crew to push it, and does
+   *  nothing at all once the wall is down. */
+  rams: { power: 300, health: 600, crew: 2, gold: 2000, wood: 1000, stone: 0, ore: 250, foundryLevel: 5 },
+  /** The engine that kills men — see SIEGE_FIRE for how hard. */
+  ballistae: { power: 400, health: 800, crew: 3, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 7 },
   /** The anchor engine. 400 power × 0.30 wall delivery is what fits the
    *  10-bombards-to-a-Citadel target. */
-  trebuchets: { power: 400, health: 1000, crew: 5, gold: 2000, wood: 800, stone: 0, ore: 300, foundryLevel: 9 },
-  /** NEW. Carries 100 troops over the wall — three ladders' worth in one
-   *  engine, and they arrive fighting a much reduced wall edge. Expensive,
-   *  slow, and fire is its answer. */
-  siege_towers: { power: 0, health: 1500, crew: 4, gold: 2500, wood: 1200, stone: 0, ore: 200, foundryLevel: 7 },
+  trebuchets: { power: 400, health: 1000, crew: 5, gold: 10000, wood: 4000, stone: 0, ore: 1500, foundryLevel: 9 },
+  /** Carries 100 troops over the wall — three ladders' worth in one engine, and
+   *  they arrive fighting a much reduced wall edge. Fire is its answer. */
+  siege_towers: { power: 0, health: 1500, crew: 4, gold: 12500, wood: 6000, stone: 0, ore: 1000, foundryLevel: 7 },
 };
 
 export type SiegeGearKey = keyof typeof SIEGE_GEAR;
 
-/** Defensive counters. Bought and crewed like gear, manned when you DEFEND.
- *  Each duels its paired offensive engine — it does not "cancel" it; it shoots
- *  at it until one of them is wreckage. */
+/**
+ * THE BATTLEMENTS — everything a garrison fights a siege with. Three kinds:
+ *
+ *   WALL ENGINES  crewed by engineers; they wear, and stand down when beaten
+ *                 below COUNTER_DUEL.SILENCE_FLOOR until mended.
+ *   WALL WORKS    built onto the wall; no crew. They are worn away by what
+ *                 they stop.
+ *   WALL STORES   ammunition. No crew, and SPENT when thrown — a pot or a
+ *                 cauldron is used once. How much a wall can hold is capped by
+ *                 its level (WALL_STORES).
+ *
+ * `does` is the one line a player reads in the shop.
+ */
 export const SIEGE_COUNTERS = {
-  billhooks: { power: 100, health: 200, crew: 1, gold: 50, wood: 10, stone: 0, ore: 5, foundryLevel: 2, counters: "ropes", name: "Bill-hooks" },
-  forkpoles: { power: 150, health: 300, crew: 1, gold: 100, wood: 50, stone: 0, ore: 10, foundryLevel: 4, counters: "ladders", name: "Fork Poles" },
-  /** Answers the ram, and answers it hard — see COUNTER_DUEL.BOILING_OIL_BONUS.
-   *  It also scalds the ram's footman crew, which nothing else does. */
-  boiling_oil: { power: 300, health: 800, crew: 2, gold: 400, wood: 100, stone: 0, ore: 50, foundryLevel: 6, counters: "rams", name: "Boiling Oil" },
-  hoardings: { power: 1200, health: 1200, crew: 3, gold: 800, wood: 300, stone: 0, ore: 100, foundryLevel: 8, counters: "ballistae", name: "Hoardings" },
-  /** NEW — fire against timber. The siege tower's answer. */
-  fire_pots: { power: 400, health: 900, crew: 2, gold: 900, wood: 200, stone: 0, ore: 150, foundryLevel: 8, counters: "siege_towers", name: "Fire Pots" },
-  /**
-   * The artillery duel's other half — and now the FRAGILE half: 800 health
-   * against the trebuchet's 1,000.
-   *
-   * It was 2,000, on the reasoning that an emplaced engine is sturdier than one
-   * dragged across a field. Stacked with 100% accuracy that made a battery of
-   * thirty simply unbeatable — a siege against one ran past 120 bombards, which
-   * is four days of an empire's entire turn budget spent on one wall. Accuracy
-   * came down to 0.30 first; this is the rest of it.
-   *
-   * The counter still wins the duel on rate of fire (0.30 against a trebuchet's
-   * 0.20 at the same job) and on the emplacement edge. What it no longer does is
-   * win it on being twice as hard to break as well.
-   */
-  counter_engine: { power: 400, health: 800, crew: 5, gold: 2000, wood: 800, stone: 0, ore: 300, foundryLevel: 10, counters: "trebuchets", name: "Counter-Engine" },
+  /** The artillery duel's other half: it shoots the besieger's engines, by the
+   *  garrison's standing order (CATAPULT_ORDERS). 800 health against the
+   *  trebuchet's 1,000 — it wins on rate of fire and the emplacement edge, not
+   *  on being harder to break. Was "Counter-Engines". */
+  counter_engine: { group: "engine", power: 400, health: 800, crew: 5, gold: 10000, wood: 4000, stone: 0, ore: 1500, foundryLevel: 10, name: "Tower Catapults",
+    does: "Stone-throwers on the towers. They shoot the besieger's trebuchets, ballistae and siege towers — which first is your standing order." },
+  /** A ballista on the wall. Shoots the attacking HOST, and harder than a
+   *  ballista in the field — see SIEGE_FIRE. */
+  springalds: { group: "engine", power: 400, health: 800, crew: 3, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 7, name: "Springalds",
+    does: "Bolt-throwers mounted on the wall. They shoot the attacking troops, and far harder than a ballista in the field." },
+  forkpoles: { group: "engine", power: 150, health: 300, crew: 1, gold: 500, wood: 250, stone: 0, ore: 50, foundryLevel: 4, name: "Fork Poles",
+    does: "Throw scaling ladders back off the wall." },
+  billhooks: { group: "engine", power: 100, health: 200, crew: 1, gold: 250, wood: 50, stone: 0, ore: 25, foundryLevel: 2, name: "Bill-hooks",
+    does: "Cut the ropes and grapples of men climbing the wall." },
+  /** Timber galleries over the parapet. Each shelters the garrison from a share
+   *  of one ballista (HOARDING), and takes the fire it stops. */
+  hoardings: { group: "work", power: 0, health: 1200, crew: 0, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 8, name: "Hoardings",
+    does: "Timber galleries that shelter your troops from ballistae. Five of them neutralise one ballista; the fire they stop wears them away." },
+  /** Ammunition against timber: ten pots burn a siege tower or a ram. */
+  fire_pots: { group: "store", power: 0, health: 0, crew: 0, gold: 900, wood: 200, stone: 0, ore: 150, foundryLevel: 8, name: "Fire Pots",
+    does: "Ammunition, spent when thrown. Ten pots burn one siege tower or one battering ram — which first is your standing order." },
+  /** Ammunition against the men on the beams — it does nothing to the ram. */
+  boiling_oil: { group: "store", power: 0, health: 0, crew: 0, gold: 400, wood: 100, stone: 0, ore: 50, foundryLevel: 6, name: "Boiling Oil",
+    does: "Ammunition, spent when poured. Each cauldron scalds a tenth of the troops pushing the rams." },
 } as const;
 
 export type CounterKey = keyof typeof SIEGE_COUNTERS;
@@ -349,16 +369,13 @@ export const COUNTER_DUEL = {
   /** Defenders shoot from a fixed emplacement at a known range, against
    *  engines crawling toward them. Rolled once per battle. */
   DEFENDER_EDGE: { min: 0.1, max: 0.2 } as Band,
-  /** A counter that outguns the engines it faces by this much stops shooting
-   *  at wood and starts killing the crews. */
-  OVERWHELM_RATIO: 3.0, // ×
 
-  /** Boiling oil scalds the men on the beams as well as the beams themselves.
-   *  Per cauldron, and capped — both cut by 5 (from 0.05 / 0.30), because oil is
-   *  already suppressing the ram's wall damage by about a third and did not need
-   *  to be a people-killer on top of that. The cap binds at six cauldrons. */
-  OIL_SCALD_PER_CAULDRON: 0.01, // frac of the ram crew
-  OIL_SCALD_CAP: 0.06, // frac
+  /** Boiling oil is poured on the men pushing the rams, and it is the one
+   *  thing in the Battlements that kills troops outright. Per cauldron POURED
+   *  (each is spent), up to the cap — the garrison pours no more than it takes
+   *  to reach it. The ram itself is not touched: fire does that. */
+  OIL_SCALD_PER_CAULDRON: 0.1, // frac of the ram crew
+  OIL_SCALD_CAP: 0.6, // frac
 
   /**
    * SILENCE. A counter ground below this share of its own health is wreckage,
@@ -385,26 +402,6 @@ export const COUNTER_DUEL = {
 
 /** Bombard-specific artillery rules. */
 export const ARTILLERY_DUEL = {
-  /**
-   * PERSONNEL COME OFF LIGHTLY. An artillery duel is machines breaking
-   * machines: the men are behind the frames, at range, with earth and timber
-   * between them and the incoming. Engines are the thing that dies.
-   *
-   * Both bands were cut by 90% (attacker 0.05–0.10 → 0.005–0.010, defender
-   * 0.01–0.05 → 0.001–0.005). At the old rates a single barrage killed 62 of
-   * 250 crew, which made a bombard a way of killing ENGINEERS rather than a way
-   * of knocking a wall down — and engineers are slow to raise and cannot be
-   * mended the way an engine can. Wrecked engines are the cost of a siege;
-   * dead crews were an accident of the numbers.
-   */
-  /** Attacker's engineers start dying once the defender's artillery is at
-   *  least this fraction of the attacker's — a token battery is no threat. */
-  ATTACKER_ENGINEER_RISK_ABOVE: 0.3, // frac
-  ATTACKER_ENGINEER_RISK: { min: 0.005, max: 0.01 } as Band,
-  /** Defender's engineers only start dying once their own battery is being
-   *  shot to pieces. */
-  DEFENDER_ENGINEER_RISK_AFTER_LOSS: 0.4, // frac of starting artillery lost
-  DEFENDER_ENGINEER_RISK: { min: 0.001, max: 0.005 } as Band,
   /** The battery stops answering only when BOTH hold — 70% of it is wreckage
    *  AND what is left is half the attacker's strength. Requiring both is what
    *  stops "keep no counters" from being a cheap way to opt out of the duel:
@@ -413,6 +410,32 @@ export const ARTILLERY_DUEL = {
    *  buildings take fire freely. */
   GIVE_UP_LOSS: 0.7, // frac of starting artillery destroyed
   GIVE_UP_STRENGTH: 0.5, // frac — and at most half the attacker's strength
+};
+
+/**
+ * WHEN ENGINEERS DIE. One rule, for every engine in the game and both sides.
+ *
+ * If a battle takes at least TRIGGER of the health of one kind of crewed
+ * engine — the trebuchets, say, or the Tower Catapults — then a share of the
+ * crews manning that kind die: CHANCE, rolled once. A scratch kills nobody.
+ *
+ * Crews need an army around them. If their side's troops number less than
+ * COVER times its engineers (hired and raised counted alike, on both sides of
+ * the comparison), the chance is UNCOVERED times as high. A siege park with no
+ * host to guard it is a massacre waiting for someone to notice — which is also
+ * what becomes of the crews of a ruler whose army has been cut from under
+ * them. In a bombardment the besieger's army counts although it does not
+ * fight: it is standing guard over the gun-line.
+ *
+ * Who the dead are is the ordinary casualty rule: the hired take MERC_SHARE,
+ * your own cost HEARTHSWORN.RESOLVE times as much, and PEACE_MERCY spares a
+ * share outside a declared war.
+ */
+export const ENGINEER_RISK = {
+  TRIGGER: 0.1, // frac of that engine kind's health lost in the battle
+  CHANCE: { min: 0.1, max: 0.2 } as Band, // frac of its crews
+  COVER: 10, // troops per engineer
+  UNCOVERED: 3, // × the chance without it
 };
 
 // ─── 8 · THE SORTIE ─────────────────────────────────────────────────────────
@@ -434,9 +457,10 @@ export const ARTILLERY_DUEL = {
 // Both sides take losses, and the gates only open at all if the garrison
 // clears TRIGGER_RATIO.
 //
-// Only ONE multiplier is the sortie's own, and it belongs to the garrison:
-// horse coming out of a gate at speed are worth half again — see
-// CAVALRY_BONUS. The besieger's footmen and cavalry fight at flat power.
+// The sally's own numbers belong to the garrison: SURPRISE on everything it
+// lands, and ENGINE_WRECK on what reaches the siege park. The besieger's
+// footmen and cavalry fight at flat power, and their archers and engineers —
+// caught at the engines — fight and die as light footmen.
 
 export const SORTIE = {
   /** Only worth attempting when the defender's field arm outweighs the
@@ -463,13 +487,22 @@ export const SORTIE = {
    * behind the wall and cannot cushion a charge they are nowhere near.
    */
   MIN_SCREEN: 0.7, // frac of the hire cap in footmen + cavalry
-  /** Cavalry lead the charge and fight at their best in the open. */
-  CAVALRY_BONUS: 0.5, // frac, additive
-  /** What an archer manages with horse already inside the lines. A bow is a
-   *  poor weapon at knife range, but the man holding it is still a soldier —
-   *  half power, which is still near three times an engineer. Read ONLY by the
-   *  rear-guard clash: archers shoot at full power from a parapet. */
-  ARCHER_MELEE: 0.5, // frac of power
+  /**
+   * SURPRISE. A sally is the garrison choosing its moment: the gates open on
+   * a besieger who was watching the wall. Everything the sallying cavalry and
+   * footmen land is worth this much more — on the siege line and at the rear
+   * alike. It belongs to the army riding out and to nobody else. (It replaces
+   * the old +50% for sallying horse alone.)
+   */
+  SURPRISE: 1.0, // frac — the sally hits twice as hard
+  /**
+   * What a breakthrough is worth against the ENGINES themselves. Riders among
+   * a siege park wreck it: a blow sized to kill a man is nothing to a
+   * trebuchet's frame, so without this six hundred riders took 6% off forty of
+   * them. This is the only number that says how good soldiers are at smashing
+   * machines — the matchup bonuses against crews are for the crews.
+   */
+  ENGINE_WRECK: 10, // ×
   /** Of what the breakthrough lands, this share goes into the siege park and
    *  the rest into the archers and engineers defending it. Riders come for the
    *  engines — but they have to go through people to reach them. */
@@ -509,10 +542,87 @@ export const RAM_CREW = {
    * `parkStrength` sums that raw power for the crew-risk threshold and a 20x
    * ram would drown every other engine in it.
    */
-  WALL_MULTIPLIER: 20, // ×
+  /** Raised from 20 (2026-11) so that TEN rams take about a tenth off a Citadel
+   *  in one castle attack, and four tenths off a Curtain Wall — measured, with
+   *  full crews and no oil: 10.2% and 40.8%. */
+  WALL_MULTIPLIER: 85, // ×
   PRIORITY: ["footman", "cavalry", "archer"] as const,
   EFFECTIVENESS: { footman: 1.2, cavalry: 1.1, archer: 1.0 },
 };
+
+// ─── 9b · WHAT THE ENGINES AND THE BATTLEMENTS DO ───────────────────────────
+
+/**
+ * How hard the bolt-throwers hit TROOPS, as a multiple of the engine's plain
+ * shot (power × effectiveness). At 1 ten ballistae killed less than one man in
+ * a castle attack; they are meant to be the deadliest thing on the field.
+ */
+export const SIEGE_FIRE = {
+  BALLISTA: 40, // × — the besieger's ballistae (50 until a 20% trim)
+  /** Springalds shoot DOWN. This is their figure from an intact wall; it falls
+   *  to the ballista's as the wall is broken under them. */
+  SPRINGALD_ON_WALL: 64, // × (80 until the same trim)
+  /**
+   * BOLT-THROWERS ARE GLASS. A stone-thrower's fire is worth this much more
+   * against one: Tower Catapults against ballistae, trebuchets against
+   * Springalds. A ballista or a Springald is a light frame built to kill men,
+   * and it does not survive being shot at by something built to kill engines —
+   * so a ruler who brings ballistae without trebuchets to keep the catapults
+   * busy, or mounts Springalds with no Tower Catapults in front of them, loses
+   * them.
+   */
+  STONE_VS_BOLT_THROWERS: 3, // ×
+};
+
+/** Each Hoarding shelters the garrison from this share of ONE ballista — five
+ *  of them neutralise one. The fire they stop lands on the Hoardings. */
+export const HOARDING = {
+  BALLISTAE_SHELTERED: 0.2, // ballistae per hoarding
+};
+
+/**
+ * WALL STORES — ammunition, and the works that need no crew. With nobody to
+ * man them the "you may only keep what you can crew" rule cannot bound them, so
+ * the WALL does: a higher wall has more room in its towers.
+ */
+export const WALL_STORES = {
+  /** Pots it takes to burn one siege tower, or one ram. Fewer scorch it. */
+  POTS_PER_ENGINE: 10,
+  FIRE_POTS_PER_WALL_LEVEL: 20,
+  BOILING_OIL_PER_WALL_LEVEL: 2,
+  HOARDINGS_PER_WALL_LEVEL: 10,
+};
+
+/**
+ * STANDING ORDERS for the siege. Each side directs its artillery before the
+ * battle; the first of each is the default.
+ *
+ *   BESIEGER   where the trebuchets aim
+ *   GARRISON   where the Tower Catapults aim, as a share of their fire across
+ *              the besieger's trebuchets / ballistae / siege towers — a target
+ *              that is beaten or absent hands its share to the others
+ *   GARRISON   what the Fire Pots are thrown at
+ */
+export const TREBUCHET_ORDERS = {
+  balanced: { name: "Balanced", does: "Split the barrage between their Battlements and the wall." },
+  duel: { name: "Duel", does: "Everything at their Battlements — Tower Catapults, then Springalds, then Hoardings. The wall only once they are all down." },
+  wall: { name: "Wall", does: "Everything at the wall. Their Battlements are left to shoot." },
+} as const;
+export type TrebuchetOrder = keyof typeof TREBUCHET_ORDERS;
+
+export const CATAPULT_ORDERS = {
+  duel: { name: "Duel", does: "Silence their trebuchets first.", trebuchets: 0.7, ballistae: 0.2, siege_towers: 0.1 },
+  troops: { name: "Protect the troops", does: "Break the ballistae that are killing your garrison.", trebuchets: 0.2, ballistae: 0.7, siege_towers: 0.1 },
+  wall: { name: "Hold the wall", does: "Break the siege towers before they reach the parapet.", trebuchets: 0.2, ballistae: 0.1, siege_towers: 0.7 },
+} as const;
+export type CatapultOrder = keyof typeof CATAPULT_ORDERS;
+
+export const FIRE_POT_ORDERS = {
+  towers: { name: "Towers first", does: "Burn the siege towers; spare pots go to the rams." },
+  rams: { name: "Rams first", does: "Burn the rams; spare pots go to the siege towers." },
+  hold: { name: "Hold fire", does: "Keep the pots for another day." },
+} as const;
+export type FirePotOrder = keyof typeof FIRE_POT_ORDERS;
 
 // ─── 10 · CASUALTIES ────────────────────────────────────────────────────────
 
@@ -531,7 +641,7 @@ export const RAM_CREW = {
  * most of what reaches it.
  */
 export const CASUALTY_SPLIT = {
-  MERC_SHARE: 0.8, // frac of what lands on a shared rank that the hired take
+  MERC_SHARE: 0.9, // frac of what lands on a shared rank that the hired take
 };
 
 /**
@@ -750,6 +860,50 @@ export const STAMINA = {
   ART_SPENT_BELOW: 25,
 };
 
+// ─── 10b · MATCHUPS ─────────────────────────────────────────────────────────
+
+/**
+ * What one arm's blow is worth against another. Each is a fraction ADDED to 1
+ * and multiplied onto the part of a blow that actually lands on that target —
+ * so an archer on a wall shooting at footmen deals 1 + 0.20 + 0.15.
+ *
+ * They change how much damage LANDS, never how tiring the work was: stamina
+ * drain is read off the blow as thrown.
+ */
+export const MATCHUP = {
+  /** Defending archers shooting down from a standing wall, at everyone. Scales
+   *  with the wall's integrity, like its defence edge: none from rubble. Castle
+   *  attack and revenge only — a raid is open field. */
+  ARCHERS_ON_WALL: 0.2,
+  /** A volley finds men on foot, and to a lesser degree men on horseback. */
+  ARCHERS_VS_FOOTMEN: 0.15,
+  ARCHERS_VS_CAVALRY: 0.1,
+  /** Whoever gets past the line — round it, or over its dead — to the bows. */
+  FOOTMEN_VS_ARCHERS: 0.2,
+  CAVALRY_VS_ARCHERS: 0.3,
+  /** Footmen against horse in a castle attack or a revenge (and the sortie
+   *  that comes out of one): cavalry are no use among walls and ditches. */
+  FOOTMEN_VS_CAVALRY_AT_WALLS: 0.15,
+  /** Cavalry against footmen in open country: a raid, and a sortie. */
+  CAVALRY_VS_FOOTMEN_IN_OPEN: 0.2,
+  /** A sortie that reaches the siege park, against the engineers standing at
+   *  the engines. (The engines themselves are SORTIE.ENGINE_WRECK's business.) */
+  CAVALRY_VS_CREWS: 0.4,
+  FOOTMEN_VS_CREWS: 0.15,
+};
+
+/**
+ * MERCY IN PEACE. Outside a declared clan war fewer men die of the same blow —
+ * a raiding party takes prisoners and lets the routed run; warring clans do
+ * not. Read only where deaths are counted (it takes 1 ÷ (1 − FEWER_DEATHS)
+ * times the damage to kill anyone), so like HEARTHSWORN it changes how many die
+ * and nothing about who wins, who yields or how fast anyone tires. Applies to
+ * everyone — hired, raised and crews — and not to engines or walls.
+ */
+export const PEACE_MERCY = {
+  FEWER_DEATHS: 0.2, // frac fewer dead, in any battle not between warring clans
+};
+
 // ─── 11b · HOLDING THE LINE ─────────────────────────────────────────────────
 
 /**
@@ -764,18 +918,21 @@ export const STAMINA = {
  *                      that get past the foot, each enemy horseman holds
  *                      CAVALRY_VS_FOOTMEN. Whatever is left reaches the archers.
  *
+ * An arm's hold is its heads times the ratio, ROUNDED UP to a whole man: 277
+ * horse at 1.5 hold 416 riders.
+ *
  * Before this a charge spent itself ENTIRELY on the enemy's horse until the
  * last of them was dead, so fifty riders "screened" an army from five hundred
  * — at the price of being annihilated — and nothing behind them was touched.
  *
  * Regulars and sellswords of an arm count alike; a man holding a rider is a
- * man holding a rider. An arm holds its own kind two-for-one and the other
- * kind one-for-one: horse answer horse and a shield wall answers a shield
- * wall better than either answers the other.
+ * man holding a rider. An arm holds its own kind better than the other kind:
+ * horse answer horse and a shield wall answers a shield wall better than
+ * either answers the other.
  */
 export const LINE_HOLD = {
-  CAVALRY: 2, // enemy riders held per horseman
-  FOOTMEN: 2, // enemy footmen held per footman
+  CAVALRY: 1.5, // enemy riders held per horseman
+  FOOTMEN: 1.5, // enemy footmen held per footman
   FOOTMEN_VS_CAVALRY: 1, // riders held per footman, of those past the horse
   CAVALRY_VS_FOOTMEN: 1, // footmen held per horseman, of those past the foot
 };
@@ -806,11 +963,9 @@ export const YIELD = {
    * to fight at all, so a beaten garrison stands behind stone and loses battles
    * (and regulars) it would have declined in the open. At 0 a garrison decides
    * exactly as it would on a raid; the wall then protects only those who would
-   * have fought anyway. A quarter: stone buys a little resolve, not half again.
+   * have fought anyway. Half: stone buys some resolve, but not all it is worth.
    */
-  WALL_SHARE: 0.25, // frac of the wall edge counted when weighing a surrender
-  /** The sellswords cover the retreat. That is what sellswords are for. */
-  MERC_LOSS_FRACTION: 0.25,
+  WALL_SHARE: 0.5, // frac of the wall edge counted when weighing a surrender
 };
 
 // ─── 12b · STRIPPING THE DEAD ───────────────────────────────────────────────
@@ -915,7 +1070,7 @@ export const LOOT = {
    * takes everything left outside the vault. No roll, no size-scaling, no
    * relief, no ceiling.
    *
-   *              PEACE            WAR
+   *              PEACE_MERCY            WAR
    *   raid       goods ≤50%   →   goods 100%
    *   castle     gold  ≤50%   →   gold  100%
    *   bombard    nothing      →   nothing    (2× damage instead)

@@ -5,6 +5,7 @@
 import type { Race } from "../constants/races";
 import type { BuildingId, CounterType } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
+import type { CatapultOrder, FirePotOrder, TrebuchetOrder } from "../constants/battleBalance";
 import { EFFECT_PER_LEVEL, EXPERIENCE, MAX_FIELD_LEVEL, RESEARCH_EFFECT_PER_LEVEL, shelterAtLevel } from "../constants";
 
 export type Resource = "food" | "wood" | "stone" | "ore";
@@ -98,10 +99,14 @@ export interface ArmyState {
    *  and not merely a toggle. */
   sortieEnabled?: boolean;
   /**
-   * Standing order for your ENGINES: spend the barrage on their battery, or on
-   * the wall? See SIEGE_STANCE. Defaults to "general" when unset.
+   * Standing order for your TREBUCHETS: their Battlements, the wall, or both?
+   * See TREBUCHET_ORDERS. Defaults to "balanced" when unset.
    */
-  siegeStance?: "general" | "counter";
+  siegeStance?: TrebuchetOrder;
+  /** Standing orders for the Battlements — see CATAPULT_ORDERS and
+   *  FIRE_POT_ORDERS. Each defaults to the first when unset. */
+  catapultOrder?: CatapultOrder;
+  firePotOrder?: FirePotOrder;
 }
 
 // ── Premium — the Royal Charter (spec/clans.md) ───────────────────────────
@@ -697,6 +702,7 @@ export function emptySiegeCounters(): Record<CounterType, number> {
     boiling_oil: 0,
     hoardings: 0,
     counter_engine: 0,
+    springalds: 0,
   };
 }
 
@@ -711,7 +717,7 @@ export function fullGearIntegrity(): Record<SiegeGearType, number> {
 }
 
 export function fullCounterIntegrity(): Record<CounterType, number> {
-  return { billhooks: 1, forkpoles: 1, fire_pots: 1, boiling_oil: 1, hoardings: 1, counter_engine: 1 };
+  return { billhooks: 1, forkpoles: 1, fire_pots: 1, boiling_oil: 1, hoardings: 1, counter_engine: 1, springalds: 1 };
 }
 
 /** Hired blades in the battle line — the arms that hold ground. */
@@ -783,6 +789,14 @@ export function normalizePlayer(p: Player): Player {
   if (!a.siegeGear) a.siegeGear = emptySiegeGear();
   if (!a.siegeGearIntegrity) a.siegeGearIntegrity = fullGearIntegrity();
   if (!a.siegeCounterIntegrity) a.siegeCounterIntegrity = fullCounterIntegrity();
+  // Springalds joined the Battlements after these records were first written.
+  a.siegeCounters.springalds ??= 0;
+  a.siegeCounterIntegrity.springalds ??= 1;
+  // The trebuchet order was two-valued: "general" is now "balanced" and
+  // "counter" (everything at their battery) is "duel".
+  const oldStance = a.siegeStance as string | undefined;
+  if (oldStance === "general") a.siegeStance = "balanced";
+  else if (oldStance === "counter") a.siegeStance = "duel";
   // Empires saved under the old 0–100 pool carried `experience`. Points are a
   // different quantity on a different scale, so an old 73 must NOT be read as
   // 73 points — it is dropped and the ledger opens at nil. A deliberate reset:

@@ -60,7 +60,7 @@ const battery = (size: number) => {
     fire_pots: Math.round(per * 1),
     boiling_oil: Math.round(per * 1),
     hoardings: Math.round(per * 1),
-    counter_engine: Math.round(per * 1.5),
+    counter_engine: Math.round(per * 1.5), springalds: 0,
   };
 };
 

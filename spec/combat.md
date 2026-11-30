@@ -54,9 +54,9 @@ A zero means "cannot touch that target at all".
 | Footmen / Archers / Cavalry | 100% | — | — | — |
 | **Battering ram** | — | **100%** | — | — |
 | **Trebuchet** | 15% | **30%** | 20% | 20% |
-| Ballista | 10% | — | — | — |
 | Ropes / Ladders / Siege tower | — | — | — | — (escalade) |
-| Any defensive counter | — | — | — | **100%** |
+| Tower Catapults, Fork Poles, Bill-hooks | — | — | — | **30%** (60% at Siegecraft mastery) |
+| Ballista, Springald | **60%**, then ×40 / ×64 (`SIEGE_FIRE`) | — | — | — |
 
 The ram reads 100% against walls and zero against everything else: it is the
 wall-breaker and nothing more. The trebuchet is the only engine that reaches
@@ -103,11 +103,6 @@ surgeons would spend grain saving men who ride away the same afternoon.
 surgeons carried off is standing in the muster again. It used to double-count
 them, so a report said eight regulars lost while the army showed none missing.
 
-Note that the **battlefield yield** path books its merc deaths for the hospital
-too. It writes groups directly instead of going through `kill`, so it records
-them by hand — those are the men who covered the retreat, and the fight where
-surgeons matter most.
-
 ---
 
 ## Unit power & health
@@ -147,7 +142,7 @@ artillery can only spend itself once — see the siege stance below.
 | **Raid** | field army only | none — open country | **goods**: everything outside storage |
 | **Castle attack** | full assault | yes | **gold**: everything outside the vault |
 | **Revenge** | full assault | yes | nothing — the payment is dead regulars |
-| **Bombard** | engines only | trebuchets vs Counter-Engines | nothing — walls, then the town |
+| **Bombard** | engines only | trebuchets vs the Battlements | nothing — walls, then the town |
 
 Raids take goods, castle attacks take gold, **never both**. That is what turns
 *bombard the storehouses open → raid the spill → storm the castle for the
@@ -165,7 +160,7 @@ A standing order for your engines, like the defender's sortie.
 | **General** | the delivery share (20%, up to 40% with Siegecraft) | everything left over |
 | **Counter-siege first** | that share **×1.5** — 20%→30%, 40%→60% | **nothing — wasted** |
 
-Committing to the duel buys accuracy against their Counter-Engines with your
+Committing to the duel buys accuracy against their Battlements with your
 whole barrage. It is the only way a wall ever falls to a battery you cannot
 out-shoot, and a thrown-away bombard against a token one. The defender keeps
 their emplacement edge either way: choosing to duel makes you better at it, it
@@ -295,30 +290,74 @@ a real choice rather than free value.
 
 ## Siege engines
 
-Costs are gold, wood and ore. **Stone went into the walls it will break** —
-quarries feed buildings now, forges feed war.
+Two halves. The **Siege Train** is what a ruler marches with; the
+**Battlements** are what a wall fights back with. Every player may own both —
+the train is used when they attack, the Battlements when they are attacked, and
+never the other way round. Costs are gold, wood and ore (stone went into the
+walls it will break), and siege is deliberately dear: everything here but the
+ammunition costs five times what it did (a first pass; the table is due a
+pricing review).
 
-| Engine | Power | Health | Crew | Engine Yard |
-|---|---|---|---|---|
-| Ropes & Grapples | — | 100 | 1 | 1 |
-| Ladders | — | 200 | 1 | 3 |
-| Battering ram | 300 | 600 | 2 | 5 |
-| Ballista | 400 | 800 | 3 | 7 |
-| **Siege tower** | — | 1,500 | 4 | 7 |
-| Trebuchet | 400 | 1,000 | 5 | 9 |
+**The Siege Train**
 
-| Counter | Answers | Power | Health | Crew | Engine Yard |
+| Engine | Does | Power | Health | Crew | Yard |
 |---|---|---|---|---|---|
-| Bill-hooks | ropes | 100 | 200 | 1 | 2 |
-| Fork Poles | ladders | 150 | 300 | 1 | 4 |
-| Boiling Oil | rams | 300 | 800 | 2 | 6 |
-| **Fire Pots** | **siege towers** | 400 | 900 | 2 | 8 |
-| Hoardings | ballistae | 400 | 1,200 | 3 | 8 |
-| Counter-Engine | trebuchets | 400 | **2,000** | 5 | 10 |
+| Ropes & Grapples | 10 troops each over the wall | — | 100 | 1 | 1 |
+| Ladders | 30 troops each over the wall | — | 200 | 1 | 3 |
+| Battering ram | breaks walls; 6 troops each to push | 300 | 600 | 2 | 5 |
+| Ballista | shoots troops, at **40×** its plain shot | 400 | 800 | 3 | 7 |
+| Siege tower | 100 troops each over the wall | — | 1,500 | 4 | 7 |
+| Trebuchet | walls, buildings and their Battlements | 400 | 1,000 | 5 | 9 |
 
-The Counter-Engine's doubled health is load-bearing: an emplaced battery that
-survives long enough to shoot back is what turns a ten-bombard siege into a
-twenty-bombard one.
+Ten rams take about a tenth off a Citadel in one castle attack, and four tenths
+off a Curtain Wall. A ram with nobody left on its beams does not swing.
+
+**The Battlements** — three kinds of thing on one wall.
+
+| Piece | Kind | Does | Health | Crew | Yard |
+|---|---|---|---|---|---|
+| **Tower Catapults** | Wall Engine | shoot trebuchets, ballistae and siege towers | 800 | 5 | 10 |
+| **Springalds** | Wall Engine | shoot the attacking host, at **64×** from an intact wall | 800 | 3 | 7 |
+| Fork Poles | Wall Engine | throw back ladders | 300 | 1 | 4 |
+| Bill-hooks | Wall Engine | cut ropes and grapples | 200 | 1 | 2 |
+| Hoardings | Wall Work | each shelters the garrison from 20% of one ballista | 1,200 | — | 8 |
+| Fire Pots | Wall Store | ten burn one siege tower or one ram | — | — | 8 |
+| Boiling Oil | Wall Store | each scalds 10% of the ram pushers (cap 60%) | — | — | 6 |
+
+- **Wall Engines** are crewed by engineers, heaviest first: Tower Catapults,
+  Springalds, Fork Poles, Bill-hooks. A garrison's own siege train stays in its
+  sheds — nobody crews a besieger's engine on defence.
+- **Wall Works** need no crew and are worn away by what they stop. Five
+  Hoardings neutralise one ballista; the fire they stop lands on the timber
+  (five full exchanges uses one up), and trebuchets shoot them too.
+- **Wall Stores** are ammunition: no crew, never a target, and **spent when
+  thrown**. The garrison throws ten pots at each tower or ram it means to burn
+  and no more; fewer than ten scorch it. It pours only the oil it takes to
+  reach the cap. Oil kills the pushers — by the ordinary casualty rule — and
+  does nothing to the ram.
+- **A wall holds only so much**: 20 Fire Pots, 2 cauldrons and 10 Hoardings per
+  wall level (`WALL_STORES`). Wall Engines are bounded by their crews, as the
+  train is.
+- A Springald's 64× falls to a field ballista's 40× as the wall is broken
+  under it.
+- **Bolt-throwers are glass.** A stone-thrower's fire is worth **3×** against
+  one (`SIEGE_FIRE.STONE_VS_BOLT_THROWERS`): Tower Catapults against ballistae,
+  trebuchets against Springalds. Ballistae brought without trebuchets to keep
+  the catapults busy, or Springalds mounted with no Tower Catapults in front
+  of them, are lost.
+
+**Standing orders.** Each side directs its artillery before the battle; the
+first of each is the default.
+
+| Who | Order | Choices |
+|---|---|---|
+| Besieger | where the trebuchets aim | **Balanced** — a share at the Battlements, the rest at the wall · **Duel** — all at the Battlements, the wall only once they are down · **Wall** — all at the wall |
+| Garrison | where the Tower Catapults aim (trebuchets / ballistae / towers) | **Duel** 70 / 20 / 10 · **Protect the troops** 20 / 70 / 10 · **Hold the wall** 20 / 10 / 70 |
+| Garrison | what the Fire Pots are thrown at | **Towers first** · **Rams first** · **Hold fire** |
+
+Trebuchets take the Battlements in a fixed order: Tower Catapults, then
+Springalds, then Hoardings. A Tower Catapult target that is beaten (below a
+quarter of its health) or absent hands its share of the fire to the others.
 
 ### Wear, wreck and repair
 
@@ -337,18 +376,46 @@ volleys can hold out against one who is not.
 
 ## The engine duel
 
-**Counters do not "cancel" engines. They shoot at them.** Every round, each
-counter type trades fire with the one it answers, and both sides come away with
-wreckage.
+**The Battlements do not "cancel" engines. They shoot at them**, and both sides
+come away with wreckage. Everything in a round is read before anything lands.
+
+- **Tower Catapults** share their fire across trebuchets, ballistae and siege
+  towers by the garrison's standing order.
+- **Fork Poles and Bill-hooks** throw back ladders and grapples.
+- **Fire Pots** are thrown at towers and rams, and spent.
+- **Trebuchets** answer with whatever share of their fire the besieger's order
+  allots to the duel.
+- Defenders roll a **+10–20% emplacement edge** once per battle — a fixed
+  position, a known range, and a target crawling toward them.
+
+Boiling Oil, the Springalds and the Hoardings act on the **host**, and are
+resolved with the wall step that follows.
+
+### When engineers die
+
+One rule (`ENGINEER_RISK`), for every crewed engine on both sides, in a castle
+attack, a revenge, a sortie and a bombardment alike:
+
+- If a battle takes **at least 10%** of the health of one kind of crewed engine
+  — the trebuchets, say, or the Tower Catapults — then **10–20%** (rolled) of
+  the crews that manned that kind are killed. A scratch kills nobody; engines
+  burnt or wrecked outright count as health lost.
+- **Crews need an army around them.** If their side has fewer than **10 troops
+  per engineer** (hired and raised counted alike on both sides), the share is
+  **3×**. This is what becomes of a siege park whose host has been cut from
+  under it. In a bombardment the besieger's army counts although it does not
+  fight: it is standing guard over the gun-line.
+- **Projectiles only.** The roll is for the duel, a bombardment and Fire Pots,
+  and is settled before any sally. A sally kills crews in the fight itself —
+  see *The sortie*.
+- Who the dead are is the ordinary casualty rule: the hired take 90%, your own
+  are hearthsworn, and peace spares a fifth.
+
+It replaces four older special cases (an overwhelm ratio, two bombardment
+thresholds and a separate sortie calculation).
 
 There is no suppression constant anywhere in the engine. A battery that has shot
 half your trebuchets to splinters suppresses you by arithmetic.
-
-- Defenders roll a **+10–20% emplacement edge** once per battle — a fixed
-  position, a known range, and a target crawling toward them.
-- **Boiling Oil gets +100% against rams**, and scalds the ram crews besides.
-- A counter outgunning its target by **3×** stops bothering with the woodwork
-  and starts killing the crews.
 
 ### When a battery falls silent
 
@@ -395,19 +462,20 @@ attack, revenge and sortie.
 
 | Strike | First met by | Then | What is left reaches |
 |---|---|---|---|
-| Cavalry | cavalry — **2** riders each | footmen — **1** rider each | the archers |
-| Footmen | footmen — **2** footmen each | cavalry — **1** footman each | the archers |
+| Cavalry | cavalry — **1.5** riders each | footmen — **1** rider each | the archers |
+| Footmen | footmen — **1.5** footmen each | cavalry — **1** footman each | the archers |
 
 ```
 500 riders into 100 horse, 150 foot, 300 bows
-  100 horse hold 200   →  40% of the charge lands on the horse
+  100 horse hold 150   →  30% of the charge lands on the horse
   150 foot  hold 150   →  30% on the foot
-  150 ride through     →  30% on the bows
+  200 ride through     →  40% on the bows
 ```
 
 The shares are read once, before either side's blow lands. A share that kills
 the arm it was aimed at carries on down the order. Evenly matched lines are
-untouched: nothing spills until one side has more than double the other's arm.
+untouched: nothing spills until one side has more than half again the other's
+arm. An arm's hold is its heads times the ratio, **rounded up** to a whole man.
 
 Before this, a charge spent itself entirely on the enemy's horse until the last
 was dead — fifty riders screened an army from five hundred, at the price of
@@ -418,6 +486,32 @@ answer horse, and a shield wall answers a shield wall, better than either
 answers the other. That makes "enough horse and foot to
 cover the bows" a real composition question, and it is what lets a sortie reach
 a siege park through a line that is too thin.
+
+### Matchups
+
+What one arm's blow is worth against another (`MATCHUP`). Each is **added to 1
+and multiplied onto the part of a blow that lands on that target**, on top of
+race, research and war. Bonuses that apply together add: an archer on a wall
+shooting at footmen deals ×(1 + 0.20 + 0.15).
+
+| Who | Against | Bonus | Where |
+|---|---|---|---|
+| Defending archers on a standing wall | everyone | **+20%** × wall integrity | castle attack, revenge |
+| Archers | footmen | **+15%** | everywhere |
+| Archers | cavalry | **+10%** | everywhere |
+| Footmen who reach the archers | archers | **+20%** | everywhere |
+| Cavalry who reach the archers | archers | **+30%** | everywhere |
+| Footmen | cavalry | **+15%** | castle attack, revenge, sortie |
+| Cavalry | footmen | **+20%** | raid, sortie |
+| Sallying cavalry at the siege park | engineers | **+40%** | sortie |
+| Sallying footmen at the siege park | engineers | **+15%** | sortie |
+
+"Reach the archers" means any of that arm's damage that lands on them — round
+the line, or over its dead. A sally's surprise (`SORTIE.SURPRISE`) is separate
+and multiplies with these.
+
+They change how much damage **lands**, never how tiring the work was: stamina
+drain is read off the blow as thrown.
 
 ### Ram crews
 
@@ -458,21 +552,32 @@ steps (see *Holding the line*), read once before a blow lands:
 
 | The sally's | First met by | Then | What is left reaches |
 |---|---|---|---|
-| Cavalry | the besieger's cavalry — 2 each | their footmen — 1 each | the rear guard |
-| Footmen | the besieger's footmen — 2 each | their cavalry — 1 each | the rear guard |
+| Cavalry | the besieger's cavalry — 1.5 each | their footmen — 1 each | the rear |
+| Footmen | the besieger's footmen — 1.5 each | their cavalry — 1 each | the rear |
 
 The besieger's cavalry and footmen strike back by the same orders and holds.
 
-**The rear guard** is what stands where the order of battle would say
-"archers": the **archers**, fighting at **50% power** (a bow is a poor weapon at
-knife range), and the **engineers** at 10 power. A screen protects the siege
-train by being **numerous** — every rider it cannot occupy is in among the
-engines. What lands at the rear is split **half into the siege park, half into
-the men holding it**.
+**Surprise.** Everything the sallying cavalry and footmen land is worth
+**+100%** (`SORTIE.SURPRISE`) — on the siege line and at the rear alike. The
+garrison chooses its moment. It belongs to the army riding out and nobody else.
 
-**One multiplier is the sortie's own**, and it belongs to the garrison: horse
-coming out of a gate at speed are worth **+50%**. The besieger's footmen and
-cavalry fight at flat power, entrenched or not.
+**The rear** is what stands where the order of battle would say "archers": the
+engines, and the archers and engineers standing at them. A breakthrough splits
+in two.
+
+- **Half wrecks the engines**, at **×10** (`SORTIE.ENGINE_WRECK`), tallest
+  first. A blow sized to kill a man is nothing to a trebuchet's frame; this is
+  the only number that says how good soldiers are at smashing machines.
+- **Half fights the people**, shared between archers and engineers by
+  headcount. Caught out of their element, both **fight and die as plain light
+  footmen** — no race, research or veterancy — and the sally has its edge on
+  each: cavalry +30% against archers and +40% against crews, footmen +20% and
+  +15%.
+- What the engines cannot absorb falls on the people; with nobody at the
+  engines, the whole breakthrough is spent on them.
+
+Who dies is the ordinary casualty rule. So a screen protects the siege train by
+being **numerous** — every rider it cannot occupy is in among the engines.
 
 Engines are **worn, not fired**: damage comes off integrity tallest-engine
 first (trebuchets → ballistae → towers → rams) and an engine is only lost once
@@ -488,14 +593,14 @@ Two rules decide who dies when a blow lands on an arm:
 1. **By rank.** Light, then medium, then heavy — and **everyone in a rank dies
    before the next rank is touched**, hired and raised alike.
 2. **Inside a rank.** Where sellswords and your own stand in the same rank, the
-   sellswords take **80%** of what lands there and your own **20%**
+   sellswords take **90%** of what lands there and your own **10%**
    (`CASUALTY_SPLIT.MERC_SHARE`). If either cannot absorb its share the other
    takes the difference. A rank holding only one kind takes all of it.
 
 ```
 100 heavy regulars · 60 medium hired · 15 heavy hired
   a blow lands on the 60 medium hired until all 60 are dead   regulars lose nothing
-  then on the heavy rank: 80% on the 15 hired, 20% on the regulars
+  then on the heavy rank: 90% on the 15 hired, 10% on the regulars
   once the 15 are dead: everything on the regulars
 ```
 
@@ -522,9 +627,17 @@ without it.
 
 ```
 a shared heavy rank takes a blow worth 50 men
-  80% on the hired   →  40 sellswords dead
-  20% on your own    →  10 men's worth, which kills 5
+  90% on the hired   →  45 sellswords dead
+  10% on your own    →  5 men's worth, which kills 2
 ```
+
+**Mercy in peace.** Outside a declared clan war **20% fewer** die of the same
+blow (`PEACE_MERCY.FEWER_DEATHS`): a raiding party takes prisoners and lets the
+routed run, and warring clans do not. Like hearthsworn it is read only where
+deaths are counted — it takes 1.25× the damage to kill anyone, hired, raised or
+crew — so it moves no surrender, no verdict and no stamina. With a war's +100%
+damage on the other side of it, a battle between warring clans kills about
+**2.5×** what the same battle kills in peace.
 
 A side **breaks** below 30% of its starting power.
 
@@ -568,15 +681,17 @@ Before the first round, a defender lays down arms if either holds:
 - their stamina is below the mercy floor: **40**, or **30** in a declared clan
   war (`STAMINA.MERCY_FLOOR` / `MERCY_FLOOR_WAR`), where a host holds out longer.
 
-**The wall counts for only a quarter here** (`YIELD.WALL_SHARE`). In any fight
+**The wall counts for only half here** (`YIELD.WALL_SHARE`). In any fight
 that happens it protects in full; when a garrison weighs whether to fight at
-all, only 25% of its edge is counted. Counted in full, stone made a beaten
+all, only 50% of its edge is counted. Counted in full, stone made a beaten
 garrison feel half again as tough, so it stood and lost battles — and regulars
 — it would have declined in the open. A raid is open field and counts no wall.
 
-A yield resolves as a real battle with `rounds: 0` and the attacker victorious:
-full loot for the mode, the defending **regulars untouched**, their sellswords
-losing 25% covering the retreat, no wall damage, and next to no stamina drain.
+**A surrender is not a fight.** It resolves with `rounds: 0` and the attacker
+victorious, and it costs the stores and nothing else: **nobody dies on either
+side** — no regulars, no sellswords, no crews — no engine fires, the wall is not
+touched, nobody tires, and there is nothing on the field to strip. The attacker
+takes the loot for the mode at the surrender rate (half).
 
 **Revenge never yields.** However beaten a target is, a revenge strike is a real
 battle and their regulars die. It is the only answer to a player who turtles
@@ -672,7 +787,14 @@ driving more away at dawn.
 
 ## Bombard
 
-Trebuchets against Counter-Engines and nothing else. No troops march.
+Trebuchets against the Battlements and nothing else — Tower Catapults, then Springalds, then Hoardings. No troops march, so no Springald fires and no Fire Pot is thrown.
+
+**The garrison may sally.** The besieger's army does not fight in a bombardment,
+but it is there, standing guard over the gun-line — and a garrison with the
+sortie order that outweighs it by the usual 1.5× (rested, and screened) rides
+out at the engines exactly as in a castle attack. This is the only way troops
+die in a bombardment, and the reason not to bring a siege train without a host
+to cover it. A sally in a bombardment drains no stamina and leaves no salvage.
 
 1. **The duel** — both batteries grind each other down (above).
 2. **The walls** — surviving trebuchets work the masonry at 30% accuracy.

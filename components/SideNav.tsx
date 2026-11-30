@@ -66,7 +66,7 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
     sub: "what you raise at home",
     items: [
       { href: "/troops", label: "The Army", icon: "army", desc: "Raise footmen/archers/cavalry; hire mercenaries" },
-      { href: "/siege", label: "Siege Works", icon: "siege", desc: "Build engines & see your defensive counters" },
+      { href: "/siege", label: "Siege Works", icon: "siege", desc: "Your siege train and your wall's Battlements" },
       { href: "/clan", label: "Clan", icon: "clan", desc: "Your banner — hall, works & vault, chat, wars" },
     ],
   },

@@ -22,9 +22,9 @@ const siege = (a: Player, d: Player, yieldWallShare?: number) =>
   resolveBattle(a, d, "siege", { rng: seededRng(4), battleId: "y", tick: 1, yieldWallShare }).report;
 
 describe("the wall's share of a surrender", () => {
-  // 1.6x the garrison: past WORTH_ADVANTAGE in the open, short of it behind a
-  // wall counted in full.
-  const a = army("a", 800);
+  // 1.74x the garrison: past WORTH_ADVANTAGE in the open and behind a wall
+  // counted at half, short of it behind a wall counted in full.
+  const a = army("a", 870);
   const d = army("d", 500, 7);
 
   it("is a fraction, so stone alone does not keep a beaten garrison fighting", () => {

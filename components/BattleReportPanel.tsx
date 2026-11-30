@@ -143,10 +143,11 @@ function ForcesTable({
   // Raw ids read badly on a muster roll — "22 counter engine", "14 fire pots"
   // for a thing that is a stand of them.
   const ENGINE_NAME: Record<string, string> = {
-    counter_engine: "Counter-Engines",
+    counter_engine: "Tower Catapults",
+    springalds: "Springalds",
     billhooks: "bill-hook parties",
     forkpoles: "fork-pole crews",
-    fire_pots: "fire-pot stands",
+    fire_pots: "fire pots",
     boiling_oil: "cauldrons of oil",
     hoardings: "spans of hoarding",
     siege_towers: "siege towers",
@@ -468,7 +469,7 @@ export function BattleReportPanel({ report }: { report: BattleReport }) {
               icon="target"
               label="Their battery broken"
               value={fmt(Object.values(report.siegeCountersLost ?? {}).reduce((n, v) => n + (v ?? 0), 0))}
-              sub={report.batterySilenced ? "and the rest fell silent" : "Counter-Engines wrecked"}
+              sub={report.batterySilenced ? "and the rest fell silent" : "Tower Catapults wrecked"}
               tone={report.batterySilenced ? "good" : undefined}
             />
             <Tile
@@ -750,7 +751,7 @@ export function BattleReportPanel({ report }: { report: BattleReport }) {
       <H icon="scroll">How it went, beat by beat</H>
       <p className="br-note">
         {isBombard
-          ? `One barrage, landing with ${BOMBARD_INTENSITY}× the weight of a single throw. Trebuchets against the Counter-Engines and the masonry, and nothing else — no soldier is present to fight.`
+          ? `One barrage, landing with ${BOMBARD_INTENSITY}× the weight of a single throw. Trebuchets against the Tower Catapults and the masonry, and nothing else — no soldier is present to fight.`
           : "One exchange, down a fixed order of battle. There are no rounds — you come back tomorrow."}
       </p>
       <div className="br-log">

@@ -22,7 +22,9 @@ function footmen(regular: Ranks, hired: Ranks): { side: Side; player: Player } {
   const player = newEmpire({ id: "p", name: "p", race: "human", isBot: true });
   player.army.footmen = { light: 0, medium: 0, heavy: 0, ...regular };
   player.army.mercenaries.footmen = { light: 0, medium: 0, heavy: 0, ...hired };
-  return { player, side: buildSide(player, { home: true, wallEdge: 0, war: false, engineersPresent: false }) };
+  // Built AT WAR so one head costs exactly its health over the dodge: PEACE_MERCY
+  // makes everyone dearer to kill, and has its own tests in matchups.test.ts.
+  return { player, side: buildSide(player, { home: true, wallEdge: 0, war: true, engineersPresent: false }) };
 }
 
 const standing = (side: Side, tier: string, isMerc: boolean) =>
@@ -55,7 +57,7 @@ describe("splitRank", () => {
     expect(splitRank(100, 10, 1000)).toMatchObject({ mercDead: 10, regDead: Math.floor(90 / RESOLVE) });
     // Only 5 of your own: they absorb 5 × RESOLVE at most, the hired the rest.
     const few = splitRank(100, 1000, 5);
-    expect(few.regDead).toBe(Math.min(5, Math.floor((100 * (1 - SHARE)) / RESOLVE)));
+    expect(few.regDead).toBe(Math.min(5, Math.floor((100 - Math.round(100 * SHARE)) / RESOLVE)));
     expect(few.absorbed).toBe(100);
   });
 
@@ -164,7 +166,7 @@ describe("engineers are one rank", () => {
     const player = newEmpire({ id: "e", name: "e", race: "human", isBot: true });
     player.army.siegeEngineers = 100;
     player.army.mercenaries.engineers = 100;
-    const side = buildSide(player, { home: false, wallEdge: 0, war: false, engineersPresent: true });
+    const side = buildSide(player, { home: false, wallEdge: 0, war: true, engineersPresent: true });
     killEngineers(side, 50);
     const hiredDead = Math.round(50 * SHARE);
     expect(100 - side.mercEngineers).toBe(hiredDead);

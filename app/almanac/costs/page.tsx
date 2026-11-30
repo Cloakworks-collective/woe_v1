@@ -239,15 +239,23 @@ export default function CostsPage() {
   ];
 
   // ── Engines ──────────────────────────────────────────────────────────────
-  const counterOf: Record<string, string> = {};
-  for (const c of Object.values(SIEGE_COUNTERS)) counterOf[c.counters] = c.name;
+  // What in the Battlements answers each engine of the train.
+  const counterOf: Record<string, string> = {
+    trebuchets: "Tower Catapults",
+    ballistae: "Tower Catapults · Hoardings shelter from it",
+    siege_towers: "Fire Pots · Tower Catapults",
+    rams: "Fire Pots · Boiling Oil on the pushers",
+    ladders: "Fork Poles",
+    ropes: "Bill-hooks",
+  };
+  const GROUP_NAME = { engine: "Wall Engine", work: "Wall Work", store: "Wall Store" } as const;
 
   const siegeTables: RefTable[] = [
     {
       key: "gear",
-      title: "Offensive Engines",
+      title: "The Siege Train",
       group: "",
-      desc: "Forged at the Engine Yard, crewed by engineers, and each answered by exactly one counter. Escalade tools deal no damage — they carry troops over the wall.",
+      desc: "Forged at the Engine Yard and crewed by engineers. Escalade tools deal no damage — they carry troops over the wall.",
       headers: ["Engine", "Yard", "Crew", "Power", "Health", "🪙 Gold", "🪵 Wood", "⚒️ Ore", "Answered by"],
       rows: Object.entries(SIEGE_GEAR).map(([k, g]) => [
         GEAR_NAME[k],
@@ -264,20 +272,20 @@ export default function CostsPage() {
     },
     {
       key: "counters",
-      title: "Defensive Counters",
+      title: "The Battlements",
       group: "",
-      desc: "Purpose-built and point-blank: each duels one engine and only that engine, shooting until one side is wreckage.",
-      headers: ["Counter", "Yard", "Crew", "Power", "Health", "🪙 Gold", "🪵 Wood", "⚒️ Ore", "Duels"],
+      desc: "Your wall's defences. Wall Engines are crewed and wear under fire; Wall Works are built on and need no crew; Wall Stores are ammunition, spent when thrown, and a wall holds only so many per level.",
+      headers: ["Piece", "Kind", "Yard", "Crew", "Health", "🪙 Gold", "🪵 Wood", "⚒️ Ore", "What it does"],
       rows: Object.values(SIEGE_COUNTERS).map((c) => [
         c.name,
+        GROUP_NAME[c.group],
         c.foundryLevel,
-        c.crew,
-        fmt(c.power),
-        fmt(c.health),
+        c.crew || "—",
+        c.health ? fmt(c.health) : "—",
         fmt(c.gold),
         fmt(c.wood),
         fmt(c.ore),
-        GEAR_NAME[c.counters],
+        c.does,
       ]),
       wide: true,
     },

@@ -296,7 +296,7 @@ function showBattle(rep, myId) {
     let l = line;
     if (/breaks|flees|splinters|day is lost/i.test(l)) l = brightRed(l);
     else if (/^Round \d+:/.test(l)) l = dim(l);
-    else if (/Bill-hooks|Fork Poles|Boiling Oil|Hoardings|Counter-Engine|Escalade/i.test(l)) l = yellow(l);
+    else if (/Bill-hooks|Fork Poles|Boiling Oil|Hoardings|Tower Catapults?|Springalds?|Fire Pots?|Escalade/i.test(l)) l = yellow(l);
     else if (/Plunder/i.test(l)) l = gold(l);
     else if (/lose /i.test(l)) l = red(l);
     else l = dim(l);

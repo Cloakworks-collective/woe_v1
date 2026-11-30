@@ -85,6 +85,8 @@ import {
   sellSiege,
   setSortie,
   setSiegeStance,
+  setCatapultOrder,
+  setFirePotOrder,
   setRecruitHour,
   repairWalls,
   resolveBattle,
@@ -497,7 +499,11 @@ function dispatch(
     case "setSortie":
       return put(setSortie(player, str(args.enabled) === "true").player), undefined;
     case "setSiegeStance":
-      return put(setSiegeStance(player, str(args.stance) === "counter" ? "counter" : "general").player), undefined;
+      return put(setSiegeStance(player, str(args.stance)).player), undefined;
+    case "setCatapultOrder":
+      return put(setCatapultOrder(player, str(args.order)).player), undefined;
+    case "setFirePotOrder":
+      return put(setFirePotOrder(player, str(args.order)).player), undefined;
 
     // ── War ───────────────────────────────────────────────────────────
     case "attack":

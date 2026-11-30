@@ -572,53 +572,63 @@ is what you're really paying for.
 
 #### Siege — the Engine Yard ladder (levels 1–10)
 
-The Engine Yard alternates **offensive weapon → its defensive counter**, five
-pairs across ten levels. Only a level-10 foundry owns the complete kit; every
-empire below that has holes in its siege game — attacks it can't mount, or
-counters it doesn't have.
+The Engine Yard's ten levels unlock the two halves of siege in turn: the
+**Siege Train** a ruler marches with, and the **Battlements** a wall fights
+back with. Only a level-10 yard owns the complete kit. How each piece fights is
+in `combat.md` (*Siege engines*); this is what they cost.
 
-| Lvl | Side      | Unlock               | Effect                                                       |
-|-----|-----------|----------------------|--------------------------------------------------------------|
-| 1   | Offense   | **Ropes & Grapples** | Cheap escalade; small wall-breach bonus                      |
-| 2   | Defense   | **Bill-hooks**       | Wall crews cut climbing ropes — counters Ropes & Grapples    |
-| 3   | Offense   | **Ladders**          | Mass escalade; solid breach bonus                            |
-| 4   | Defense   | **Fork Poles**       | Topple ladders off the walls — counters Ladders              |
-| 5   | Offense   | **Battering Ram**    | Direct gate/wall damage                                      |
-| 6   | Defense   | **Boiling Oil**      | Scalds ram crews at the gate — counters Battering Ram        |
-| 7   | Offense   | **Ballista**         | Bolt fire: anti-personnel + shoots at enemy siege equipment  |
-| 8   | Defense   | **Hoardings**        | Covered galleries shelter wall troops — counters Ballista    |
-| 9   | Offense   | **Trebuchet**        | The wall-breaker: massive wall + proportional troop damage   |
-| 10  | Defense   | **Counter-Engine**   | Defender's own trebuchet duels attacker engines — counters Trebuchet |
+| Lvl | Half | Unlock |
+|-----|------|--------|
+| 1   | Train | **Ropes & Grapples** |
+| 2   | Battlements | **Bill-hooks** |
+| 3   | Train | **Ladders** |
+| 4   | Battlements | **Fork Poles** |
+| 5   | Train | **Battering Ram** |
+| 6   | Battlements | **Boiling Oil** |
+| 7   | Train | **Ballista**, **Siege Tower** |
+| 7   | Battlements | **Springalds** |
+| 8   | Battlements | **Hoardings**, **Fire Pots** |
+| 9   | Train | **Trebuchet** |
+| 10  | Battlements | **Tower Catapults** |
 
-**How counters work:** defensive counters are **purchased, crewed equipment**,
-not permanent installations — bought like offensive gear (each gated by its War
-Engine Yard level) and **manned by engineers when you defend**. Each crewed counter
-**cancels one incoming enemy engine of its paired weapon, one-for-one** — there
-is no flat percentage. Field enough of a counter and the whole matching salvo is
-stopped; field fewer and only that many are cancelled, the surplus still fires.
-On defence, engineers man the counters first (heaviest-crew first), then any
-spare engineers crew your own offensive engines to fire back (see `combat.md`).
+**Engineers** crew the train and the Wall Engines. You may raise **one of your
+own for every twenty regulars in your battle line** (`ENGINEER_CAP`) — a thousand
+footmen, archers and cavalry carry fifty — and hire more on top at the
+usual sellsword ratio (3 hired per 7 of your own). The cap follows the army,
+not the realm, so a siege park cannot outgrow the host that marches with it;
+losing soldiers never dismisses a crew, it only stops you raising more.
 
-**Offensive gear** — purchased equipment, crewed by siege engineers:
+**The Siege Train** — bought, and crewed by siege engineers. You may keep twice
+what your engineers can man.
 
-| Weapon           | Gold | Wood | Stone | Ore | Crew | Engine Yard |
-|------------------|------|------|-------|-----|------|---------|
-| Ropes & Grapples | 50   | 10   | —     | 5   | 1    | 1       |
-| Ladders          | 100  | 50   | —     | 10  | 1    | 3       |
-| Battering Ram    | 400  | 200  | —     | 50  | 2    | 5       |
-| Ballista         | 800  | 300  | 20    | 100 | 3    | 7       |
-| Trebuchet        | 2000 | 800  | 100   | 300 | 5    | 9       |
+| Engine           | Gold   | Wood  | Ore   | Crew | Yard |
+|------------------|--------|-------|-------|------|------|
+| Ropes & Grapples | 250    | 50    | 25    | 1    | 1    |
+| Ladders          | 500    | 250   | 50    | 1    | 3    |
+| Battering Ram    | 2,000  | 1,000 | 250   | 2    | 5    |
+| Ballista         | 4,000  | 1,500 | 500   | 3    | 7    |
+| Siege Tower      | 12,500 | 6,000 | 1,000 | 4    | 7    |
+| Trebuchet        | 10,000 | 4,000 | 1,500 | 5    | 9    |
 
-**Defensive counters** — bought & crewed the same way; each cancels its paired
-offensive weapon one-for-one:
+**The Battlements** — Wall Engines are crewed and bounded like the train; Wall
+Works and Wall Stores need no crew and are bounded by the wall (per wall level:
+10 Hoardings, 20 Fire Pots, 2 cauldrons of Boiling Oil). Wall Stores are spent
+when thrown.
 
-| Counter        | Cancels        | Gold | Wood | Stone | Ore | Crew | Engine Yard |
-|----------------|----------------|------|------|-------|-----|------|---------|
-| Bill-hooks     | Ropes & Grapples | 50   | 10   | 5     | 5   | 1    | 2       |
-| Fork Poles     | Ladders        | 100  | 50   | 10    | 10  | 1    | 4       |
-| Boiling Oil    | Battering Ram  | 400  | 100  | 100   | 50  | 2    | 6       |
-| Hoardings      | Ballista       | 800  | 300  | 200   | 100 | 3    | 8       |
-| Counter-Engine | Trebuchet      | 2000 | 800  | 200   | 300 | 5    | 10      |
+| Piece           | Kind        | Gold   | Wood  | Ore   | Crew | Yard |
+|-----------------|-------------|--------|-------|-------|------|------|
+| Tower Catapults | Wall Engine | 10,000 | 4,000 | 1,500 | 5    | 10   |
+| Springalds      | Wall Engine | 4,000  | 1,500 | 500   | 3    | 7    |
+| Fork Poles      | Wall Engine | 500    | 250   | 50    | 1    | 4    |
+| Bill-hooks      | Wall Engine | 250    | 50    | 25    | 1    | 2    |
+| Hoardings       | Wall Work   | 4,000  | 1,500 | 500   | —    | 8    |
+| Fire Pots       | Wall Store  | 900    | 200   | 150   | —    | 8    |
+| Boiling Oil     | Wall Store  | 400    | 100   | 50    | —    | 6    |
+
+Everything but the two Wall Stores costs five times what it did before
+2026-11: siege is meant to be a commitment, and a siege tower has to be worth
+more than the ten Fire Pots that burn it. A first pass, due a pricing review.
+
 
 Stone in the heavier costs is ammunition. Siege gear is equipment, not people —
 uncrewed gear (offensive or defensive) cannot be fielded, and enemy spies can

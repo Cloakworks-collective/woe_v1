@@ -47,7 +47,7 @@ export const UNIT_INFO: Record<string, { title: string; tip: string }> = {
   },
   mercenary: {
     title: "Mercenary",
-    tip: "Rented sellswords — hired in the same arms and tiers as your own troops (a heavy-cavalry sellsword needs Knights' Stables 3 + Forge 3, just like the real thing). They cost only gold and no peasants, and they die first: a blow kills the cheapest rank of an arm before it touches the next, so sellswords in a cheaper rank shield your own completely, and sellswords in the SAME rank take 80% of what lands there. They hit exactly as your own of that arm and rank do — race, veterancy and all — but they are not hearthsworn: it takes twice the killing to bring down one of your own people, who fight beside their neighbours, and nobody drags a fallen sellsword back behind the shields. They draw NO wage — hiring is a one-time price and the contract is bought outright — but they need barracks beds like anyone else, and are capped against your OWN troops of that same arm. Lose those regulars and the sellswords who can no longer be commanded are paid off and ride away, so killing your regulars costs an enemy more than the bodies.",
+    tip: "Rented sellswords — hired in the same arms and tiers as your own troops (a heavy-cavalry sellsword needs Knights' Stables 3 + Forge 3, just like the real thing). They cost only gold and no peasants, and they die first: a blow kills the cheapest rank of an arm before it touches the next, so sellswords in a cheaper rank shield your own completely, and sellswords in the SAME rank take 90% of what lands there. They hit exactly as your own of that arm and rank do — race, veterancy and all — but they are not hearthsworn: it takes twice the killing to bring down one of your own people, who fight beside their neighbours, and nobody drags a fallen sellsword back behind the shields. They draw NO wage — hiring is a one-time price and the contract is bought outright — but they need barracks beds like anyone else, and are capped against your OWN troops of that same arm. Lose those regulars and the sellswords who can no longer be commanded are paid off and ride away, so killing your regulars costs an enemy more than the bodies.",
   },
 };
 
@@ -72,7 +72,7 @@ export const ATTACK_MODE_INFO: Record<string, { title: string; tip: string }> = 
   },
   bombard: {
     title: "Bombard",
-    tip: "A pure artillery duel — your trebuchets against their Counter-Engine, no soldiers involved, so nobody is stripped afterwards. One exchange like any attack, but it lands with five times the weight. It pounds the walls until they crack and then the fire spills onto random buildings — storehouses (their goods tumble outside), workshops (production slows), even the Collegium (research crawls); you can choose whether to answer their battery first, but you cannot pick which building burns. The softening blow before a Castle Attack.",
+    tip: "A pure artillery duel — your trebuchets against their Tower Catapult, no soldiers involved, so nobody is stripped afterwards. One exchange like any attack, but it lands with five times the weight. It pounds the walls until they crack and then the fire spills onto random buildings — storehouses (their goods tumble outside), workshops (production slows), even the Collegium (research crawls); you can choose whether to answer their battery first, but you cannot pick which building burns. The softening blow before a Castle Attack.",
   },
 };
 

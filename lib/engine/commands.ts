@@ -20,6 +20,13 @@ import {
   EXPERIENCE,
   SIEGE_GEAR,
   SIEGE_COUNTERS,
+  ENGINEER_CAP,
+  CATAPULT_ORDERS,
+  FIRE_POT_ORDERS,
+  TREBUCHET_ORDERS,
+  type CatapultOrder,
+  type FirePotOrder,
+  type TrebuchetOrder,
   KINGS_ROADS,
   SCHOLARSHIP,
   STAMINA,
@@ -329,7 +336,10 @@ export function trainSiegeEngineers(input: Player, count: number): EngineResult 
   // gets — a siege park is the larger undertaking (ENGINEER_CAP). Your own
   // only; hired crews sit on top under the hire ratio.
   if (p.army.siegeEngineers + count > engineerCap(p)) {
-    throw new EngineError("cap", `Your realm will only carry ${engineerCap(p)} engineers of its own. Grow, or hire.`);
+    throw new EngineError(
+      "cap",
+      `Your army will only carry ${engineerCap(p)} engineers of its own — one for every ${Math.round(1 / ENGINEER_CAP)} regulars in the line. Raise more troops, or hire crews.`,
+    );
   }
   pay(p, scale(TRAINING_COSTS.siegeEngineer, count));
   p.idlePeasants -= count;
@@ -809,7 +819,9 @@ export function buySiegeCounter(
   if (count > room) {
     throw new EngineError(
       "crew",
-      `Your engineers can only keep ${room} more ${type.replace("_", " ")} — the battery already holds most of what they could man twice over. Raise more crews, or man what you have.`,
+      c.crew === 0
+        ? `Your wall has room for only ${room} more ${c.name} — a higher wall holds more.`
+        : `Your engineers can only keep ${room} more ${c.name} — the Battlements already hold most of what they could man twice over. Raise more crews, or man what you have.`,
     );
   }
   p.army.siegeCounters[type] += count;
@@ -914,15 +926,25 @@ export function setSortie(input: Player, enabled: boolean): EngineResult {
 }
 
 /**
- * Standing order for the ENGINES: where a barrage spends its fire.
- *
- * "general" splits it — a share at whatever battery answers, the rest onto the
- * wall or the town behind it. "counter" lays every engine on their battery,
- * buying half again the accuracy against it and wasting everything left over.
- * See SIEGE_STANCE.
+ * The three standing orders for a siege — where the trebuchets aim when you
+ * besiege, and where the Tower Catapults aim and what the Fire Pots are thrown
+ * at when you are besieged. See TREBUCHET_ORDERS, CATAPULT_ORDERS and
+ * FIRE_POT_ORDERS; an unknown value falls back to the default.
  */
-export function setSiegeStance(input: Player, stance: "general" | "counter"): EngineResult {
+export function setSiegeStance(input: Player, stance: string): EngineResult {
   const p = structuredClone(input);
-  p.army.siegeStance = stance;
+  p.army.siegeStance = stance in TREBUCHET_ORDERS ? (stance as TrebuchetOrder) : "balanced";
+  return { player: p, events: [] };
+}
+
+export function setCatapultOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.catapultOrder = order in CATAPULT_ORDERS ? (order as CatapultOrder) : "duel";
+  return { player: p, events: [] };
+}
+
+export function setFirePotOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.firePotOrder = order in FIRE_POT_ORDERS ? (order as FirePotOrder) : "towers";
   return { player: p, events: [] };
 }

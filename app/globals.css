@@ -9654,6 +9654,55 @@ tr:target > td {
 .order-state.is-on { color: var(--pos); border-color: var(--green); }
 .order-why { font-size: 13px; line-height: 1.5; color: var(--ink-soft); margin: 0; }
 
+/* The choices of one standing order: a card each, side by side where there is
+   room and stacked on a phone. The one in force is marked and inert. */
+.order-choices {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.order-choice-form { display: grid; margin: 0; }
+.order-choice {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--parchment);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.order-choice:hover:not(:disabled) { border-color: var(--heading); }
+.order-choice:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+.order-choice.on {
+  border-color: var(--green);
+  box-shadow: inset 3px 0 0 var(--green);
+  cursor: default;
+  opacity: 1;
+}
+.order-choice-name { font-weight: 700; font-size: 14px; color: var(--heading); }
+.order-choice.on .order-choice-name { color: var(--pos); }
+.order-choice-does { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+
+/* The Battlements: three kinds of thing on one wall, each under its own head. */
+.battlement-group { margin-top: 14px; }
+.battlement-group:first-of-type { margin-top: 0; }
+.battlement-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-light);
+}
+.battlement-group-name { font-weight: 700; font-size: 15.5px; color: var(--heading); }
+.battlement-group-does { font-size: 13px; color: var(--ink-soft); }
+
 /* Hiring sellswords of a covert arm, on the same card that trains your own.
    Set apart from the Train control so the two verbs are not mistaken for each
    other — one spends population-free gold on your OWN corps, the other rents

@@ -244,9 +244,18 @@ export const COVERT_CAPS = {
   COMBINED: 0.1, // frac of population
 };
 
-/** Engine crews of your own, on the same rule and twice the room — a siege park
- *  is a larger undertaking than a shadow service. */
-export const ENGINEER_CAP = 0.1; // frac of population
+/**
+ * Engine crews of your own: one for every TWENTY regulars in your battle line —
+ * a thousand footmen, archers and cavalry will carry fifty engineers.
+ *
+ * Tied to the army, not the realm. Against population a ruler with a small host
+ * and a large town could field a siege park out of all proportion to the army
+ * that was supposed to be marching with it — and with the bolt-throwers able to
+ * outkill a host, that was a way to fight a war with almost no soldiers.
+ * Sellswords do not count toward it; hired crews sit on top, at the usual hire
+ * ratio against these.
+ */
+export const ENGINEER_CAP = 0.05; // engineers per regular footman, archer or horseman
 
 /**
  * ENGINES YOU CANNOT CREW ARE ENGINES YOU MAY NOT KEEP.

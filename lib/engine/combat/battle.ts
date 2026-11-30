@@ -16,18 +16,23 @@
 
 import {
   COMBAT_TEMPO,
+  DAMAGE_TAKEN,
   COUNTER_DUEL,
   EXPERIENCE,
   LUCK_SWING,
   RAM_CREW,
   SALVAGE,
   CASUALTY_TIER_ORDER,
+  HOARDING,
   LINE_HOLD,
-  SIEGE_STANCE,
+  MATCHUP,
+  SIEGE_COUNTERS,
+  SIEGE_FIRE,
   SIEGE_GEAR,
   SIEGE_GEAR_LOSS_ON_DEFEAT,
   SORTIE,
   STAMINA,
+  UNIT_STATS,
   WALL_BREACH_PIVOT,
   YIELD,
   MERCENARIES,
@@ -68,8 +73,6 @@ import {
   killEngineers,
   lineRegulars,
   muster,
-  rearGuardArcherShare,
-  rearGuardPower,
   regularsLost,
   settleMercenaries,
   setWallEdge,
@@ -77,6 +80,7 @@ import {
   siegeDelivery,
   siegeLedger,
   spreadDamage,
+  type Lethality,
   staminaDelivery,
   totalHealth,
   totalPower,
@@ -84,7 +88,9 @@ import {
   type Side,
 } from "./model";
 import {
-  batteryThreatens,
+  crewsCovered,
+  crewsKilled,
+  parkHealth,
   batteryStrength,
   crewGear,
   damagePark,
@@ -94,6 +100,8 @@ import {
   counterSilenced,
   rollDefenderEdge,
   runDuelRound,
+  trebuchetShares,
+  trebuchetTarget,
   type Park,
 } from "./duel";
 import { rankingScore } from "../score";
@@ -216,13 +224,14 @@ export function resolveBattle(
   const atkEngineers = bringSiege ? attacker.army.siegeEngineers + attacker.army.mercenaries.engineers : 0;
   const defEngineers = walls ? defender.army.siegeEngineers + defender.army.mercenaries.engineers : 0;
   const atkCrewed = bringSiege ? crewGear(attacker.army.siegeGear, atkEngineers) : emptySiegeGear();
-  const defCrew = walls
-    ? defenderCrews(defender, defEngineers)
-    : { counters: crewCountersEmpty(), offensive: emptySiegeGear() };
+  const defCrewed = walls ? defenderCrews(defender, defEngineers) : crewCountersEmpty();
 
   const atkPark = makePark<SiegeGearType>(atkCrewed, attacker.army.siegeGearIntegrity);
-  const defPark = makePark<CounterType>(defCrew.counters, defender.army.siegeCounterIntegrity);
-  const defOffPark = makePark<SiegeGearType>(defCrew.offensive, defender.army.siegeGearIntegrity);
+  const defPark = makePark<CounterType>(defCrewed, defender.army.siegeCounterIntegrity);
+  // What every kind of engine had before a shot was fired — ENGINEER_RISK is
+  // judged on how much of it the whole battle took.
+  const atkParkBefore = parkHealth(atkPark);
+  const defParkBefore = parkHealth(defPark);
   const defenderEdge = walls ? rollDefenderEdge(rng) : 0;
 
   /**
@@ -252,7 +261,7 @@ export function resolveBattle(
     // The attacker brings a train and no wall of their own to speak of; the
     // defender brings a battery and the masonry.
     attacker: musterRoll(attackerIn, atkCrewed, crewCountersEmpty(), bringSiege),
-    defender: musterRoll(defenderIn, defCrew.offensive, defCrew.counters),
+    defender: musterRoll(defenderIn, emptySiegeGear(), defCrewed),
   };
 
   // Ram crews are committed before a shot is fired.
@@ -336,22 +345,19 @@ export function resolveBattle(
   let sortied = false;
   let ramCrewJoined = false;
 
-  // ── The siege stance ──────────────────────────────────────────────────────
-  // The same standing order that governs a bombard, because it is the same
-  // question: a trebuchet can only throw its stone at one thing. General splits
-  // between their battery and the wall; counter-first lays everything on the
-  // battery and wastes the remainder. With no battery to duel there is nothing
-  // to allot and the whole barrage goes to the masonry.
-  const stance = attacker.army.siegeStance ?? "general";
-  const battery = walls && defPark.crewed.counter_engine > 0 && !counterSilenced(defPark, "counter_engine");
-  const focused = stance === "counter" && battery;
-  const counterShare = !battery
-    ? 0
-    : focused
-      ? Math.min(1, siegeDelivery(attacker, "siege") * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS))
-      : siegeDelivery(attacker, "siege");
-  const structureShare = focused ? 0 : 1 - counterShare;
+  // ── The trebuchets' standing order ────────────────────────────────────────
+  // The same order that governs a bombard, because it is the same question: a
+  // trebuchet can only throw its stone at one thing. See TREBUCHET_ORDERS.
+  const { counterShare, structureShare } = trebuchetShares(
+    attacker,
+    attacker.army.siegeStance ?? "balanced",
+    walls && trebuchetTarget(defPark) !== null,
+  );
 
+  // A SURRENDER IS NOT A FIGHT. Nobody dies on either side — no regulars, no
+  // sellswords, no crews — no engine fires, nobody tires and nothing is left on
+  // the field to strip. The attacker takes the stores (at the surrender rate,
+  // see loot.ts) and that is all a surrender costs.
   if (yielded) {
     victor = "attacker";
     say(0, "prelude",
@@ -359,29 +365,10 @@ export function resolveBattle(
         ? `${defender.name}'s army is spent — stamina ${defender.army.stamina}/${STAMINA.MAX}. They lay down arms rather than be cut apart.`
         : `${defender.name} weighs the odds and lays down arms. The host is far too strong to face.`,
       { tone: "neutral" });
-    let fell = 0;
-    for (const g of def.groups) {
-      if (!g.isMerc || g.count === 0) continue;
-      const n = Math.floor(g.count * YIELD.MERC_LOSS_FRACTION);
-      aDealt += n * g.health;
-      // A retreat covered by the sellswords: nobody's arm did this work.
-      aTiring += n * g.health;
-      g.count -= n;
-      def.losses.mercenaries += n;
-      // Recorded for the field hospital like any other death. This path writes
-      // the group directly rather than going through `kill`, so it has to book
-      // the fallen itself — miss it and MEDICINE would silently do nothing on a
-      // yield, which is precisely the fight where the surgeons matter most:
-      // these are the men who covered the retreat.
-      const byArm = (def.mercFallen.line[g.arm] ??= { light: 0, medium: 0, heavy: 0 });
-      byArm[g.tier] += n;
-      fell += n;
-    }
-    say(0, "prelude",
-      fell > 0
-        ? `The sellswords cover the retreat — ${fell} cut down. Not one of the levy falls.`
-        : "Not a blow is struck. The levy is spared.",
-      { defenderRegulars: 0, tone: "neutral" });
+    say(0, "prelude", "Not a blow is struck, and not a man falls on either side.", {
+      defenderRegulars: 0,
+      tone: "neutral",
+    });
   }
 
   // ── The exchange ──────────────────────────────────────────────────────────
@@ -404,12 +391,17 @@ export function resolveBattle(
     // Phase 0 — the engine duel.
     if (walls) {
       const duel = runDuelRound({ attacker, defender, atkPark, defPark, war, rng, defenderEdge, returnShare: counterShare });
-      if (duel.attackerEngineerKills > 0) killEngineers(atk, duel.attackerEngineerKills);
       for (const note of duel.notes) say(round, "counter-duel", note, { tone: "neutral" });
 
-      // Boiling oil scalds the men at the gate, not just the beams.
-      const oil = defPark.crewed.boiling_oil;
-      if (oil > 0 && ramCrew.total > 0 && !ramCrewJoined) {
+      // Boiling Oil is poured on the men pushing the rams — never more of it
+      // than it takes to reach the cap, and every cauldron poured is spent.
+      const oil = Math.min(
+        defPark.crewed.boiling_oil,
+        Math.ceil(COUNTER_DUEL.OIL_SCALD_CAP / COUNTER_DUEL.OIL_SCALD_PER_CAULDRON),
+      );
+      if (oil > 0 && ramCrew.total > 0 && atkPark.crewed.rams > 0 && !ramCrewJoined) {
+        defPark.crewed.boiling_oil -= oil;
+        defPark.destroyed.boiling_oil = (defPark.destroyed.boiling_oil ?? 0) + oil;
         const scalded = rollCount(rng, ramCrew.total,
           Math.min(COUNTER_DUEL.OIL_SCALD_CAP, COUNTER_DUEL.OIL_SCALD_PER_CAULDRON * oil));
         if (scalded > 0) {
@@ -417,11 +409,10 @@ export function resolveBattle(
           // otherwise applyLosses hands them back at the end and the report
           // claims deaths the attacker never actually paid for.
           burnRamCrew(atk, ramCrew, scalded);
-          say(round, "counter-duel", `Boiling oil comes over the parapet — ${scalded} of our ram crew are scalded from the beams.`, {
-            attackerRegulars: scalded,
-            tone: "bad",
-          });
         }
+        say(round, "counter-duel",
+          `${oil} cauldron${oil === 1 ? "" : "s"} of boiling oil come over the parapet — ${scalded} of our ram crew are scalded from the beams.`,
+          { attackerRegulars: scalded, tone: "bad" });
       }
       escalade = refreshWall();
     }
@@ -430,8 +421,12 @@ export function resolveBattle(
     if (walls) {
       const atkSiege = siegeBonusPool(attacker, war);
       if (hasWall && wallIntegrity > 0) {
+        // A ram with nobody left on its beams does not swing: the share of
+        // the pushers still standing is the share of the rams still working.
+        const pushersWanted = atkPark.crewed.rams * RAM_CREW.TROOPS_PER_RAM;
+        const pushing = pushersWanted > 0 ? Math.min(1, ramCrew.total / pushersWanted) : 0;
         const ramDmg =
-          atkPark.crewed.rams * SIEGE_GEAR.rams.power * atkPark.integrity.rams *
+          atkPark.crewed.rams * pushing * SIEGE_GEAR.rams.power * atkPark.integrity.rams *
           effectiveness("rams", "walls") * ramCrew.effectiveness * RAM_CREW.WALL_MULTIPLIER *
           atkSiege * aLuck;
         // Trebuchets spend their fire ONCE, here as in a bombard — the siege
@@ -453,25 +448,43 @@ export function resolveBattle(
         escalade = refreshWall();
       }
 
-      // Engines that hurt men rather than masonry.
-      // Ballistae, and only ballistae. One job each.
-      const troopFire =
-        atkPark.crewed.ballistae * SIEGE_GEAR.ballistae.power * atkPark.integrity.ballistae *
-        effectiveness("ballistae", "troops") * atkSiege * aLuck * COMBAT_TEMPO;
-      if (troopFire > 0) {
-        aDealt += troopFire;
-        spreadDamage(def, troopFire);
-      }
-
-      // The defender's spare engineers work their own engines and shoot back.
+      // ── The bolt-throwers: engines that hurt men rather than masonry ────
+      //
+      // BALLISTAE shoot the garrison. Each Hoarding shelters it from a share
+      // of one of them, and the fire the timber stops lands on the timber.
       const defSiege = siegeBonusPool(defender, war);
-      const answer =
-        defOffPark.crewed.ballistae * SIEGE_GEAR.ballistae.power *
-        effectiveness("ballistae", "troops") * defSiege * dLuck * COMBAT_TEMPO;
-      if (answer > 0) {
-        dDealt += answer;
-        spreadDamage(atk, answer);
-        say(round, "walls", `Their engines answer from the towers.`, { tone: "bad" });
+      const ballistae = atkPark.crewed.ballistae;
+      const ballistaFire =
+        ballistae * SIEGE_GEAR.ballistae.power * atkPark.integrity.ballistae *
+        effectiveness("ballistae", "troops") * SIEGE_FIRE.BALLISTA * atkSiege * aLuck * COMBAT_TEMPO;
+      // SPRINGALDS shoot the host, and harder the more wall they stand on. Both
+      // volleys are read before either lands.
+      const fromWall = hasWall ? Math.max(0, wallIntegrity) : 0;
+      const springaldFire = counterSilenced(defPark, "springalds")
+        ? 0
+        : defPark.crewed.springalds * SIEGE_COUNTERS.springalds.power * defPark.integrity.springalds *
+          effectiveness("springalds", "troops") *
+          (SIEGE_FIRE.BALLISTA + (SIEGE_FIRE.SPRINGALD_ON_WALL - SIEGE_FIRE.BALLISTA) * fromWall) *
+          defSiege * dLuck * COMBAT_TEMPO;
+
+      if (ballistaFire > 0) {
+        const sheltered = Math.min(ballistae, HOARDING.BALLISTAE_SHELTERED * defPark.crewed.hoardings);
+        const stopped = ballistaFire * (sheltered / ballistae);
+        if (stopped > 0) {
+          const torn = damagePark(defPark, "hoardings", stopped, SIEGE_COUNTERS.hoardings.health);
+          say(round, "walls",
+            torn > 0
+              ? `Their hoardings take the bolts meant for the garrison — and ${torn} spans of it are shot to splinters.`
+              : `Their hoardings take ${Math.round((sheltered / ballistae) * 100)}% of our ballista fire on the timber.`,
+            { tone: "neutral" });
+        }
+        aDealt += ballistaFire - stopped;
+        spreadDamage(def, ballistaFire - stopped);
+      }
+      if (springaldFire > 0) {
+        dDealt += springaldFire;
+        spreadDamage(atk, springaldFire);
+        say(round, "walls", `Their Springalds rake the host from the wall.`, { tone: "bad" });
       }
     }
 
@@ -499,7 +512,8 @@ export function resolveBattle(
       const text = say_(aFell, dFell);
       if (!text) return;
       say(round, phase, text, {
-        attackerRegulars: lineLosses(atk.losses) - lineLosses(openA),
+        attackerRegulars:
+      lineLosses(atk.losses) - lineLosses(openA) + (atk.losses.engineers - openA.engineers),
         defenderRegulars: lineLosses(def.losses) - lineLosses(openD),
         tone: dFell > aFell ? "good" : aFell > dFell ? "bad" : "neutral",
       });
@@ -515,8 +529,10 @@ export function resolveBattle(
     dTiring += dArrow * STAMINA.DRAIN_RATE.archer;
     const preArrowA = { ...atk.losses };
     const preArrowD = { ...def.losses };
-    spreadDamage(def, aArrow);
-    spreadDamage(atk, dArrow);
+    // The garrison shoots DOWN, for as long as there is a wall to shoot from.
+    const onWall = hasWall ? MATCHUP.ARCHERS_ON_WALL * Math.max(0, wallIntegrity) : 0;
+    spreadDamage(def, aArrow, archersVs(0));
+    spreadDamage(atk, dArrow, archersVs(onWall));
     phaseReport("archers", preArrowA, preArrowD, (aFell, dFell) => {
       if (aFell + dFell === 0) return null;
       // Keyed on STANDING masonry, not on wall level: a garrison behind
@@ -551,8 +567,9 @@ export function resolveBattle(
       const openD = { ...def.losses };
       const aShares = lineShares(atk, def, arm, hold);
       const dShares = lineShares(def, atk, arm, hold);
-      strike(def, aBlow, aShares, order);
-      strike(atk, dBlow, dShares, order);
+      const lethal = lineVs(arm, mode === "raid", walls);
+      strike(def, aBlow, aShares, order, true, lethal);
+      strike(atk, dBlow, dShares, order, true, lethal);
       phaseReport(arm === "cavalry" ? "cavalry" : "footmen", openA, openD, (aFell, dFell) =>
         aFell + dFell === 0 ? null : tale(aBlow, dBlow, aFell, dFell),
       );
@@ -578,87 +595,41 @@ export function resolveBattle(
       return `${walls ? `The lines meet ${where}` : "The lines meet"} — ${dFell} of theirs cut down, ${aFell} of ours.`;
     });
 
-    // Phase 5 — the sortie. The garrison's horse and foot ride out, and the
-    // cavalry and footmen steps are fought again in front of the siege lines
-    // BY THE SAME RULES: the same holds (LINE_HOLD), the same target orders.
-    // Two things are the sortie's own. Horse coming out of a gate at speed hit
-    // half again as hard. And where the order of battle ends in "archers", the
-    // riders find the REAR GUARD — the archers, the engineers and the engines
-    // they are standing at.
-    // Never in a REVENGE. An answering strike comes with everything the
-    // avenger has and expects the gates to stay shut — a garrison that has
-    // already provoked one does not then ride out to meet it.
-    // hasWall, not merely the mode: a sortie is riders coming OUT OF A GATE,
-    // and a town that never built a wall has none to open. A breached wall
-    // still counts — the gates exist, however battered.
-    if (
-      hasWall && mode !== "revenge" && defender.army.sortieEnabled && willSally(defender) &&
-      fieldPower(def) > 0 && fieldPower(def) >= SORTIE.TRIGGER_RATIO * fieldPower(atk)
-    ) {
-      sortied = true;
-      const preSortieA = { ...atk.losses };
-      const preSortieD = { ...def.losses };
-      const enginesBefore = totalEngines(atkPark);
-      const metByHorse = armHeads(atk, "cavalry") > 0;
-
-      // Holds and blows are all read before any of them lands.
-      const sallyHorse = lineShares(def, atk, "cavalry", hold);
-      const sallyFoot = lineShares(def, atk, "footman", hold);
-      const answerHorse = lineShares(atk, def, "cavalry", hold);
-      const answerFoot = lineShares(atk, def, "footman", hold);
-      const dCav = armPower(def, "cavalry") * (1 + SORTIE.CAVALRY_BONUS) * dLuck;
-      const dFoot = armPower(def, "footman") * dLuck;
-      const aCav = armPower(atk, "cavalry") * aLuck;
-      const aFoot = armPower(atk, "footman") * aLuck;
-      aTiring += aCav * STAMINA.DRAIN_RATE.cavalry + aFoot * STAMINA.DRAIN_RATE.footman;
-      // The whole sally tires as a charge, whoever is in it.
-      dTiring += (dCav + dFoot) * STAMINA.DRAIN_RATE.cavalry;
-
-      // The siege lines answer the sally…
-      strike(def, aCav, answerHorse, CAVALRY_ORDER);
-      strike(def, aFoot, answerFoot, FOOTMEN_ORDER);
-      // …and the sally lands. What gets past BOTH line arms is at the rear.
-      const atRear =
-        strike(atk, dCav, sallyHorse, CAVALRY_ORDER.slice(0, 2), false) +
-        strike(atk, dFoot, sallyFoot, FOOTMEN_ORDER.slice(0, 2), false);
-
-      // ── The rear guard ────────────────────────────────────────────────────
-      let wrecked = 0;
-      let crewLost = 0;
-      const broke = atRear > 1e-6;
-      if (broke) {
-        const guard = rearGuardPower(atk) * aLuck;
-        const archerShare = rearGuardArcherShare(atk);
-        aTiring += guard * STAMINA.DRAIN_RATE.archer;
-
-        // Bows at knife range and engineers with whatever is to hand. They
-        // are not going to win, but they are not free to ride down either.
-        aimDamage(def, guard, ["cavalry", "footman", "archer"]);
-
-        // Half into the park — worn, not fired: engines are only lost once
-        // they are battered past SIEGE_DESTROYED_BELOW. Half into the men,
-        // plus whatever the park could not soak up.
-        const park = wreckPark(atkPark, atRear * SORTIE.ENGINE_SHARE);
-        wrecked = park.lost;
-        const atMen = atRear * (1 - SORTIE.ENGINE_SHARE) + park.leftover;
-        applyToArm(atk, "archer", atMen * archerShare);
-        crewLost = damageEngineers(atk, atMen * (1 - archerShare));
+    // ── The crews ─────────────────────────────────────────────────────────
+    // ENGINEER_RISK — for PROJECTILES: any kind of engine that the duel and the
+    // wall step took a tenth of the health of costs a share of the crews that
+    // manned it, three times the share with no army to speak of around them.
+    // Settled before the sally, which kills crews its own way.
+    if (walls) {
+      const aCrews = crewsKilled(rng, atkParkBefore, atkPark, (t) => SIEGE_GEAR[t].crew, crewsCovered(attackerIn));
+      const dCrews = crewsKilled(rng, defParkBefore, defPark, (t) => SIEGE_COUNTERS[t].crew, crewsCovered(defenderIn));
+      const aBefore = atk.engineers + atk.mercEngineers;
+      const dBefore = def.engineers + def.mercEngineers;
+      if (aCrews > 0) killEngineers(atk, aCrews);
+      if (dCrews > 0) killEngineers(def, dCrews);
+      const aDead = aBefore - (atk.engineers + atk.mercEngineers);
+      const dDead = dBefore - (def.engineers + def.mercEngineers);
+      if (aDead + dDead > 0) {
+        say(round, "counter-duel",
+          `Engines broken, and the men at them with them — ${aDead} of our engineers are dead at their posts, ${dDead} of theirs.`,
+          { tone: dDead > aDead ? "good" : "bad" });
       }
+    }
 
-      const aFell = totalCasualties(atk.losses) - totalCasualties(preSortieA);
-      const dFell = totalCasualties(def.losses) - totalCasualties(preSortieD);
-      const engines = enginesBefore - totalEngines(atkPark);
-      say(
-        round,
-        "sortie",
-        sortieTale({ broke, heldByHorse: !broke && metByHorse, aFell, dFell, engines, crewLost, wrecked }),
-        {
-          attackerRegulars: lineLosses(atk.losses) - lineLosses(preSortieA) +
-            (atk.losses.engineers - preSortieA.engineers),
-          defenderRegulars: lineLosses(def.losses) - lineLosses(preSortieD),
-          tone: broke ? "bad" : "good",
-        },
-      );
+    // Phase 5 — the sortie. See `sallyFires` and `runSally`, which a
+    // bombardment shares. Never in a REVENGE: an answering strike comes with
+    // everything the avenger has and expects the gates to stay shut — a
+    // garrison that has already provoked one does not then ride out to meet it.
+    if (mode !== "revenge" && sallyFires(defender, hasWall, atk, def)) {
+      sortied = true;
+      const sally = runSally(atk, def, atkPark, hold, aLuck, dLuck);
+      aTiring += sally.aTiring;
+      dTiring += sally.dTiring;
+      say(round, "sortie", sally.text, {
+        attackerRegulars: sally.attackerRegulars,
+        defenderRegulars: sally.defenderRegulars,
+        tone: sally.broke ? "bad" : "good",
+      });
     }
 
     // ── Who held the field ──────────────────────────────────────────────────
@@ -1009,7 +980,7 @@ function toUnitLosses(l: Side["losses"]): UnitLosses {
 }
 
 function crewCountersEmpty(): Record<CounterType, number> {
-  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0 };
+  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
 }
 
 /** Boiling oil kills men on the beams. They are counted where they stand — in
@@ -1025,7 +996,7 @@ function burnRamCrew(side: Side, crew: RamCrew, n: number) {
   for (const tier of CASUALTY_TIER_ORDER) {
     if (left <= 0) break;
     const standing = (pool: "merc" | "regular") => blocks.reduce((sum, b) => sum + b.block[pool][tier], 0);
-    const { mercDead, regDead, absorbed } = splitRank(left, standing("merc"), standing("regular"));
+    const { mercDead, regDead, absorbed } = splitRank(left, standing("merc"), standing("regular"), side.deathCost);
     for (const [pool, dead] of [["merc", mercDead], ["regular", regDead]] as const) {
       let owed = dead;
       for (const { arm, block } of blocks) {
@@ -1076,7 +1047,9 @@ function lineShares(striker: Side, holder: Side, arm: "cavalry" | "footman", hol
   const coming = armHeads(striker, arm);
   if (coming <= 0) return [1];
   // An absent arm holds nobody, whatever its ratio — Infinity × 0 is NaN.
-  const cap = (a: Arm, perHead: number) => (armHeads(holder, a) > 0 ? perHead * armHeads(holder, a) : 0);
+  // …and a hold is counted in whole men, rounded up.
+  const cap = (a: Arm, perHead: number) =>
+    armHeads(holder, a) > 0 ? Math.ceil(perHead * armHeads(holder, a)) : 0;
   const caps =
     arm === "cavalry"
       ? [cap("cavalry", hold.cavalry), cap("footman", hold.footmenVsCavalry)]
@@ -1096,15 +1069,40 @@ function lineShares(striker: Side, holder: Side, arm: "cavalry" | "footman", hol
  * down, and comes back up the line last. With `wrap` off (the sortie) what
  * gets past the line never comes back. Returns what no arm absorbed.
  */
-function strike(target: Side, damage: number, shares: number[], order: Arm[], wrap = true): number {
+function strike(
+  target: Side,
+  damage: number,
+  shares: number[],
+  order: Arm[],
+  wrap = true,
+  lethal?: Lethality,
+): number {
   let past = 0;
   shares.forEach((share, i) => {
     if (share <= 0) return;
     const from = order.slice(i);
-    past += aimDamage(target, damage * share, wrap ? [...from, ...order.slice(0, i)] : from);
+    past += aimDamage(target, damage * share, wrap ? [...from, ...order.slice(0, i)] : from, lethal);
   });
   return past;
 }
+
+/** MATCHUP for a volley: footmen and cavalry are easier marks than other
+ *  archers, and `onWall` is what shooting down from a standing wall adds. */
+const archersVs = (onWall: number): Lethality => (target) =>
+  1 + onWall +
+  (target === "footman" ? MATCHUP.ARCHERS_VS_FOOTMEN : target === "cavalry" ? MATCHUP.ARCHERS_VS_CAVALRY : 0);
+
+/** MATCHUP for the line. Either arm is deadlier once it is among the archers;
+ *  cavalry are deadlier to footmen in the `open`, and footmen to cavalry
+ *  `atWalls`. */
+const lineVs = (striker: "cavalry" | "footman", open: boolean, atWalls: boolean): Lethality => (target) => {
+  if (striker === "cavalry") {
+    if (target === "archer") return 1 + MATCHUP.CAVALRY_VS_ARCHERS;
+    return target === "footman" && open ? 1 + MATCHUP.CAVALRY_VS_FOOTMEN_IN_OPEN : 1;
+  }
+  if (target === "archer") return 1 + MATCHUP.FOOTMEN_VS_ARCHERS;
+  return target === "cavalry" && atWalls ? 1 + MATCHUP.FOOTMEN_VS_CAVALRY_AT_WALLS : 1;
+};
 
 /** Ram crews rejoin the line at a breach, fighting as the arm they always were. */
 function returnRamCrew(side: Side, crew: RamCrew) {
@@ -1169,23 +1167,143 @@ const totalEngines = (park: Park<SiegeGearType>): number =>
  * once it is battered below SIEGE_DESTROYED_BELOW. A breakthrough that used to
  * end a siege now mostly leaves a park that needs repairing.
  */
-function wreckPark(park: Park<SiegeGearType>, damage: number): { lost: number; leftover: number } {
+function wreckPark(
+  park: Park<SiegeGearType>,
+  damage: number,
+): { lost: number; leftover: number; hit: SiegeGearType[] } {
   let budget = damage;
   let lost = 0;
+  const hit: SiegeGearType[] = [];
   for (const t of SIEGE_ORDER) {
     if (budget <= 0) break;
     const pool = park.crewed[t] * SIEGE_GEAR[t].health * park.integrity[t];
     if (pool <= 0) continue;
     const spend = Math.min(budget, pool);
     lost += damagePark(park, t, spend, SIEGE_GEAR[t].health);
+    hit.push(t);
     budget -= spend;
   }
   // What the park could not absorb goes back to the caller. Riders who find
   // fewer engines than they came for do not swing at air — the surplus falls
-  // on the men instead. Against a besieger with no park at all (a breach
-  // assault leaves the train home), HALF the breakthrough used to simply
-  // evaporate here.
-  return { lost, leftover: Math.max(0, budget) };
+  // on the men instead.
+  return { lost, leftover: Math.max(0, budget), hit };
+}
+
+/**
+ * WILL THE GARRISON RIDE OUT? The defender must have ordered it, have a wall
+ * with a gate in it (a breached wall still counts — the gates exist, however
+ * battered), be in a condition to sally (`willSally`), and outweigh the
+ * besieger's line by SORTIE.TRIGGER_RATIO.
+ */
+export function sallyFires(defender: Player, hasWall: boolean, atk: Side, def: Side): boolean {
+  return (
+    hasWall && !!defender.army.sortieEnabled && willSally(defender) &&
+    fieldPower(def) > 0 && fieldPower(def) >= SORTIE.TRIGGER_RATIO * fieldPower(atk)
+  );
+}
+
+/**
+ * THE SALLY. The garrison's horse and foot ride out, and the cavalry and
+ * footmen steps are fought again in front of the siege lines BY THE SAME RULES:
+ * the same holds (LINE_HOLD), the same target orders. Two things are the
+ * sally's own. Horse coming out of a gate at speed hit half again as hard. And
+ * where the order of battle ends in "archers", the riders find the REAR GUARD
+ * — the archers, and the engines the crews are standing at.
+ *
+ * Shared by a castle attack and a bombardment. Mutates both sides and the
+ * besieger's park; returns what the caller needs to tell it. Crews at the
+ * engines die here, in the fight — ENGINEER_RISK is for projectiles and has no
+ * part in a sally.
+ */
+export function runSally(
+  atk: Side,
+  def: Side,
+  atkPark: Park<SiegeGearType>,
+  hold: LineHold,
+  aLuck: number,
+  dLuck: number,
+) {
+  const openA = { ...atk.losses };
+  const openD = { ...def.losses };
+  const enginesBefore = totalEngines(atkPark);
+  const metByHorse = armHeads(atk, "cavalry") > 0;
+
+  // Holds and blows are all read before any of them lands.
+  const sallyHorse = lineShares(def, atk, "cavalry", hold);
+  const sallyFoot = lineShares(def, atk, "footman", hold);
+  const answerHorse = lineShares(atk, def, "cavalry", hold);
+  const answerFoot = lineShares(atk, def, "footman", hold);
+  // SURPRISE: the army riding out hits harder, horse and foot alike.
+  const dCav = armPower(def, "cavalry") * (1 + SORTIE.SURPRISE) * dLuck;
+  const dFoot = armPower(def, "footman") * (1 + SORTIE.SURPRISE) * dLuck;
+  const aCav = armPower(atk, "cavalry") * aLuck;
+  const aFoot = armPower(atk, "footman") * aLuck;
+  let aTiring = aCav * STAMINA.DRAIN_RATE.cavalry + aFoot * STAMINA.DRAIN_RATE.footman;
+  // The whole sally tires as a charge, whoever is in it.
+  const dTiring = (dCav + dFoot) * STAMINA.DRAIN_RATE.cavalry;
+
+  // A sally is open ground in front of a castle: both of the matchups that
+  // depend on where the fight is apply at once.
+  const horseVs = lineVs("cavalry", true, true);
+  const footVs = lineVs("footman", true, true);
+  // The siege lines answer…
+  strike(def, aCav, answerHorse, CAVALRY_ORDER, true, horseVs);
+  strike(def, aFoot, answerFoot, FOOTMEN_ORDER, true, footVs);
+  // …and the sally lands. What gets past BOTH line arms is at the rear.
+  const rearHorse = strike(atk, dCav, sallyHorse, CAVALRY_ORDER.slice(0, 2), false, horseVs);
+  const rearFoot = strike(atk, dFoot, sallyFoot, FOOTMEN_ORDER.slice(0, 2), false, footVs);
+
+  // ── The rear ──────────────────────────────────────────────────────────────
+  // Half of a breakthrough wrecks the engines; half fights the people standing
+  // at them — the archers and the engineers, who are caught out of their
+  // element and fight and die as plain LIGHT FOOTMEN, with none of anyone's
+  // race, research or veterancy.
+  let wrecked = 0;
+  const broke = rearHorse + rearFoot > 1e-6;
+  if (broke) {
+    const asFootman = UNIT_STATS.footman.light;
+    const costPerHead = asFootman.health / DAMAGE_TAKEN.footman;
+    const archers = armHeads(atk, "archer");
+    const crews = atk.engineers + atk.mercEngineers;
+    const people = archers + crews;
+
+    // They are not going to win, but they are not free to ride down either.
+    const guard = people * asFootman.power * COMBAT_TEMPO * aLuck;
+    aTiring += guard * STAMINA.DRAIN_RATE.footman;
+    aimDamage(def, guard, ["cavalry", "footman", "archer"]);
+
+    // With nobody at the engines the whole breakthrough is spent on them; with
+    // no engines left to wreck, what was meant for them falls on the people.
+    const atEngines = people > 0 ? SORTIE.ENGINE_SHARE : 1;
+    const park = wreckPark(atkPark, (rearHorse + rearFoot) * atEngines * SORTIE.ENGINE_WRECK);
+    wrecked = park.lost;
+    const spare = park.leftover / SORTIE.ENGINE_WRECK;
+    if (people > 0) {
+      // Shared by headcount, each arm of the sally with its own edge.
+      const land = (vsHorse: number, vsFoot: number, heads: number) =>
+        ((rearHorse * (1 + vsHorse) + rearFoot * (1 + vsFoot)) * (1 - atEngines) + spare) * (heads / people);
+      applyToArm(atk, "archer", land(MATCHUP.CAVALRY_VS_ARCHERS, MATCHUP.FOOTMEN_VS_ARCHERS, archers), costPerHead);
+      damageEngineers(atk, land(MATCHUP.CAVALRY_VS_CREWS, MATCHUP.FOOTMEN_VS_CREWS, crews), costPerHead);
+    }
+  }
+
+  const aFell = totalCasualties(atk.losses) - totalCasualties(openA);
+  const dFell = totalCasualties(def.losses) - totalCasualties(openD);
+  return {
+    broke,
+    aTiring,
+    dTiring,
+    attackerRegulars: lineLosses(atk.losses) - lineLosses(openA),
+    defenderRegulars: lineLosses(def.losses) - lineLosses(openD),
+    text: sortieTale({
+      broke,
+      heldByHorse: !broke && metByHorse,
+      aFell,
+      dFell,
+      engines: enginesBefore - totalEngines(atkPark),
+      wrecked,
+    }),
+  };
 }
 
 /** What the sortie looked like from the siege lines. */
@@ -1196,10 +1314,9 @@ function sortieTale(o: {
   aFell: number;
   dFell: number;
   engines: number;
-  crewLost: number;
   wrecked: number;
 }): string {
-  const { broke, heldByHorse, aFell, dFell, engines, crewLost, wrecked } = o;
+  const { broke, heldByHorse, aFell, dFell, engines, wrecked } = o;
   if (!broke) {
     const how = heldByHorse
       ? `our line takes the shock and our own horse ride out to meet what spills past it`
@@ -1209,7 +1326,6 @@ function sortieTale(o: {
   const damage: string[] = [];
   if (engines > 0) damage.push(`${engines} engine${engines === 1 ? " is" : "s are"} smashed past repair`);
   else if (wrecked > 0) damage.push(`the engines are badly knocked about`);
-  if (crewLost > 0) damage.push(`${crewLost} engineer${crewLost === 1 ? "" : "s"} cut down among them`);
   const toll = damage.length ? ` ${damage.join(" and ")}.` : ` Our crews scatter and the engines are mauled.`;
   return `The gates swing open — their horse ride through our screen and in among the siege park. Our bowmen and engineers turn on them where they stand.${toll} ${aFell} of ours fall to it, and ${dFell} of theirs never ride back.`;
 }
@@ -1235,7 +1351,7 @@ function writeBackPark<T extends string>(
  *  assigning that zero back DELETED EVERY ENGINEER THE PLAYER OWNED. Every
  *  raid in the game's history did this — both sides, own and hired alike —
  *  silently, which is why long raid campaigns kept "running out" of crews. */
-function applyLosses(p: Player, s: Side, crew: RamCrew | null, joined: boolean, engineersFielded: boolean) {
+export function applyLosses(p: Player, s: Side, crew: RamCrew | null, joined: boolean, engineersFielded: boolean) {
   const SRC = { footman: "footmen", archer: "archers", cavalry: "cavalry" } as const;
   for (const arm of ["footman", "archer", "cavalry"] as const) {
     for (const tier of ["light", "medium", "heavy"] as const) {

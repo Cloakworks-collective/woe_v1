@@ -41,7 +41,6 @@ import {
   covertOp,
   type CovertOpMeta,
 } from "../constants";
-import type { CounterType } from "../constants/buildings";
 import { plunderResource, unbankedGold, unstored } from "./combat/loot";
 import { settleMercenaries } from "./combat/model";
 import { wallHealth } from "./combat/walls";
@@ -654,13 +653,17 @@ export function covertCap(p: Player, arm: "spy" | "scout"): number {
   return Math.max(0, Math.min(perArm, combined - other));
 }
 
-/** Engine crews of your OWN — the same rule, twice the room. Hired crews are
- *  bounded separately, by the hire ratio against these. */
+/** Engine crews of your OWN: a twentieth of the regulars in your battle line (see
+ *  ENGINEER_CAP). Hired crews are bounded separately, by the hire ratio against
+ *  these. Losing soldiers never dismisses a crew — it only stops you raising
+ *  more. */
 export function engineerCap(p: Player): number {
-  return Math.floor(totalPopulation(p) * ENGINEER_CAP);
+  const regulars = troopTotal(p.army.footmen) + troopTotal(p.army.archers) + troopTotal(p.army.cavalry);
+  return Math.floor(regulars * ENGINEER_CAP);
 }
 
-import { COVERT_CAPS, ENGINEER_CAP, SIEGE_STOCK_RATIO } from "../constants";
+import { COVERT_CAPS, ENGINEER_CAP, SIEGE_STOCK_RATIO, WALL_STORES } from "../constants";
+import type { CounterType } from "../constants/buildings";
 const COVERT_CAPS_PER_ARM = COVERT_CAPS.PER_ARM;
 const COVERT_CAPS_COMBINED = COVERT_CAPS.COMBINED;
 
@@ -708,6 +711,14 @@ export function covertHistory(p: Player, currentTick: number): CovertRecord[] {
  * per side of the yard, which is what "twice the manned siege" actually means.
  */
 export function siegeStockRoom(p: Player, which: "gear" | "counters", type: string): number {
+  // Wall Works and Wall Stores need no crew, so the engineers cannot bound
+  // them. The WALL does — see WALL_STORES.
+  if (which === "counters") {
+    const perLevel = WALL_ROOM[type];
+    if (perLevel !== undefined) {
+      return Math.max(0, perLevel * level(p, "walls") - (p.army.siegeCounters[type as CounterType] ?? 0));
+    }
+  }
   const crews = p.army.siegeEngineers + p.army.mercenaries.engineers;
   const table: Record<string, { crew: number }> = which === "gear" ? SIEGE_GEAR : SIEGE_COUNTERS;
   const owned: Record<string, number> = which === "gear" ? p.army.siegeGear : p.army.siegeCounters;
@@ -715,3 +726,10 @@ export function siegeStockRoom(p: Player, which: "gear" | "counters", type: stri
   const budget = crews * SIEGE_STOCK_RATIO - used;
   return Math.max(0, Math.floor(budget / table[type].crew));
 }
+
+/** How many of each crewless piece a wall holds, per wall level. */
+const WALL_ROOM: Record<string, number> = {
+  fire_pots: WALL_STORES.FIRE_POTS_PER_WALL_LEVEL,
+  boiling_oil: WALL_STORES.BOILING_OIL_PER_WALL_LEVEL,
+  hoardings: WALL_STORES.HOARDINGS_PER_WALL_LEVEL,
+};

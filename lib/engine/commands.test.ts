@@ -19,7 +19,7 @@ import {
   trainSpies,
   trainTroops,
 } from "./commands";
-import { CIVILIAN_LEVELLED_IDS, COLLEGIUM_COST, GUILD_COST, LODGE_COST, FOUNDRY_COST, MARKET_COST, PRODUCER_COST, WARWORKS_COST, RESEARCH_FIELDS, STORAGE_COST, TURNS_PER_DAY, WALLS_COST, goldShelterAtLevel, maxLevel, shelterAtLevel, workerOutputAtLevel } from "../constants";
+import { CIVILIAN_LEVELLED_IDS, COLLEGIUM_COST, GUILD_COST, LODGE_COST, FOUNDRY_COST, MARKET_COST, PRODUCER_COST, WARWORKS_COST, RESEARCH_FIELDS, STORAGE_COST, TURNS_PER_DAY, WALLS_COST, goldShelterAtLevel, maxLevel, shelterAtLevel, workerOutputAtLevel, ENGINEER_CAP } from "../constants";
 import { buildingCost } from "./costs";
 import { newEmpire } from "./newEmpire";
 import { level, mercTotal, normalizePlayer, shelterCapacity, troopTotal, type Player, type TroopType } from "./types";
@@ -679,10 +679,32 @@ describe("how many of your own may be something other than farmer or soldier", (
     expect(() => trainScouts(p, 51)).toThrow(/only carry/i);
   });
 
-  it("gives engine crews twice the room — a siege park is the larger undertaking", () => {
-    const p = realm(1_000);
-    expect(trainSiegeEngineers(p, 100).player.army.siegeEngineers).toBe(100);
-    expect(() => trainSiegeEngineers(p, 101)).toThrow(/only carry/i);
+  it("caps engine crews at a share of the REGULARS in the line, not of the people", () => {
+    // A thousand regulars carry 1,000 × ENGINEER_CAP engineers.
+    const cap = Math.floor(1_000 * ENGINEER_CAP);
+    const p = realm(5_000);
+    p.army.footmen = { light: 400, medium: 0, heavy: 0 };
+    p.army.archers = { light: 0, medium: 300, heavy: 0 };
+    p.army.cavalry = { light: 0, medium: 0, heavy: 300 };
+    p.army.mercenaries.footmen.light = 400; // sellswords do not count toward it
+    expect(cap).toBe(50);
+    expect(trainSiegeEngineers(p, cap).player.army.siegeEngineers).toBe(cap);
+    expect(() => trainSiegeEngineers(p, cap + 1)).toThrow(/only carry 50 engineers/i);
+    // A big realm with no army carries none, however many people it has.
+    const unarmed = realm(5_000);
+    unarmed.army.footmen = { light: 0, medium: 0, heavy: 0 };
+    unarmed.army.archers = { light: 0, medium: 0, heavy: 0 };
+    unarmed.army.cavalry = { light: 0, medium: 0, heavy: 0 };
+    expect(() => trainSiegeEngineers(unarmed, 1)).toThrow(/only carry 0 engineers/i);
+  });
+
+  it("never dismisses a crew when the army shrinks — it only stops you raising more", () => {
+    const p = realm(5_000, 80);
+    p.army.footmen = { light: 100, medium: 0, heavy: 0 }; // carries 10; 80 already serve
+    p.army.archers = { light: 0, medium: 0, heavy: 0 };
+    p.army.cavalry = { light: 0, medium: 0, heavy: 0 };
+    expect(p.army.siegeEngineers).toBe(80);
+    expect(() => trainSiegeEngineers(p, 1)).toThrow(/only carry/i);
   });
 
   it("bounds YOUR OWN only — hired knives sit on top of the ceiling", () => {

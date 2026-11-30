@@ -329,8 +329,8 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   const countersBuilt = Object.values(p.army.siegeCounters ?? {}).reduce((a, b) => a + b, 0);
   defensive.push(
     countersBuilt === 0
-      ? "No defensive counters stand on the ramparts — each crewed one cancels an enemy siege engine outright (Siege Works → Ramparts)."
-      : `${n(countersBuilt)} defensive counters built — your engineers man them when you defend, each cancelling one enemy engine.`,
+      ? "Your Battlements stand empty — no Tower Catapults, no Springalds, no Fire Pots in store. A besieger's engines will work unanswered (Siege Works → The Battlements)."
+      : `${n(countersBuilt)} pieces stand in your Battlements — engineers man the Wall Engines when you are attacked, and the Fire Pots and Boiling Oil are spent as they are thrown, so keep them stocked.`,
   );
   if (p.gold > 10000) {
     defensive.push(`${n(p.gold)} gold lies loose on the table — bank it in the Counting House before a siege takes it.`);

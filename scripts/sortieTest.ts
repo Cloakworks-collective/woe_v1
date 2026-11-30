@@ -84,7 +84,7 @@ function holder(size: number): Player {
   p.army.cavalry = { light: 0, medium: 0, heavy: size };
   p.army.mercenaries.cavalry = { light: 0, medium: scr - Math.round(scr * 0.2), heavy: Math.round(scr * 0.2) };
   // No counters, no engines — nothing but the sortie may touch the attacker's park.
-  p.army.siegeCounters = { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0 };
+  p.army.siegeCounters = { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0 , springalds: 0,};
   p.army.siegeGear = { ropes: 0, ladders: 0, siege_towers: 0, rams: 0, ballistae: 0, trebuchets: 0 };
   p.army.siegeEngineers = 0;
   p.army.mercenaries.engineers = 0;
@@ -128,11 +128,11 @@ console.log(
     `          BYTYPE=1 breaks the park damage out per engine type.\n`,
 );
 console.log(
-  `gates open at ${SORTIE.TRIGGER_RATIO}x the screen · sortieing cavalry +${(SORTIE.CAVALRY_BONUS * 100).toFixed(0)}% in the open — ` +
+  `gates open at ${SORTIE.TRIGGER_RATIO}x the screen · the sally hits +${(SORTIE.SURPRISE * 100).toFixed(0)}% for surprise — ` +
     `the ONLY multiplier in the phase\n` +
     `each besieger horseman holds ${LINE_HOLD.CAVALRY} riders, each footman ${LINE_HOLD.FOOTMEN} footmen · ` +
     `counted in MEN, not power\n` +
-    `archers fight at ${(SORTIE.ARCHER_MELEE * 100).toFixed(0)}% power in the rear guard · ` +
+    `archers and engineers at the engines fight as light footmen · engines take ×${SORTIE.ENGINE_WRECK} · ` +
     `${(SORTIE.ENGINE_SHARE * 100).toFixed(0)}% of a breakthrough goes at the park\n` +
     `engineer ${UNIT_POWER.engineer.power} power / ${UNIT_POWER.engineer.health} health · ` +
     `takes ${(DAMAGE_TAKEN.engineer * 100).toFixed(0)}% of a blow (${(100 - DAMAGE_TAKEN.engineer * 100).toFixed(0)}% get away) · ` +

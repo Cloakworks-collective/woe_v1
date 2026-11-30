@@ -15,6 +15,7 @@ import {
   DAMAGE_TAKEN,
   CASUALTY_SPLIT,
   HEARTHSWORN,
+  PEACE_MERCY,
   CASUALTY_TIER_ORDER,
   EFFECTIVENESS,
   EFFECT_PER_LEVEL,
@@ -123,7 +124,17 @@ export interface Side {
   startPower: number;
   /** Civilians driven off by the attack (defender only). */
   civiliansDisplaced: number;
+  /** × the damage it takes to kill anyone on this side — see `deathCost`. */
+  deathCost: number;
 }
+
+/** PEACE_MERCY: outside a clan war it takes more to kill a man. 1 between warring
+ *  clans. Multiplies what one head costs wherever deaths are counted. */
+export const deathCost = (war: boolean): number => (war ? 1 : 1 / (1 - PEACE_MERCY.FEWER_DEATHS));
+
+/** What a blow is worth against each arm it may land on (MATCHUP), as a
+ *  multiplier. Absent means 1 everywhere. */
+export type Lethality = (target: Arm) => number;
 
 export const emptyLosses = (): SideLosses => ({
   footmen: 0,
@@ -338,6 +349,7 @@ export function buildSide(p: Player, opts: SideOptions): Side {
     mercFallen: noMercFallen(),
     startPower: 0,
     civiliansDisplaced: 0,
+    deathCost: deathCost(opts.war),
   };
   side.startPower = totalPower(side);
   return side;
@@ -462,7 +474,7 @@ export function splitRank(amount: number, mercs: number, regs: number, perHead =
  *
  * Returns the damage absorbed; the rest is for the next arm in the order.
  */
-export function applyToArm(side: Side, arm: Arm, damage: number): number {
+export function applyToArm(side: Side, arm: Arm, damage: number, costPerHead?: number): number {
   let left = damage;
   for (const tier of CASUALTY_TIER_ORDER) {
     if (left <= 0) break;
@@ -475,7 +487,9 @@ export function applyToArm(side: Side, arm: Arm, damage: number): number {
     // What it COSTS to kill one man is more than his health: only a share of a
     // blow tells against someone who can turn one (DAMAGE_TAKEN). Hired and
     // raised of a rank share one health and one dodge.
-    const perHead = anyone.health / DAMAGE_TAKEN[arm];
+    // `costPerHead` overrides it for men fighting out of their element — a
+    // sally among the bows, where everyone dies like a light footman.
+    const perHead = (costPerHead ?? anyone.health / DAMAGE_TAKEN[arm]) * side.deathCost;
     const { mercDead, regDead, absorbed } = splitRank(left, merc?.count ?? 0, reg?.count ?? 0, perHead);
     if (merc) kill(side, merc, mercDead);
     if (reg) kill(side, reg, regDead);
@@ -488,23 +502,26 @@ export function applyToArm(side: Side, arm: Arm, damage: number): number {
  *  then the screen absorbs within each arm exactly as it does for an aimed
  *  blow. Archers and engines used to bypass the screen entirely, which is how
  *  most damage in the game reached regulars without touching a sellsword. */
-export function spreadDamage(target: Side, damage: number) {
+export function spreadDamage(target: Side, damage: number, lethal?: Lethality) {
   const total = headcount(target);
   if (total <= 0 || damage <= 0) return;
   for (const arm of ["footman", "archer", "cavalry"] as Arm[]) {
-    const n = target.groups.reduce((s, g) => (g.arm === arm ? s + g.count : s), 0);
+    const n = armHeads(target, arm);
     if (n === 0) continue;
-    applyToArm(target, arm, (n / total) * damage);
+    applyToArm(target, arm, (n / total) * damage * (lethal?.(arm) ?? 1));
   }
 }
 
 /** Damage aimed at particular arms, in order — cavalry and the line, which do
  *  choose. Within an arm it is the same rule as everything else. */
-export function aimDamage(target: Side, damage: number, order: Arm[]): number {
+export function aimDamage(target: Side, damage: number, order: Arm[], lethal?: Lethality): number {
   let left = damage;
   for (const arm of order) {
     if (left <= 0) break;
-    left -= applyToArm(target, arm, left);
+    // `left` stays in the blow's own units: what lands is worth `worth` times
+    // as much against this arm, and what the arm absorbs is paid back at par.
+    const worth = lethal?.(arm) ?? 1;
+    left -= applyToArm(target, arm, left * worth) / worth;
   }
   // What no arm in the order could absorb. Only the sortie reads it.
   return Math.max(0, left);
@@ -525,7 +542,12 @@ function buryEngineers(side: Side, mercDead: number, regDead: number): number {
  *  that overwhelms an engine kills the men standing at it and there is no
  *  fight to be had. Crews are one rank, so it is `splitRank` and nothing else. */
 export function killEngineers(side: Side, n: number) {
-  const { mercDead, regDead } = splitRank(Math.max(0, Math.floor(n)), side.mercEngineers, side.engineers);
+  const { mercDead, regDead } = splitRank(
+    Math.max(0, Math.floor(n)),
+    side.mercEngineers,
+    side.engineers,
+    side.deathCost,
+  );
   buryEngineers(side, mercDead, regDead);
 }
 
@@ -535,44 +557,12 @@ export function killEngineers(side: Side, n: number) {
  *  The same rank rule as every arm, and DAMAGE_TAKEN.engineer decides how much
  *  of a blow tells at all. Engineers carry the lowest number in that table —
  *  they are not turning blows, they are running, and most of them get away. */
-export function damageEngineers(side: Side, damage: number): number {
+export function damageEngineers(side: Side, damage: number, costPerHead?: number): number {
   if (damage <= 0) return 0;
-  const perHead = UNIT_POWER.engineer.health / DAMAGE_TAKEN.engineer;
+  const perHead = (costPerHead ?? UNIT_POWER.engineer.health / DAMAGE_TAKEN.engineer) * side.deathCost;
   const { mercDead, regDead } = splitRank(damage, side.mercEngineers, side.engineers, perHead);
   return buryEngineers(side, mercDead, regDead);
 }
-
-/** The two things standing between a breakthrough and the engines, kept apart
- *  because a blow aimed at the rear guard has to divide between them. Both on
- *  the RAW power scale — `rearGuardPower` applies the tempo, and the share is a
- *  ratio, where the tempo would only cancel. */
-const rearGuardParts = (s: Side) => {
-  // Archers fight at a fraction of their power with horse already inside the
-  // lines, and carry every bonus they normally would. Engineers carry NONE:
-  // UNIT_POWER.engineer.power is a flat 10 a head, no research, no race, no
-  // veterancy — they are not soldiers, they are crews with tools.
-  const archers =
-    s.groups.filter((g) => g.arm === "archer").reduce((sum, g) => sum + g.count * g.power, 0) *
-    SORTIE.ARCHER_MELEE;
-  const engineers = (s.engineers + s.mercEngineers) * UNIT_POWER.engineer.power;
-  return { archers, engineers, total: archers + engineers };
-};
-
-/** What the rear guard brings to the third clash. This is the ONLY place either
- *  archers or engineers are read as a fighting force — `fieldPower` still counts
- *  footmen and cavalry alone. */
-export const rearGuardPower = (s: Side): number =>
-  // COMBAT_TEMPO, exactly as `armPower` applies it. Without it this sum sits on
-  // the RAW power scale while every other blow in the sortie is tempo'd, and
-  // the rear guard fights the breakthrough at ten times its true weight.
-  rearGuardParts(s).total * COMBAT_TEMPO;
-
-/** …and how that power divides between the two, which is how a blow aimed at
- *  the rear guard divides between them: the ones swinging hardest draw it. */
-export const rearGuardArcherShare = (s: Side): number => {
-  const { archers, total } = rearGuardParts(s);
-  return total > 0 ? archers / total : 0;
-};
 
 export const regularsLost = (l: SideLosses): number =>
   l.footmen + l.archers + l.cavalry + l.engineers;

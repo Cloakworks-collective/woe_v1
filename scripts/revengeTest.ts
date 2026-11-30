@@ -115,7 +115,7 @@ function broken(arm: Arm, size: number): Player {
   // what "silenced" amounts to once the guns are past the wreck line.
   p.army.siegeCounters = {
     billhooks: 0, forkpoles: 0, fire_pots: 0,
-    boiling_oil: 0, hoardings: 0, counter_engine: 0,
+    boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0,
   };
   p.army.siegeCounterIntegrity = fullCounterIntegrity();
   p.army.siegeGear = { ropes: 0, ladders: 0, siege_towers: 0, rams: 0, ballistae: 0, trebuchets: 0 };

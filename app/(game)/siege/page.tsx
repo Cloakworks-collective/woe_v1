@@ -9,9 +9,17 @@ import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
 import { ResIcon, type ResKind } from "@/components/ResIcon";
+import { StandingOrder } from "@/components/StandingOrder";
 import {
+  CATAPULT_ORDERS,
+  COUNTER_DUEL,
   COUNTER_TYPES,
   ENGINEER_CAP,
+  FIRE_POT_ORDERS,
+  HOARDING,
+  SIEGE_FIRE,
+  TREBUCHET_ORDERS,
+  WALL_STORES,
   SIEGE_COUNTERS,
   SIEGE_DESTROYED_BELOW,
   SIEGE_GEAR,
@@ -31,6 +39,7 @@ import {
   military,
   purseGold,
   purseRes,
+  siegeStockRoom,
   wonderDiscount,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
@@ -48,7 +57,8 @@ const GEAR_ART: Record<string, string> = {
   siege_towers: "siege/siege_tower",
 };
 
-// The defensive engines, each with its art (keyed by counter type).
+// The Battlements, each with its art (keyed by counter type). Springalds are a
+// ballista on a wall and borrow its picture until they have one of their own.
 const COUNTER_ART: Record<CounterType, string> = {
   billhooks: "siege/bill_hooks",
   forkpoles: "siege/fork_poles",
@@ -56,19 +66,40 @@ const COUNTER_ART: Record<CounterType, string> = {
   hoardings: "siege/hoardings",
   fire_pots: "siege/fire_pots",
   counter_engine: "siege/counter_engine",
+  springalds: "siege/ballistae",
 };
-// Display order lightest → heaviest (COUNTER_TYPES is heaviest-first for crewing).
-const DEFENSE_ORDER = [...COUNTER_TYPES].reverse();
 
-// What each counter does BEYOND the plain duel. Two of these six are not just
-// "shoots at its pair": oil is poured on men as well as beams, and the three
-// escalade answers pay off by thinning the assault rather than by killing wood.
-const COUNTER_QUIRK: Partial<Record<CounterType, string>> = {
-  boiling_oil:
-    "Poured, not shot: double power against a ram, and it scalds the footmen on the beams as well.",
+// The three kinds of thing on a wall, in the order a ruler should read them.
+const BATTLEMENT_GROUPS = [
+  {
+    key: "engine",
+    name: "⚙ Wall Engines",
+    does: "Crewed by your engineers. They wear under fire, and stand down when beaten below a quarter of their health until you mend them.",
+    verb: "Forge",
+  },
+  {
+    key: "work",
+    name: "🪵 Wall Works",
+    does: "Built onto the wall — no crew. They are worn away by what they stop.",
+    verb: "Build",
+  },
+  {
+    key: "store",
+    name: "🏺 Wall Stores",
+    does: "Ammunition — no crew, and spent when thrown. A higher wall holds more.",
+    verb: "Stock",
+  },
+] as const;
+
+// The numbers behind each piece's one-line description, for the hover card.
+const COUNTER_DETAIL: Record<CounterType, string> = {
+  counter_engine: `Lands 30% of its power (60% at Siegecraft mastery), plus an emplacement edge for shooting from a fixed tower. A target that is beaten or gone hands its share of the fire to the others.`,
+  springalds: `Hits ${SIEGE_FIRE.SPRINGALD_ON_WALL}× a plain shot from an intact wall, falling to ${SIEGE_FIRE.BALLISTA}× — a field ballista's figure — as the wall is broken under it. Spread across the whole attacking host. A light frame: their trebuchets hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, but only once your Tower Catapults are silent — keep catapults in front of it.`,
+  forkpoles: "A shoved ladder carries fewer men — every point of damage is troops who never reach the top.",
   billhooks: "Cut ropes carry fewer men — every point of damage is troops who never reach the top.",
-  forkpoles: "A shoved ladder carries fewer men — damage here is troops who never reach the top.",
-  fire_pots: "A burning tower carries fewer men — damage here is troops who never reach the top.",
+  hoardings: `Each shelters your garrison from ${Math.round(HOARDING.BALLISTAE_SHELTERED * 100)}% of one ballista. The fire it stops lands on the timber, and their trebuchets shoot it too once your Tower Catapults and Springalds are silent.`,
+  fire_pots: `${WALL_STORES.POTS_PER_ENGINE} pots burn one siege tower or one battering ram; fewer leave it scorched. Your garrison throws only as many as there are engines to burn. They cannot be shot at.`,
+  boiling_oil: `Each cauldron scalds ${Math.round(COUNTER_DUEL.OIL_SCALD_PER_CAULDRON * 100)}% of the troops pushing the rams, up to ${Math.round(COUNTER_DUEL.OIL_SCALD_CAP * 100)}% in one attack — and a ram with nobody on its beams does not swing. It does nothing to the ram itself.`,
 };
 
 const WEAPON_NAME: Record<string, string> = Object.fromEntries(
@@ -78,10 +109,10 @@ const WEAPON_NAME: Record<string, string> = Object.fromEntries(
 const ENGINE_TIP: Record<string, string> = {
   ropes: "Escalade: each crewed team puts 10 attackers onto a lesser wall (+30% instead of +50%). Deals no damage. Bill-hooks answer it — and a cut rope carries proportionally fewer, so damage costs you the lift long before the team is destroyed.",
   ladders: "Escalade: each team carries 30 attackers over at +20%. Fork Poles answer it — and a shoved ladder carries proportionally fewer, so damage costs you the lift long before the team is destroyed.",
-  siege_towers: "Escalade at its best: 100 troops arrive in formation against a wall worth only +10%. Slow, dear, and made of timber — Fire Pots answer it, and a burning tower carries proportionally fewer, so damage costs you the lift long before it falls.",
-  rams: "THE wall-breaker. All of its power lands on masonry and none of it anywhere else. Needs 20 hands to push, who take no part in the assault until the gate gives — and Boiling Oil is poured on them where they stand.",
-  ballistae: "Anti-personnel bolt fire, spread across the enemy line. Touches neither wall nor building. Hoardings answer it.",
-  trebuchets: "The only engine that reaches walls, buildings AND other engines — but an inaccurate one: just 30% of its power finds masonry (60% at Siegecraft mastery). The bombard engine. The Counter-Engine answers it, and shoots back.",
+  siege_towers: "Escalade at its best: 100 troops arrive in formation against a wall worth only +10%. Slow, dear, and made of timber — ten Fire Pots burn one outright, and Tower Catapults shoot it.",
+  rams: "THE wall-breaker: ten of them take about a tenth off a Citadel in one castle attack. All of its power lands on masonry and none of it anywhere else. Needs 6 troops each to push, who take no part in the assault until the gate gives — Boiling Oil is poured on them where they stand, and Fire Pots burn the ram.",
+  ballistae: "The engine that kills men: bolt fire spread across the whole garrison, and the deadliest thing you can bring to a wall. Touches neither wall nor building. Hoardings shelter the garrison from it — and it is a light frame: Tower Catapults hit it three times as hard as anything else, so bring trebuchets to keep them busy.",
+  trebuchets: "The only engine that reaches walls, buildings AND their Battlements — but an inaccurate one: just 30% of its power finds masonry (60% at Siegecraft mastery). The bombard engine. Tower Catapults answer it, and shoot back. Where it aims is your standing order.",
 };
 
 // N engineer sprites = how many crew a single engine.
@@ -172,6 +203,15 @@ export default async function SiegePage({
 
   const defensive = tab === "defense";
   const path = defensive ? "/siege?tab=defense" : "/siege?tab=offense";
+  const wallLevel = level(p, "walls");
+  // The catapult orders, with the split each one means spelt out on its face.
+  const catapultOptions = Object.fromEntries(
+    (Object.keys(CATAPULT_ORDERS) as (keyof typeof CATAPULT_ORDERS)[]).map((k) => {
+      const o = CATAPULT_ORDERS[k];
+      const pct = (n: number) => Math.round(n * 100);
+      return [k, { name: o.name, does: `${o.does} ${pct(o.trebuchets)}% trebuchets · ${pct(o.ballistae)}% ballistae · ${pct(o.siege_towers)}% towers.` }];
+    }),
+  ) as Record<keyof typeof CATAPULT_ORDERS, { name: string; does: string }>;
 
   const offense = WAR_FOUNDRY_LADDER.filter((s) => s.side === "offense");
   const defense = WAR_FOUNDRY_LADDER.filter((s) => s.side === "defense");
@@ -207,9 +247,10 @@ export default async function SiegePage({
 
   const engCost = TRAINING_COSTS.siegeEngineer;
   const musterFree = level(p, "muster_hall") * TROOPS_PER_MUSTER_HALL - military(p);
-  // Crews are your PEOPLE. Losing population never dismisses one — the same
-  // rule as a shelled barracks, which keeps every soldier and takes no new
-  // muster — so a realm can sit above this ceiling and simply raise no more.
+  // One crew of your own for every twenty regulars in the line (ENGINEER_CAP). Losing soldiers
+  // never dismisses one — the same rule as a shelled barracks, which keeps
+  // every soldier and takes no new muster — so an army can sit above this
+  // ceiling and simply raise no more.
   const crewCeiling = engineerCap(p);
   const crewRoom = crewCeiling - p.army.siegeEngineers;
   const canTrainEngineer =
@@ -229,20 +270,21 @@ export default async function SiegePage({
         ? "No free Muster Hall bed"
         : crewRoom < 1
           ? crewRoom === 0
-            ? `At the ceiling — your people will carry ${crewCeiling.toLocaleString("en-US")} crews of your own. Grow the realm to raise more.`
-            : `${(-crewRoom).toLocaleString("en-US")} over what your people can carry (${crewCeiling.toLocaleString("en-US")}). Nobody is dismissed, but none may be raised until the realm grows back.`
+            ? `At the ceiling — your army carries ${crewCeiling.toLocaleString("en-US")} crews of your own, one for every ${Math.round(1 / ENGINEER_CAP)} regulars. Raise more troops to raise more crews, or hire them.`
+            : `${(-crewRoom).toLocaleString("en-US")} over what your army can carry (${crewCeiling.toLocaleString("en-US")}). Nobody is dismissed, but none may be raised until the line grows back.`
           : "Not enough resources for one engineer";
 
   return (
     <>
       <Flash err={err} ok={ok} />
-      <LearnLink href="/guide#battle">Siege engines, counters &amp; defence</LearnLink>
+      <LearnLink href="/guide#battle">Siege engines &amp; the Battlements</LearnLink>
       <Panel title={`The Siege Works — Engine Yard level ${foundry}/10`}>
         <p style={{ marginBottom: 10 }}>
-          Five offensive weapons and five defensive counters climb the foundry ladder in pairs —
-          only a level-10 foundry owns the complete kit. Both are equipment crewed by engineers:
-          offensive engines when you attack, defensive engines when you defend (counters first, then
-          spare crews fire your own engines back).
+          Two halves, one Engine Yard. The <b>Siege Train</b> is what you march with when you
+          attack; the <b>Battlements</b> are what your wall fights back with when you are attacked.
+          The yard&rsquo;s ten levels unlock them in turn — only a level-10 yard owns the complete
+          kit. Engineers crew the train and the Wall Engines; Wall Works and Wall Stores need
+          nobody.
         </p>
         <div className="corps">
           <span className="corps-art">
@@ -304,7 +346,7 @@ export default async function SiegePage({
                 />
                 <ReqTip
                   heading="Recruit Siege Engineers"
-                  body={`Raise idle peasants into the crews that man your engines — counters and engines both sit idle until crewed. Your own crews are capped at ${Math.round(ENGINEER_CAP * 100)}% of your people (${crewCeiling.toLocaleString("en-US")} at your size); hired crews sit on top of that, and losing population never dismisses a crew — it only stops you raising more. And the yard holds only ${SIEGE_STOCK_RATIO}× what your crews can man, counted separately for the train and the battery — engines you cannot crew are engines you may not keep.`}
+                  body={`Raise idle peasants into the crews that man your engines — counters and engines both sit idle until crewed. Your own crews are capped at one for every ${Math.round(1 / ENGINEER_CAP)} regulars in your battle line (${crewCeiling.toLocaleString("en-US")} with the army you have); hired crews sit on top of that, and losing soldiers never dismisses a crew — it only stops you raising more. And the yard holds only ${SIEGE_STOCK_RATIO}× what your crews can man, counted separately for the train and the battery — engines you cannot crew are engines you may not keep.`}
                   rows={[
                     { icon: <span className="costtip-ico">👥</span>, label: "Idle peasant", need: 1, have: p.idlePeasants },
                     { icon: <span className="costtip-ico">🔧</span>, label: "Crew slot", need: 1, have: Math.max(0, engineerCap(p) - p.army.siegeEngineers) },
@@ -332,19 +374,36 @@ export default async function SiegePage({
 
       <div className="tabs">
         <a href="/siege?tab=offense" className={defensive ? "" : "on"}>
-          ⚔ The Arsenal — offensive engines
+          ⚔ The Siege Train — your engines of attack
         </a>
         <a href="/siege?tab=defense" className={defensive ? "on" : ""}>
-          🛡 The Ramparts — defensive counters
+          🛡 The Battlements — your wall's defences
         </a>
       </div>
 
       {!defensive && (
         <Panel
-          title="⚔ The Arsenal — offensive engines"
-          info="Engineers crew the heaviest engines first; uncrewed gear cannot be fielded, and enemy spies can sabotage it."
+          title="⚔ The Siege Train — your engines of attack"
+          info="Engineers crew the heaviest engines first; uncrewed gear cannot be fielded, and enemy spies can sabotage it. The train marches on a castle attack, a revenge and a bombardment — never on a raid."
           guide="/guide#army"
         >
+          <ul className="orders" style={{ marginBottom: 14 }}>
+            <StandingOrder
+              icon="🎯"
+              title="Where the trebuchets aim"
+              why={
+                <>
+                  A trebuchet can only throw its stone at one thing. In their Battlements it takes
+                  the Tower Catapults first, then the Springalds, then the Hoardings.
+                </>
+              }
+              command="setSiegeStance"
+              field="stance"
+              path={path}
+              current={p.army.siegeStance ?? "balanced"}
+              options={TREBUCHET_ORDERS}
+            />
+          </ul>
           <div className="card-grid">
             {offense.map((step) => {
               const t = step.gearKey!;
@@ -423,89 +482,163 @@ export default async function SiegePage({
 
       {defensive && (
         <Panel
-          title="🛡 The Ramparts — defensive engines"
-          info="Defensive engines are bought and crewed just like offensive gear — but your engineers man them when you DEFEND. Each one DUELS its paired enemy engine: it shoots at it, battle after battle, until one of them is wreckage. Nothing is cancelled outright. Your counters land 30% of their power (60% at Siegecraft mastery — half again a trebuchet's rate) plus an emplacement edge for shooting from a fixed wall at engines crawling toward you. Ground below a quarter of its health, a counter's crew stands down for good until you mend it at the Engine Yard."
+          title="🛡 The Battlements — your wall's defences"
+          info="Everything your garrison fights a siege with, used when you are attacked in a castle attack, a revenge or a bombardment. Wall Engines are crewed by engineers; Wall Works are built on and need nobody; Wall Stores are ammunition, spent when thrown. A raid is open country and uses none of it."
           guide="/guide#defense"
         >
-          <div className="card-grid">
-            {DEFENSE_ORDER.map((ct) => {
-              const c = SIEGE_COUNTERS[ct];
-              const unlocked = foundry >= c.foundryLevel;
-              const costs: [ResKind, number][] = [
-                ["wood", c.wood],
-                ["stone", c.stone],
-                ["ore", c.ore],
-                ["gold", c.gold],
-              ];
-              return (
-                <div className={`bcard${unlocked ? "" : " locked"}`} key={ct}>
-                  <div className="bcard-head">
-                    <div>
-                      <Info
-                        tip={`Duels ${WEAPON_NAME[c.counters]} when you defend — ${c.power} power against ${c.health} health of its own, firing until one side is wreckage. Crew of ${c.crew} engineers each.`}
-                        title={c.name}
-                        guide="/guide#defense"
-                      >
-                        <span className="bcard-name">{c.name}</span>
-                      </Info>
-                      <div className="bcard-sub">
-                        {unlocked ? (
-                          <span className="siege-chip on">✓ Foundry {c.foundryLevel}</span>
-                        ) : (
-                          <span className="siege-chip off">🔒 Needs Foundry {c.foundryLevel}</span>
-                        )}
+          <ul className="orders" style={{ marginBottom: 14 }}>
+            <StandingOrder
+              icon="🎯"
+              title="Where the Tower Catapults aim"
+              why={
+                <>
+                  Their fire is shared across the besieger&rsquo;s trebuchets, ballistae and siege
+                  towers. When one of those is beaten or absent, its share goes to the others.
+                </>
+              }
+              command="setCatapultOrder"
+              field="order"
+              path={path}
+              current={p.army.catapultOrder ?? "duel"}
+              options={catapultOptions}
+            />
+            <StandingOrder
+              icon="🔥"
+              title="What the Fire Pots are thrown at"
+              why={
+                <>
+                  {WALL_STORES.POTS_PER_ENGINE} pots burn one engine, and every pot thrown is gone.
+                  You hold <b>{p.army.siegeCounters.fire_pots.toLocaleString("en-US")}</b>.
+                </>
+              }
+              command="setFirePotOrder"
+              field="order"
+              path={path}
+              current={p.army.firePotOrder ?? "towers"}
+              options={FIRE_POT_ORDERS}
+            />
+          </ul>
+
+          {BATTLEMENT_GROUPS.map((group) => (
+            <section className="battlement-group" key={group.key}>
+              <div className="battlement-group-head">
+                <span className="battlement-group-name">{group.name}</span>
+                <span className="battlement-group-does">{group.does}</span>
+              </div>
+              <div className="card-grid">
+                {COUNTER_TYPES.filter((ct) => SIEGE_COUNTERS[ct].group === group.key).map((ct) => {
+                  const c = SIEGE_COUNTERS[ct];
+                  const unlocked = foundry >= c.foundryLevel;
+                  const owned = p.army.siegeCounters[ct];
+                  const room = siegeStockRoom(p, "counters", ct);
+                  const crewless = c.crew === 0;
+                  const costs: [ResKind, number][] = [
+                    ["wood", c.wood],
+                    ["stone", c.stone],
+                    ["ore", c.ore],
+                    ["gold", c.gold],
+                  ];
+                  const blocked = !unlocked
+                    ? `Needs Engine Yard level ${c.foundryLevel} — raise it in Buildings → Military.`
+                    : room <= 0
+                      ? crewless
+                        ? wallLevel === 0
+                          ? "You have no wall to keep these on — raise The Walls first."
+                          : `Your wall holds no more — a level ${wallLevel} wall has room for ${(owned + room).toLocaleString("en-US")}.`
+                        : "Your engineers could not man any more — raise more crews first."
+                      : undefined;
+                  return (
+                    <div className={`bcard${unlocked ? "" : " locked"}`} key={ct}>
+                      <div className="bcard-head">
+                        <div>
+                          <Info tip={COUNTER_DETAIL[ct]} title={c.name} guide="/guide#defense">
+                            <span className="bcard-name">{c.name}</span>
+                          </Info>
+                          <div className="bcard-sub">
+                            {unlocked ? (
+                              <span className="siege-chip on">✓ Foundry {c.foundryLevel}</span>
+                            ) : (
+                              <span className="siege-chip off">🔒 Needs Foundry {c.foundryLevel}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="bcard-btns">
+                          <CmdForm name="buySiegeCounter" path={path}>
+                            <input type="hidden" name="type" value={ct} />
+                            <CountInput
+                              ariaLabel={`${c.name} to ${group.verb.toLowerCase()}`}
+                              size={3}
+                              max={Math.min(maxAffordable(c, have), room)}
+                            />
+                            <ReqTip
+                              heading={`${group.verb} ${c.name}`}
+                              body={`${c.does} ${COUNTER_DETAIL[ct]}`}
+                              rows={resReqs(c, have)}
+                              note={
+                                crewless
+                                  ? `Each — × the number you enter. No crew needed. Room on your wall for ${room.toLocaleString("en-US")} more.`
+                                  : `Each — × the number you enter. Needs ${c.crew} engineer${c.crew > 1 ? "s" : ""} to man it when you are attacked.`
+                              }
+                              disabledReason={blocked}
+                            >
+                              <Btn className="btn" disabled={!!blocked}>
+                                {group.verb}
+                              </Btn>
+                            </ReqTip>
+                          </CmdForm>
+                        </div>
+                      </div>
+                      <p className="bcard-desc">{c.does}</p>
+                      <div className="bcard-main">
+                        <span className="bcard-art">
+                          <Art path={COUNTER_ART[ct]} size={216} title={c.name} />
+                        </span>
+                        <div className="bcard-body">
+                          {crewless ? (
+                            <>
+                              <span className="crew-cost">
+                                <span className="crew-cost-note">no crew needed</span>
+                              </span>
+                              <div className="fielded">
+                                <div className="fielded-head">
+                                  <span className="fielded-label">{group.key === "store" ? "In store" : "Built"}</span>
+                                  <span className="fielded-num">
+                                    {owned.toLocaleString("en-US")} / {(owned + room).toLocaleString("en-US")} the wall holds
+                                  </span>
+                                </div>
+                                <div className="bar">
+                                  <i style={{ width: `${owned + room > 0 ? Math.round((owned / (owned + room)) * 100) : 0}%` }} />
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <CrewCost crew={c.crew} race={p.race} />
+                              <Fielded owned={owned} crewed={counterCrewed[ct]} />
+                            </>
+                          )}
+                          <ul className="bcard-costs" style={{ marginTop: 8 }}>
+                            <li>
+                              {costs
+                                .filter(([, n]) => n > 0)
+                                .map(([kind, n], i) => (
+                                  <span key={kind} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: i < costs.length - 1 ? 8 : 0 }}>
+                                    <ResIcon kind={kind} size={18} /> {n.toLocaleString("en-US")}
+                                  </span>
+                                ))}
+                            </li>
+                          </ul>
+                        </div>
                       </div>
                     </div>
-                    <div className="bcard-btns">
-                      <CmdForm name="buySiegeCounter" path={path}>
-                        <input type="hidden" name="type" value={ct} />
-                        <CountInput ariaLabel={`${c.name} to forge`} size={3} max={maxAffordable(c, have)} />
-                        <ReqTip
-                          heading={`Forge ${c.name}`}
-                          body={`Duels ${WEAPON_NAME[c.counters]} when you defend. It does not cancel one: it shoots at them until one side is wreckage, so a battery that outnumbers the train grinds it down over a siege rather than stopping it in a single battle.`}
-                          rows={resReqs(c, have)}
-                          note={`Per engine — × the number you enter. Each needs ${c.crew} engineer${c.crew > 1 ? "s" : ""} to crew on defence.`}
-                          disabledReason={!unlocked ? `Needs Engine Yard level ${c.foundryLevel} — raise it in Buildings → Military.` : undefined}
-                        >
-                          <Btn className="btn" disabled={!unlocked}>
-                            Forge
-                          </Btn>
-                        </ReqTip>
-                      </CmdForm>
-                    </div>
-                  </div>
-                  <p className="bcard-desc">
-                    Duels <b>{WEAPON_NAME[c.counters]}</b> when you defend — {c.power} power, {c.health} health,
-                    firing until one side is wreckage.
-                    {COUNTER_QUIRK[ct] && <> {COUNTER_QUIRK[ct]}</>}
-                  </p>
-                  <div className="bcard-main">
-                    <span className="bcard-art">
-                      <Art path={COUNTER_ART[ct]} size={216} title={c.name} />
-                    </span>
-                    <div className="bcard-body">
-                      <CrewCost crew={c.crew} race={p.race} />
-                      <Fielded owned={p.army.siegeCounters[ct]} crewed={counterCrewed[ct]} />
-                      <ul className="bcard-costs" style={{ marginTop: 8 }}>
-                        <li>
-                          {costs
-                            .filter(([, n]) => n > 0)
-                            .map(([kind, n], i) => (
-                              <span key={kind} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: i < costs.length - 1 ? 8 : 0 }}>
-                                <ResIcon kind={kind} size={18} /> {n}
-                              </span>
-                            ))}
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
           <p className="siege-train-note" style={{ marginTop: 10 }}>
-            On defence your engineers man the counters first (heaviest first), then any spare
-            engineers fire your own engines back — so keep enough engineers to crew both.
+            When you are attacked your engineers man the Wall Engines in this order: Tower
+            Catapults, Springalds, Fork Poles, Bill-hooks. Your own siege train stays in its sheds.
           </p>
           {discount > 0 && (
             <p style={{ fontSize: 13.5, marginTop: 6 }}>
