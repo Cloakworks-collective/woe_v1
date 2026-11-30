@@ -501,6 +501,35 @@ export interface BattleLogEntry {
   tone?: "good" | "bad" | "neutral";
 }
 
+/** The dead of one side in one step of a battle. `regulars` are the ruler's
+ *  own — soldiers and engineers — and `hired` are sellswords of every kind. */
+export interface StepDead {
+  regulars: number;
+  hired: number;
+}
+
+/**
+ * ONE STEP of the order of battle, as numbers — what the chronicle of a battle
+ * is told from (lib/engine/chronicle.ts). The log's sentences are written from
+ * the attacker's side; these are nobody's side.
+ *
+ * `n` holds the step's own figures (damage dealt, rocks thrown, …) under plain
+ * names. The four maps are engines: what the step BROKE outright and how much
+ * damage it dealt to each kind, the besieger's train and the Battlements.
+ */
+export interface BattleStep {
+  key:
+    | "duel" | "climb" | "oil" | "wall" | "bolts"
+    | "archers" | "cavalry" | "footmen" | "crews" | "sally" | "town";
+  attacker: StepDead;
+  defender: StepDead;
+  n: Record<string, number>;
+  gearBroken?: Partial<Record<SiegeGearType, number>>;
+  gearDamage?: Partial<Record<SiegeGearType, number>>;
+  countersBroken?: Partial<Record<CounterType, number>>;
+  counterDamage?: Partial<Record<CounterType, number>>;
+}
+
 /**
  * What one side BROUGHT — the muster roll, recorded before a blow was struck.
  *
@@ -545,6 +574,11 @@ export interface BattleReport {
    *  below the mercy floor). The attacker takes the stores; the defending
    *  regulars live. Never true for revenge, which offers no such mercy. */
   yielded?: boolean;
+  /** Why they laid down arms: hopelessly outweighed, or too tired to stand. */
+  yieldReason?: "outmatched" | "spent";
+  /** Which of the chronicle's scripts tells this battle — rolled once when it
+   *  was fought, so the report reads the same every time it is opened. */
+  script?: number;
   attackerLosses: UnitLosses;
   defenderLosses: UnitLosses;
   /** The headline figure, surfaced on its own because it is the one that
@@ -565,6 +599,12 @@ export interface BattleReport {
   healthLostShare?: { attacker: number; defender: number };
   /** Who marched, on both sides, before a blow was struck. See BattleForces. */
   forces?: { attacker: BattleForces; defender: BattleForces };
+  /** Who was left, on both sides, when it was over — after the dead, the
+   *  sellswords paid off and the wounded saved. For the two commanders only:
+   *  a report shown to anyone else leaves this out. */
+  after?: { attacker: BattleForces; defender: BattleForces };
+  /** The order of battle, step by step, as numbers. See BattleStep. */
+  steps?: BattleStep[];
   /** Buildings cracked open beyond the walls (integrity lost each). */
   buildingDamage?: { building: BuildingId; integrityLost: number }[];
   /** Engines wrecked outright, both ways — the counter duel bites both sides. */

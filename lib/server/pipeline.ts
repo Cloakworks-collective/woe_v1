@@ -1216,6 +1216,7 @@ function doAttack(
       world,
       "war",
       `🗡 TREACHERY — ${a.name} of ${aClan.name} strikes their ally ${d.name} of ${dClan.name}. The alliance between ${aClan.name} and ${dClan.name} is broken.`,
+      battleId,
     );
   }
 
@@ -1240,6 +1241,7 @@ function doAttack(
       gold > 0
         ? `🏰 ${a.name} storms the castle of ${d.name}, carrying off ${gold.toLocaleString("en-US")} gold.`
         : `🏰 ${a.name} breaches the walls of ${d.name} and sacks the castle.`,
+      battleId,
     );
   }
 

@@ -3,7 +3,7 @@ import { BattleReportPanel } from "@/components/BattleReportPanel";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { getGame } from "@/lib/server/session";
-import { loadBattle } from "@/lib/server/store";
+import { BATTLE_REPORT_DAYS, loadBattle } from "@/lib/server/store";
 
 export const metadata = { title: "Battle report" };
 
@@ -39,9 +39,8 @@ export default async function BattleReportPage({
         <LearnLink href="/guide#battle">How a battle resolves</LearnLink>
         <Panel title="⚔ No such battle">
           <p className="rep-gone">
-            This report is no longer on file. The realm keeps only its most recent battles, and
-            this one has fallen off the end — the tiding that linked to it outlives the report
-            itself.
+            This report is no longer on file. The realm keeps the full account of a battle for{" "}
+            {BATTLE_REPORT_DAYS} days — the tiding that linked to it outlives the report itself.
           </p>
           <p style={{ fontSize: 13.5, margin: 0 }}>
             <Link href="/chronicle">← back to the chronicle</Link>
@@ -51,27 +50,16 @@ export default async function BattleReportPage({
     );
   }
 
-  // Whose fight was this? A report reached from the world chronicle may be
-  // somebody else's entirely, and the panel is written from the ATTACKER's
-  // side — so say plainly which side you were on before it says "we".
+  // Whose fight was this? The chronicle is told by name, so it reads the same
+  // for everyone — but only the two commanders are shown what each army has
+  // left. A report reached from the world chronicle may be somebody else's.
   const mine =
     report.attackerName === p.name ? "attacker" : report.defenderName === p.name ? "defender" : null;
 
   return (
     <>
       <LearnLink href="/guide#battle">How a battle resolves</LearnLink>
-      {mine === "defender" && (
-        <p className="rep-side">
-          You were the <b>defender</b> here — the account below is told from{" "}
-          {report.attackerName}&rsquo;s side, so &ldquo;our&rdquo; means theirs.
-        </p>
-      )}
-      {mine === null && (
-        <p className="rep-side">
-          Somebody else&rsquo;s war: {report.attackerName} against {report.defenderName}.
-        </p>
-      )}
-      <BattleReportPanel report={report} />
+      <BattleReportPanel report={report} viewer={mine} />
       <p className="rep-back">
         <Link href="/chronicle">← back to the chronicle</Link>
         {" · "}

@@ -1279,10 +1279,6 @@ export const MERCENARIES = {
 
 // ─── 17 · SIEGE GEAR ON DEFEAT ──────────────────────────────────────────────
 
-/** A failed assault leaves engines on the field. Applied on top of whatever
- *  the counter duel already wrecked. */
-export const SIEGE_GEAR_LOSS_ON_DEFEAT = 0.5; // frac
-
 // ─── 18 · REVENGE & PROTECTION ──────────────────────────────────────────────
 
 export const REVENGE_WINDOW_HOURS = 18;

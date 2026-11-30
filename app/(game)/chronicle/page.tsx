@@ -7,6 +7,7 @@ import { eventHref, eventIcon, eventLine, eventLinkLabel, eventTone } from "@/co
 import { timeAgo } from "@/components/timeAgo";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
+import { BATTLE_REPORT_DAYS, battleReportOnFile } from "@/lib/server/store";
 import { glyphs } from "@/components/Glyph";
 
 export const metadata = { title: "Chronicle" };
@@ -118,7 +119,13 @@ export default async function ChroniclePage({
                       <td className="num" style={{ color: "var(--pos)" }}>{sum(theirs)}</td>
                       <td className="num" style={{ color: "var(--neg)" }}>{sum(mine)}</td>
                       <td>
-                        <Link href={`/battle/${b.id}`}>report</Link>
+                        {battleReportOnFile(world, b.tick) ? (
+                          <Link href={`/battle/${b.id}`}>report</Link>
+                        ) : (
+                          <span style={{ color: "var(--ink-soft)" }} title={`Full reports are kept for ${BATTLE_REPORT_DAYS} days.`}>
+                            off file
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );

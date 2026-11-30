@@ -10034,6 +10034,23 @@ tr:target > td {
   color: var(--pos, #6a8f3c);
 }
 
+/* The chronicle: prose at reading size, with the regulars line in bold. */
+.br-told {
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 9px;
+  max-width: 78ch;
+}
+.br-told b { color: var(--warn); }
+.br-reckoning { margin-bottom: 14px; }
+.br-reckoning td.num { text-align: right; max-width: 34ch; }
+/* What only the two commanders see. */
+.br-private {
+  margin-top: 22px;
+  padding: 2px 14px 12px;
+  border: 1px dashed var(--border);
+  background: var(--panel-alt);
+}
 .br-none { color: var(--ink-soft); font-style: italic; }
 /* Sellswords are not population — the row is muted so the eye lands on the
    regulars, which are the loss that actually costs an era. */

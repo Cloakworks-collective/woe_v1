@@ -450,7 +450,7 @@ export function BattleCalculator() {
       </div>
 
       {report ? (
-        <BattleReportPanel report={report} />
+        <BattleReportPanel report={report} viewer="attacker" />
       ) : (
         <Panel title="Battle Report">
           <p style={{ fontStyle: "italic", color: "var(--ink-soft)", margin: 0 }}>

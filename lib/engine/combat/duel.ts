@@ -185,6 +185,30 @@ export function damagePark<T extends string>(
 
 export interface DuelRound {
   notes: string[];
+  /** Fire Pots thrown, and what they burnt outright. */
+  pots: number;
+  burnt: Partial<Record<SiegeGearType, number>>;
+  /** Stone on engines: damage dealt to each kind, and how many it broke. */
+  gearDamage: Partial<Record<SiegeGearType, number>>;
+  gearBroken: Partial<Record<SiegeGearType, number>>;
+  counterDamage: Partial<Record<CounterType, number>>;
+  countersBroken: Partial<Record<CounterType, number>>;
+}
+
+/** `damagePark`, keeping count of what was dealt and what it broke. */
+function shoot<T extends string>(
+  park: Park<T>,
+  t: T,
+  damage: number,
+  health: number,
+  dealt: Partial<Record<T, number>>,
+  broken: Partial<Record<T, number>>,
+): number {
+  const pool = park.crewed[t] * park.integrity[t] * health;
+  const lost = damagePark(park, t, damage, health);
+  dealt[t] = (dealt[t] ?? 0) + Math.min(pool, Math.max(0, damage));
+  if (lost > 0) broken[t] = (broken[t] ?? 0) + lost;
+  return lost;
 }
 
 export interface DuelContext {
@@ -295,7 +319,9 @@ function burn(park: Park<SiegeGearType>, t: SiegeGearType, pots: number): number
 export function runDuelRound(ctx: DuelContext): DuelRound {
   const { attacker, defender, atkPark, defPark, war, rng } = ctx;
   const intensity = ctx.intensity ?? 1;
-  const out: DuelRound = { notes: [] };
+  const out: DuelRound = {
+    notes: [], pots: 0, burnt: {}, gearDamage: {}, gearBroken: {}, counterDamage: {}, countersBroken: {},
+  };
 
   const atkSiege = siegeBonusPool(attacker, war);
   const defSiege = siegeBonusPool(defender, war);
@@ -322,7 +348,9 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
     for (const t of live) {
       // A ballista is a light frame, and stone goes through it.
       const keen = t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
-      const lost = damagePark(atkPark, t, ((catapultFire * order[t]) / weight) * keen, SIEGE_GEAR[t].health);
+      const lost = shoot(
+        atkPark, t, ((catapultFire * order[t]) / weight) * keen, SIEGE_GEAR[t].health, out.gearDamage, out.gearBroken,
+      );
       if (lost > 0) out.notes.push(`Their Tower Catapults answer stone for stone and smash ${lost} of our ${label(t)}.`);
     }
   }
@@ -339,12 +367,14 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
       if (thrown <= 0) continue;
       thrownInAll += thrown;
       const burnt = burn(atkPark, t, thrown);
+      if (burnt > 0) out.burnt[t] = burnt;
       out.notes.push(
         burnt > 0
           ? `${thrown} fire pots burst against our ${label(t)} — ${burnt} of them burn to the axles.`
           : `${thrown} fire pots burst against our ${label(t)} and the timber is left scorched.`,
       );
     }
+    out.pots = thrownInAll;
     defPark.crewed.fire_pots -= thrownInAll;
     defPark.destroyed.fire_pots = (defPark.destroyed.fire_pots ?? 0) + thrownInAll;
   }
@@ -353,7 +383,9 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
   if (returnFire > 0 && target) {
     // …and so is a Springald.
     const keen = target === "springalds" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
-    const lost = damagePark(defPark, target, returnFire * keen, SIEGE_COUNTERS[target].health);
+    const lost = shoot(
+      defPark, target, returnFire * keen, SIEGE_COUNTERS[target].health, out.counterDamage, out.countersBroken,
+    );
     if (lost > 0) {
       out.notes.push(
         target === "hoardings"

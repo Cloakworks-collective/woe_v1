@@ -30,7 +30,6 @@ import {
   SIEGE_COUNTERS,
   SIEGE_FIRE,
   SIEGE_GEAR,
-  SIEGE_GEAR_LOSS_ON_DEFEAT,
   SORTIE,
   STAMINA,
   UNIT_STATS,
@@ -53,6 +52,7 @@ import {
   type BattleForces,
   type BattleLogEntry,
   type BattleReport,
+  type BattleStep,
   type Player,
   type SiegeGearType,
   type Tier,
@@ -108,6 +108,7 @@ import {
   type Park,
 } from "./duel";
 import { rankingScore } from "../score";
+import { SCRIPTS } from "../chronicle";
 import { blendWallEdge, damageToIntegrity, wallHealth } from "./walls";
 import { displaceCivilians, fallenValue, lootKind, lootShare, plunderGold, plunderResource, unbankedGold, unstored } from "./loot";
 
@@ -286,6 +287,20 @@ export function resolveBattle(
   });
   const def = buildSide(defender, { home: true, wallEdge: 0, war, engineersPresent: walls });
 
+  // ── The order of battle, as numbers ───────────────────────────────────────
+  // One record per step, for the chronicle. `open()` is taken before a step
+  // and `step()` after it: the dead are read off the ledgers, never restated.
+  const steps: BattleStep[] = [];
+  type Ledgers = { a: Side["losses"]; d: Side["losses"] };
+  const open = (): Ledgers => ({ a: { ...atk.losses }, d: { ...def.losses } });
+  const deadSince = (now: Side["losses"], then: Side["losses"]) => ({
+    regulars: lineLosses(now) - lineLosses(then) + (now.engineers - then.engineers),
+    hired: now.mercenaries - then.mercenaries,
+  });
+  const step = (key: BattleStep["key"], from: Ledgers, n: Record<string, number> = {}, more: Partial<BattleStep> = {}) => {
+    steps.push({ key, attacker: deadSince(atk.losses, from.a), defender: deadSince(def.losses, from.d), n, ...more });
+  };
+
   let wallIntegrity = hasWall ? defender.wallIntegrity : 0;
   const wallHp = hasWall ? wallHealth(defender) : 0;
   let wallDamage = 0;
@@ -405,6 +420,19 @@ export function resolveBattle(
         attacker, defender, atkPark, defPark, war, rng, defenderEdge, returnShare: counterShare, pots: parapet.fire_pots,
       });
       for (const note of duel.notes) say(round, "counter-duel", note, { tone: "neutral" });
+      const duelN: Record<string, number> = {
+        pots: duel.pots,
+        burntTowers: duel.burnt.siege_towers ?? 0,
+        burntRams: duel.burnt.rams ?? 0,
+      };
+      if (duel.pots > 0 || Object.keys(duel.gearDamage).length > 0 || Object.keys(duel.counterDamage).length > 0) {
+        step("duel", open(), duelN, {
+          gearDamage: duel.gearDamage,
+          gearBroken: duel.gearBroken,
+          counterDamage: duel.counterDamage,
+          countersBroken: duel.countersBroken,
+        });
+      }
 
       // ── The climb ───────────────────────────────────────────────────────
       // Whoever is on a rope, a ladder or a tower that survived the duel is
@@ -423,6 +451,7 @@ export function resolveBattle(
         defPark.crewed.rocks -= rocks;
         defPark.destroyed.rocks = (defPark.destroyed.rocks ?? 0) + rocks;
       }
+      const climbFrom = open();
       if (laddersPushed > 0 || rocks > 0) {
         const before = totalCasualties(atk.losses);
         fellHeads(atk, fallen + stoned);
@@ -437,6 +466,15 @@ export function resolveBattle(
         }
         say(round, "counter-duel", `${dead} of ours are killed in the climb.`, { tone: "bad" });
       }
+      const tackle = atkPark.crewed.ropes + ladders + atkPark.crewed.siege_towers;
+      if (hasWall && (tackle > 0 || laddersPushed > 0 || rocks > 0)) {
+        const over = refreshWall();
+        step("climb", climbFrom, {
+          ladders, laddersPushed, thrownOff: Math.round(thrownOff), rocks,
+          grappled: Math.round(over.grappled), laddered: Math.round(over.laddered), towered: Math.round(over.towered),
+          host: headcount(atk),
+        });
+      }
 
       // Boiling Oil is poured on the men pushing the rams — never more of it
       // than it takes to reach the cap, only what the garrison had hands to
@@ -445,6 +483,7 @@ export function resolveBattle(
       if (oil > 0 && ramCrew.total > 0 && atkPark.crewed.rams > 0 && !ramCrewJoined) {
         defPark.crewed.boiling_oil -= oil;
         defPark.destroyed.boiling_oil = (defPark.destroyed.boiling_oil ?? 0) + oil;
+        const oilFrom = open();
         const scalded = rollCount(rng, ramCrew.total,
           Math.min(COUNTER_DUEL.OIL_SCALD_CAP, COUNTER_DUEL.OIL_SCALD_PER_CAULDRON * oil));
         if (scalded > 0) {
@@ -455,7 +494,8 @@ export function resolveBattle(
         }
         say(round, "counter-duel",
           `${oil} cauldron${oil === 1 ? "" : "s"} of boiling oil come over the parapet — ${scalded} of our ram crew are scalded from the beams.`,
-          { attackerRegulars: scalded, tone: "bad" });
+          { tone: "bad" });
+        step("oil", oilFrom, { cauldrons: oil, rams: atkPark.crewed.rams });
       }
       escalade = refreshWall();
     }
@@ -487,6 +527,13 @@ export function resolveBattle(
           say(round, "walls",
             `The engines work the wall — ${Math.round(applied).toLocaleString("en-US")} damage, ${Math.round(wallIntegrity * 100)}% left standing.`,
             { tone: "neutral" });
+          const ramShare = ramDmg / (ramDmg + trebDmg);
+          step("wall", open(), {
+            damage: Math.round(applied),
+            byRams: Math.round(applied * ramShare),
+            byTrebuchets: Math.round(applied * (1 - ramShare)),
+            standing: Math.round(wallIntegrity * 100),
+          });
         }
         escalade = refreshWall();
       }
@@ -510,11 +557,18 @@ export function resolveBattle(
           (SIEGE_FIRE.BALLISTA + (SIEGE_FIRE.SPRINGALD_ON_WALL - SIEGE_FIRE.BALLISTA) * fromWall) *
           defSiege * dLuck * COMBAT_TEMPO;
 
+      const boltsFrom = open();
+      const boltsN: Record<string, number> = {
+        ballistae, springalds: springaldFire > 0 ? defPark.crewed.springalds : 0, onTimber: 0, tornHoardings: 0,
+      };
       if (ballistaFire > 0) {
         const sheltered = Math.min(ballistae, HOARDING.BALLISTAE_SHELTERED * defPark.crewed.hoardings);
         const stopped = ballistaFire * (sheltered / ballistae);
         if (stopped > 0) {
           const torn = damagePark(defPark, "hoardings", stopped, SIEGE_COUNTERS.hoardings.health);
+          boltsN.onTimber = Math.round(stopped);
+          boltsN.tornHoardings = torn;
+          boltsN.shelteredPct = Math.round((sheltered / ballistae) * 100);
           say(round, "walls",
             torn > 0
               ? `Their hoardings take the bolts meant for the garrison — and ${torn} spans of it are shot to splinters.`
@@ -529,6 +583,7 @@ export function resolveBattle(
         spreadDamage(atk, springaldFire);
         say(round, "walls", `Their Springalds rake the host from the wall.`, { tone: "bad" });
       }
+      if (ballistaFire > 0 || springaldFire > 0) step("bolts", boltsFrom, boltsN);
     }
 
     /**
@@ -569,12 +624,14 @@ export function resolveBattle(
     dDealt += dArrow;
     aTiring += aArrow * STAMINA.DRAIN_RATE.archer;
     dTiring += dArrow * STAMINA.DRAIN_RATE.archer;
-    const preArrowA = { ...atk.losses };
-    const preArrowD = { ...def.losses };
+    const arrowsFrom = open();
+    const preArrowA = arrowsFrom.a;
+    const preArrowD = arrowsFrom.d;
     // The garrison shoots DOWN, for as long as there is a wall to shoot from.
     const onWall = hasWall ? MATCHUP.ARCHERS_ON_WALL * Math.max(0, wallIntegrity) : 0;
     spreadDamage(def, aArrow, archersVs(0));
     spreadDamage(atk, dArrow, archersVs(onWall));
+    if (aArrow + dArrow > 0) step("archers", arrowsFrom, { fromWall: hasWall && wallIntegrity > 0 ? 1 : 0 });
     phaseReport("archers", preArrowA, preArrowD, (aFell, dFell) => {
       if (aFell + dFell === 0) return null;
       // Keyed on STANDING masonry, not on wall level: a garrison behind
@@ -610,8 +667,17 @@ export function resolveBattle(
       const aShares = lineShares(atk, def, arm, hold);
       const dShares = lineShares(def, atk, arm, hold);
       const lethal = lineVs(arm, mode === "raid", walls);
+      const lineFrom: Ledgers = { a: openA, d: openD };
       strike(def, aBlow, aShares, order, true, lethal);
       strike(atk, dBlow, dShares, order, true, lethal);
+      if (aBlow + dBlow > 0) {
+        step(arm === "cavalry" ? "cavalry" : "footmen", lineFrom, {
+          attackers: armHeads(atk, arm) > 0 || aBlow > 0 ? 1 : 0,
+          defenders: dBlow > 0 ? 1 : 0,
+          atBreach: walls && !(hasWall && wallIntegrity > WALL_BREACH_PIVOT) ? 1 : 0,
+          ramCrewsJoined: arm === "footman" && ramCrewJoined ? 1 : 0,
+        });
+      }
       phaseReport(arm === "cavalry" ? "cavalry" : "footmen", openA, openD, (aFell, dFell) =>
         aFell + dFell === 0 ? null : tale(aBlow, dBlow, aFell, dFell),
       );
@@ -647,6 +713,7 @@ export function resolveBattle(
       const dCrews = crewsKilled(rng, defParkBefore, defPark, (t) => SIEGE_COUNTERS[t].crew, crewsCovered(defenderIn));
       const aBefore = atk.engineers + atk.mercEngineers;
       const dBefore = def.engineers + def.mercEngineers;
+      const crewsFrom = open();
       if (aCrews > 0) killEngineers(atk, aCrews);
       if (dCrews > 0) killEngineers(def, dCrews);
       const aDead = aBefore - (atk.engineers + atk.mercEngineers);
@@ -655,6 +722,7 @@ export function resolveBattle(
         say(round, "counter-duel",
           `Engines broken, and the men at them with them — ${aDead} of our engineers are dead at their posts, ${dDead} of theirs.`,
           { tone: dDead > aDead ? "good" : "bad" });
+        step("crews", crewsFrom);
       }
     }
 
@@ -664,7 +732,9 @@ export function resolveBattle(
     // garrison that has already provoked one does not then ride out to meet it.
     if (mode !== "revenge" && sallyFires(defender, hasWall, atk, def)) {
       sortied = true;
+      const sallyFrom = open();
       const sally = runSally(atk, def, atkPark, hold, aLuck, dLuck);
+      step("sally", sallyFrom, { broke: sally.broke ? 1 : 0, enginesWrecked: sally.wrecked });
       aTiring += sally.aTiring;
       dTiring += sally.dTiring;
       say(round, "sortie", sally.text, {
@@ -740,17 +810,11 @@ export function resolveBattle(
       { tone: victor === "attacker" ? "good" : "bad" });
   }
 
-  // Engines: what the duel wrecked, plus what a failed assault leaves behind.
+  // Engines: what the battle wrecked.
   const gearLost: Partial<Record<SiegeGearType, number>> = { ...atkPark.destroyed };
   writeBackPark(attacker.army.siegeGear, attacker.army.siegeGearIntegrity, atkPark);
   writeBackPark(defender.army.siegeCounters, defender.army.siegeCounterIntegrity, defPark);
-  if (victor === "defender" && walls) {
-    for (const t of Object.keys(attacker.army.siegeGear) as SiegeGearType[]) {
-      const lost = Math.floor(attacker.army.siegeGear[t] * SIEGE_GEAR_LOSS_ON_DEFEAT);
-      attacker.army.siegeGear[t] -= lost;
-      if (lost > 0) gearLost[t] = (gearLost[t] ?? 0) + lost;
-    }
-  }
+  // A beaten besieger marches home WITH the train: defeat forfeits nothing.
 
   // Stamina scales with damage DEALT — swinging hard tires an army, standing
   // in a shield wall absorbing blows does not.
@@ -925,6 +989,9 @@ export function resolveBattle(
     rounds,
     victor,
     yielded,
+    yieldReason: yielded ? (beatenDown ? "spent" : "outmatched") : undefined,
+    // Rolled last, so it cannot disturb a single die of the battle itself.
+    script: Math.min(SCRIPTS - 1, Math.floor(rng() * SCRIPTS)),
     attackerLosses: toUnitLosses(atk.losses),
     defenderLosses: toUnitLosses(def.losses),
     regularsKilled: { attacker: aRegKilled, defender: dRegKilled },
@@ -936,6 +1003,11 @@ export function resolveBattle(
     // ("whoever gave up the smaller SHARE of what they brought") was invisible.
     healthLostShare: lostShare,
     forces,
+    after: {
+      attacker: musterRoll(attacker, attacker.army.siegeGear, crewCountersEmpty(), true),
+      defender: musterRoll(defender, emptySiegeGear(), defender.army.siegeCounters),
+    },
+    steps,
     siegeGearLost: gearLost,
     siegeCountersLost: defPark.destroyed,
     siegeGearWorn: atkPark.worn,
@@ -1333,6 +1405,7 @@ export function runSally(
   const dFell = totalCasualties(def.losses) - totalCasualties(openD);
   return {
     broke,
+    wrecked: enginesBefore - totalEngines(atkPark),
     aTiring,
     dTiring,
     attackerRegulars: lineLosses(atk.losses) - lineLosses(openA),

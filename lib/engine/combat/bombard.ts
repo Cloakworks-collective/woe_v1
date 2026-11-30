@@ -35,6 +35,8 @@ import {
   veterancyBonus,
   type BattleForces,
   type BattleLogEntry,
+  type BattleStep,
+  type StepDead,
   type BattleReport,
   type Clan,
   type Player,
@@ -63,6 +65,7 @@ import {
 import { buildingHealth, damageToIntegrity, wallHealth } from "./walls";
 import { displaceCivilians } from "./loot";
 import type { BattleOptions, BattleOutcome } from "./battle";
+import { SCRIPTS } from "../chronicle";
 
 const EMPTY_LOSSES: UnitLosses = {
   footmen: 0, archers: 0, cavalry: 0, engineers: 0, mercenaries: 0, mercenariesDisbanded: 0,
@@ -177,6 +180,9 @@ export function resolveBombard(
   let rounds = 0;
   let silenced = false;
   const buildingHits: Partial<Record<BuildingId, number>> = {};
+  // The barrage, step by step, as numbers — see BattleStep.
+  const steps: BattleStep[] = [];
+  const nobody = (): StepDead => ({ regulars: 0, hired: 0 });
 
   if (standingDown) {
     say(0, "Their battery is wreckage and stands abandoned — nothing answers from the keep.", {
@@ -245,6 +251,12 @@ export function resolveBombard(
       only: ["trebuchets"],
     });
     for (const note of duel.notes) log.push({ round: 1, phase: "counter-duel", text: note });
+    steps.push({
+      key: "duel", attacker: nobody(), defender: nobody(),
+      n: { pots: 0, burntTowers: 0, burntRams: 0, bombard: 1, focused: focused ? 1 : 0, unanswered: battery ? 0 : 1 },
+      gearDamage: duel.gearDamage, gearBroken: duel.gearBroken,
+      counterDamage: duel.counterDamage, countersBroken: duel.countersBroken,
+    });
     if (focused) {
       say(1, `Every engine is laid on their Battlements — the walls go untouched until they are silent.`, {
         tone: "neutral",
@@ -301,6 +313,14 @@ export function resolveBombard(
             ? `The wall is breached — the fire spills onto the town.`
             : `Stone hammers stone — the wall stands at ${Math.round(defender.wallIntegrity * 100)}%.`,
           { tone: "neutral" });
+        steps.push({
+          key: "wall", attacker: nobody(), defender: nobody(),
+          n: {
+            damage: Math.round(applied), byRams: 0, byTrebuchets: Math.round(applied),
+            standing: Math.round(defender.wallIntegrity * 100),
+            breached: defender.wallIntegrity <= WALL_BREACH_PIVOT ? 1 : 0,
+          },
+        });
       } else {
         // A wall is one target and takes the whole weight at once. A TOWN is
         // not: the intensity is spent as separate aiming points, so a barrage
@@ -325,6 +345,7 @@ export function resolveBombard(
           // growth. Cleared on their next page load. See intakeHousing.
           if (target === "hearthstead" && lost > 0) defender.roofDamageUnseen = true;
         }
+        steps.push({ key: "town", attacker: nobody(), defender: nobody(), n: { hit: hitAny ? 1 : 0 } });
         if (!hitAny) {
           say(1, "Nothing left standing to break — the barrage falls on rubble.", { tone: "neutral" });
         } else {
@@ -351,8 +372,15 @@ export function resolveBombard(
       say(1, `Our engines are broken, and their crews with them.`, { tone: "bad" });
     }
   }
-  engineerLossesAtk = spendEngineers(attacker, engineerLossesAtk, war);
-  engineerLossesDef = spendEngineers(defender, engineerLossesDef, war);
+  // Who died at the engines, hired and raised apart: only the raised are
+  // regulars, and the report says so.
+  const crewsAtk = spendEngineers(attacker, engineerLossesAtk, war);
+  const crewsDef = spendEngineers(defender, engineerLossesDef, war);
+  engineerLossesAtk = crewsAtk.regulars + crewsAtk.hired;
+  engineerLossesDef = crewsDef.regulars + crewsDef.hired;
+  if (engineerLossesAtk + engineerLossesDef > 0) {
+    steps.push({ key: "crews", attacker: { ...crewsAtk }, defender: { ...crewsDef }, n: {} });
+  }
 
   // ── The sally ─────────────────────────────────────────────────────────────
   // The besieger's army does not fight in a bombardment — but it is THERE,
@@ -397,7 +425,17 @@ export function resolveBombard(
       // Crews cut down among the engines are reported with the engineers, not
       // twice over with the line.
       const hiredCrewsDead = hiredCrewsBefore - atk.mercEngineers;
-      engineerLossesAtk += crewsBefore - (atk.engineers + atk.mercEngineers);
+      const crewsDead = crewsBefore - (atk.engineers + atk.mercEngineers);
+      engineerLossesAtk += crewsDead;
+      crewsAtk.hired += hiredCrewsDead;
+      crewsAtk.regulars += crewsDead - hiredCrewsDead;
+      const line = (l: UnitLosses) => l.footmen + l.archers + l.cavalry;
+      steps.push({
+        key: "sally",
+        attacker: { regulars: line(atk.losses) + atk.losses.engineers, hired: atk.losses.mercenaries },
+        defender: { regulars: line(def.losses), hired: def.losses.mercenaries },
+        n: { broke: sally.broke ? 1 : 0, enginesWrecked: sally.wrecked, bombard: 1 },
+      });
       lineLossesAtk = {
         ...EMPTY_LOSSES, ...atk.losses,
         engineers: 0, mercenaries: atk.losses.mercenaries - hiredCrewsDead,
@@ -446,12 +484,22 @@ export function resolveBombard(
     mode: "bombard",
     rounds,
     victor: "none",
-    attackerLosses: { ...lineLossesAtk, engineers: engineerLossesAtk, mercenariesDisbanded: disbandedA },
-    defenderLosses: { ...lineLossesDef, engineers: engineerLossesDef, mercenariesDisbanded: disbandedD },
-    regularsKilled: {
-      attacker: engineerLossesDef + lineLossesDef.footmen + lineLossesDef.archers + lineLossesDef.cavalry,
-      defender: engineerLossesAtk + lineLossesAtk.footmen + lineLossesAtk.archers + lineLossesAtk.cavalry,
+    // `engineers` are the ruler's OWN crews; hired crews are counted with the
+    // sellswords, exactly as a castle attack reports them.
+    attackerLosses: {
+      ...lineLossesAtk, engineers: crewsAtk.regulars,
+      mercenaries: lineLossesAtk.mercenaries + crewsAtk.hired, mercenariesDisbanded: disbandedA,
     },
+    defenderLosses: {
+      ...lineLossesDef, engineers: crewsDef.regulars,
+      mercenaries: lineLossesDef.mercenaries + crewsDef.hired, mercenariesDisbanded: disbandedD,
+    },
+    regularsKilled: {
+      attacker: crewsDef.regulars + lineLossesDef.footmen + lineLossesDef.archers + lineLossesDef.cavalry,
+      defender: crewsAtk.regulars + lineLossesAtk.footmen + lineLossesAtk.archers + lineLossesAtk.cavalry,
+    },
+    steps,
+    script: Math.min(SCRIPTS - 1, Math.floor(rng() * SCRIPTS)),
     sortied: sortied || undefined,
     civiliansDisplaced: displaced,
     wallIntegrityDamage: wallHp > 0 ? wallDamage / wallHp : 0,
@@ -474,6 +522,10 @@ export function resolveBombard(
         ...crewCountersEmptyLocal(),
         counter_engine: openingCounterEngines,
       }),
+    },
+    after: {
+      attacker: musterRoll(attacker, attacker.army.siegeGear, crewCountersEmptyLocal()),
+      defender: musterRoll(defender, emptySiegeGear(), defender.army.siegeCounters),
     },
     buildingDamage: buildingDamage.length ? buildingDamage : undefined,
     siegeGearLost: atkPark.destroyed,
@@ -581,8 +633,8 @@ function writeBack<T extends string>(
 
 /** Crews killed at their engines, on the casualty rule every other death
  *  follows: one rank, split between the hired and your own, with HEARTHSWORN
- *  and PEACE_MERCY deciding what a head costs. Returns how many actually died. */
-function spendEngineers(p: Player, n: number, war: boolean): number {
+ *  and PEACE_MERCY deciding what a head costs. Returns who actually died. */
+function spendEngineers(p: Player, n: number, war: boolean): StepDead {
   const { mercDead, regDead } = splitRank(
     Math.max(0, Math.floor(n)),
     p.army.mercenaries.engineers,
@@ -591,5 +643,5 @@ function spendEngineers(p: Player, n: number, war: boolean): number {
   );
   p.army.mercenaries.engineers -= mercDead;
   p.army.siegeEngineers -= regDead;
-  return mercDead + regDead;
+  return { regulars: regDead, hired: mercDead };
 }

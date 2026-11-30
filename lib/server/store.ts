@@ -7,7 +7,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CHAT } from "../constants";
+import { BATTLE_REPORT_DAYS, CHAT, TURNS_PER_DAY } from "../constants";
+
+export { BATTLE_REPORT_DAYS };
 import type { BattleReport, Clan, EraRecords, GameEvent, MarketOrder, Player } from "../engine";
 import type { ElderTable } from "../lore/elderAges";
 import { worldServiceEnabled } from "./worldClient";
@@ -58,6 +60,9 @@ export interface ChronicleEntry {
   at: string; // wall-clock ISO
   tone: string; // crown | war | danger | growth | trade | clan | shadow | info
   text: string;
+  /** The battle this news is about, if any — the world may read its report
+   *  (the public part of it) while it is still on file. */
+  battleId?: string;
 }
 
 /** A past era's annals, sealed for good when the age ended. */
@@ -379,8 +384,8 @@ export function pushInbox(world: World, playerId: string, event: GameEvent): voi
  * File a battle: a LIGHT entry in the world doc, the FULL report in a side
  * store of its own.
  *
- * The prose log and the forces snapshot are the two heavy limbs of a report —
- * kilobytes each — and three hundred of them used to ride inside the world
+ * The prose log, the step record and the two muster rolls (who marched, who
+ * was left) are the heavy limbs of a report — kilobytes each — and three hundred of them used to ride inside the world
  * doc, which the whole game reads per page and rewrites per command. Nothing
  * but the report page itself ever opened them: the chronicle, the empire
  * ledger and the public API all read the metadata alone. So the doc keeps the
@@ -394,20 +399,27 @@ export function pushInbox(world: World, playerId: string, event: GameEvent): voi
  */
 export function pushBattle(world: World, report: BattleReport): void {
   (g.__woePendingBattles ??= []).push(report);
-  world.battles.unshift({ ...report, log: [], forces: undefined });
+  // The light entry drops the heavy limbs — and `after`, which is for the two
+  // commanders only and must not ride in a doc the whole world reads.
+  world.battles.unshift({ ...report, log: [], forces: undefined, after: undefined, steps: undefined });
   if (world.battles.length > 300) world.battles.length = 300;
 }
 
 const BATTLES_DIR = path.join(DATA_DIR, "battles");
 /**
- * How long a battle's FULL report outlives the battle. The world doc's index
- * keeps only the newest 300 battles and the chronicle's inbox keeps 60 events,
- * so nothing in the game can still link a report this old — but the side rows
- * themselves accumulated FOREVER, roughly a third of a gigabyte per month of
- * real war, unbounded across eras. Pruned opportunistically from the same
- * flush that files new reports, at most once a day.
+ * How long a battle's FULL report outlives the battle: FIVE DAYS. After that
+ * it can no longer be opened (`loadBattle`) and its stored copy is deleted —
+ * the one-line entry in the chronicle stays. Reports are kilobytes each and
+ * the side rows used to accumulate forever, roughly a third of a gigabyte per
+ * month of real war. Pruned opportunistically from the same flush that files
+ * new reports, at most once a day.
  */
-const BATTLE_DOC_RETENTION_DAYS = 45;
+const BATTLE_DOC_RETENTION_DAYS = BATTLE_REPORT_DAYS;
+
+/** Can this battle's full report still be read? Counted in game days. */
+export function battleReportOnFile(world: World, battleTick: number): boolean {
+  return world.meta.tickNumber - battleTick <= BATTLE_REPORT_DAYS * TURNS_PER_DAY;
+}
 let lastBattlePruneMs = 0;
 
 async function pruneBattleDocs(): Promise<void> {
@@ -483,6 +495,13 @@ export async function flushBattleDocs(): Promise<void> {
  * if a flush ever failed, which reads as a terse report rather than a 404.
  */
 export async function loadBattle(world: World, id: string): Promise<BattleReport | undefined> {
+  const found = await readBattle(world, id);
+  // Older than BATTLE_REPORT_DAYS: off the books, whether or not the stored
+  // copy has been swept yet.
+  return found && battleReportOnFile(world, found.tick) ? found : undefined;
+}
+
+async function readBattle(world: World, id: string): Promise<BattleReport | undefined> {
   const inDoc = world.battles.find((b) => b.id === id);
   if (!SAFE_BATTLE_ID.test(id)) return inDoc;
   const sb = supabase();
@@ -499,9 +518,9 @@ export async function loadBattle(world: World, id: string): Promise<BattleReport
 }
 
 /** Record a significant world event in the age's grand chronicle (the Annals). */
-export function pushChronicle(world: World, tone: string, text: string): void {
+export function pushChronicle(world: World, tone: string, text: string, battleId?: string): void {
   const list = world.chronicle ?? (world.chronicle = []);
-  list.unshift({ tick: world.meta.tickNumber, at: new Date().toISOString(), tone, text });
+  list.unshift({ tick: world.meta.tickNumber, at: new Date().toISOString(), tone, text, ...(battleId ? { battleId } : {}) });
   if (list.length > 250) list.length = 250;
 }
 

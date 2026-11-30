@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { flushBattleDocs, loadBattle, pushBattle } from "./store";
+import { BATTLE_REPORT_DAYS, battleReportOnFile, flushBattleDocs, loadBattle, pushBattle } from "./store";
 import { seedWorld } from "./world";
 import type { BattleReport } from "../engine";
 
@@ -74,6 +74,23 @@ describe("battle reports ride outside the world doc", () => {
   });
 });
 
+describe("a full report is kept for five days", () => {
+  it("can be opened up to five game days after the battle, and not after", async () => {
+    const world = seedWorld();
+    const id = "44444444-4444-4444-8444-444444444444";
+    pushBattle(world, report(id));
+    const fought = world.battles[0].tick;
+    world.meta.tickNumber = fought + BATTLE_REPORT_DAYS * 144;
+    expect(battleReportOnFile(world, fought)).toBe(true);
+    expect(await loadBattle(world, id)).toBeDefined();
+    world.meta.tickNumber += 1;
+    expect(battleReportOnFile(world, fought)).toBe(false);
+    expect(await loadBattle(world, id)).toBeUndefined();
+    // The one-line entry stays in the chronicle.
+    expect(world.battles[0].id).toBe(id);
+  });
+});
+
 describe("the flush actually lands the docs (file mode)", () => {
   it("drains the queue to disk, and loadBattle serves the FULL report", async () => {
     const world = seedWorld();
@@ -90,6 +107,10 @@ describe("the flush actually lands the docs (file mode)", () => {
     const loaded = await loadBattle(world, id);
     expect(loaded?.log).toHaveLength(2);
     expect(world.battles[0].log).toEqual([]);
+    // What only the two commanders may see never rides in the world doc.
+    pushBattle(world, { ...report(id), after: {} as never, steps: [] });
+    expect(world.battles[0].after).toBeUndefined();
+    expect(world.battles[0].steps).toBeUndefined();
     fs.rmSync(path.join(process.cwd(), "data", "battles", `${id}.json`), { force: true });
   });
 });

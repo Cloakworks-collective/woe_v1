@@ -6,6 +6,7 @@ import { ToneGlyph } from "@/components/ToneGlyph";
 import { timeAgo } from "@/components/timeAgo";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
+import { battleReportOnFile } from "@/lib/server/store";
 
 export const metadata = { title: "Battles" };
 
@@ -65,7 +66,7 @@ export default async function WorldNewsPage({
       <LearnLink href="/guide#battle">How battles &amp; wars are fought</LearnLink>
       <Panel
         title={`📜 The Grand Chronicle — ${world.meta.eraName}`}
-        info="The whole realm's story as it happens — crowns won and lost, wars declared, castles sacked. When the age ends this chronicle is sealed into the Annals for good. Army composition and plunder stay with the combatants: send scouts and spies if you would know more, and ride to your own Chronicle for your story."
+        info="The whole realm's story as it happens — crowns won and lost, wars declared, castles sacked. When the age ends this chronicle is sealed into the Annals for good. A battle that made the news links to its report for five days. What each army had left afterwards stays with the two commanders: send scouts and spies if you would know more, and ride to your own Chronicle for your story."
       >
         <p style={{ fontSize: 13.5, marginBottom: 8 }}>
           <Link href="/rankings/records">⚔ War Records of this age</Link> ·{" "}
@@ -104,7 +105,15 @@ export default async function WorldNewsPage({
             {paged.shown.map((e, i) => (
               <li key={`${e.tick}-${i}`} className={`chron-row tone-${e.tone}`}>
                 <ToneGlyph tone={e.tone} />
-                <span className="chron-line">{e.text}</span>
+                <span className="chron-line">
+                  {e.text}
+                  {e.battleId && battleReportOnFile(world, e.tick) && (
+                    <>
+                      {" "}
+                      <Link href={`/battle/${e.battleId}`}>[report]</Link>
+                    </>
+                  )}
+                </span>
                 <span className="chron-when" title={`turn ${e.tick}`}>
                   {timeAgo(e, world.meta)}
                 </span>

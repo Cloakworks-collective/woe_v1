@@ -27,6 +27,10 @@ export const TURN_MINUTES = 10; // minutes of real time per game turn
 export const TURNS_PER_DAY = 144; // one game "day" (dawn to dawn)
 export const TICKS_PER_HOUR = 6;
 
+/** How many game days the FULL report of a battle can be opened for. After
+ *  that only its one-line entry in the chronicles remains. */
+export const BATTLE_REPORT_DAYS = 5; // days
+
 /** No attacks of any kind during the first N days of an era. */
 export const ERA_PEACE_DAYS = 5; // days
 /** Attack immunity for players joining mid-era. */

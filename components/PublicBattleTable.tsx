@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TURN_MINUTES } from "@/lib/constants";
+import { BATTLE_REPORT_DAYS, TURN_MINUTES, TURNS_PER_DAY } from "@/lib/constants";
 import type { PublicBattle } from "@/lib/engine";
 
 const MODE_ICON: Record<string, string> = {
@@ -24,7 +24,7 @@ function whenAgo(tick: number, nowTick: number): string {
  * The redacted battle rows every player may see — no composition, no loot.
  *
  * Deliberately four facts: who attacked, who defended, what it cost each side,
- * and when. Outcome and structural damage used to sit here too, but a public
+ * and when — and a link to the public part of the full report. Outcome and structural damage used to sit here too, but a public
  * feed is scanned rather than read, and "who hit whom, how badly, how recently"
  * is the whole question it is scanned for.
  */
@@ -51,6 +51,7 @@ export function PublicBattleTable({
             <th className="num">Attacker lost</th>
             <th className="num">Defender lost</th>
             <th className="num">When</th>
+            <th>Report</th>
           </tr>
         </thead>
         <tbody>
@@ -72,6 +73,17 @@ export function PublicBattleTable({
                   {nowTick === undefined
                     ? `turn ${b.tick.toLocaleString("en-US")}`
                     : whenAgo(b.tick, nowTick)}
+                </td>
+                <td>
+                  {/* The public part of the report: the chronicle and the
+                      reckoning. Kept on file for BATTLE_REPORT_DAYS. */}
+                  {nowTick !== undefined && nowTick - b.tick > BATTLE_REPORT_DAYS * TURNS_PER_DAY ? (
+                    <span style={{ color: "var(--ink-soft)" }} title={`Full reports are kept for ${BATTLE_REPORT_DAYS} days.`}>
+                      off file
+                    </span>
+                  ) : (
+                    <Link href={`/battle/${b.id}`}>report</Link>
+                  )}
                 </td>
               </tr>
             );

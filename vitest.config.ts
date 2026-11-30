@@ -13,6 +13,9 @@ export default defineConfig({
     // would need an environment set here first.
     include: ["lib/**/*.test.ts", "components/**/*.test.ts", "simulations/**/*.test.ts"],
   },
+  // Components are rendered to a string in a few tests (no DOM needed), so
+  // their JSX has to compile here the way Next compiles it.
+  esbuild: { jsx: "automatic" },
   resolve: {
     // Mirror the `@/*` alias from tsconfig. Engine tests use relative imports and
     // never needed it, but anything reaching into app-facing modules (the balance

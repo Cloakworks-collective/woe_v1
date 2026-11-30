@@ -92,12 +92,8 @@ function holder(size: number): Player {
 }
 
 /**
- * Engines DESTROYED must be read off the sortie's own log line, not off the
- * park. A besieger who loses the field forfeits a share of their siege train
- * (SIEGE_GEAR_LOSS_ON_DEFEAT) — an earlier version of this harness diffed the
- * park and read that forfeit as sortie damage, which inverted the whole table:
- * the strongest screen appeared to lose the most engines, because it was the
- * one whose attacker lost the battle.
+ * Engines DESTROYED are read off the sortie's own log line, so that nothing
+ * else that wrecks an engine in the same battle is counted as the sally's.
  */
 const enginesSmashed = (text: string) => Number(/(\d+) engines? (?:is|are) smashed/.exec(text)?.[1] ?? 0);
 
