@@ -196,7 +196,7 @@ export const CURVES: CurveMeta[] = [
     xMax: 10,
     xStep: 1,
     group: "Siege",
-    desc: "The softest ladder in the game, off the dearest entry. What the Engine Yard sells is PERMISSION — each level unlocks an engine or the answer to one — and permission belongs at the bottom, where it decides whether an empire fights sieges at all. A gentle rate keeps offence and defence both reachable; an empire that can afford Trebuchets but not Counter-Engines is a bad trade for everyone.",
+    desc: "The softest ladder in the game, off the dearest entry. What the Engine Yard sells is PERMISSION — each level unlocks an engine or the answer to one — and permission belongs at the bottom, where it decides whether an empire fights sieges at all. A gentle rate keeps offence and defence both reachable; an empire that can afford Trebuchets but not Tower Catapults is a bad trade for everyone.",
   },
   {
     key: "WARWORKS_COST_CURVE",
@@ -451,7 +451,7 @@ export const SCALARS: ScalarMeta[] = [
   { key: "ENGINEER_RISK_UNCOVERED", label: "Uncovered crews die at", unit: "× the chance", group: "Siege", value: C.ENGINEER_RISK.UNCOVERED, min: 1, step: 0.5, desc: "How much higher the share of crews killed is when there is no army to speak of around them." },
   { key: "GIVE_UP_LOSS", label: "Battery falls silent after losing", unit: "%", group: "Siege", value: C.ARTILLERY_DUEL.GIVE_UP_LOSS, min: 0, max: 1, step: 0.05, pct: true, desc: "A defending battery stops answering only when this much of it is wreckage AND what remains is outgunned. Requiring BOTH is deliberate: it means you cannot reach the give-up state without first being ground down to it, so keeping no counters is never a cheap way to opt out of the duel." },
   { key: "WALL_EDGE_BASE", label: "Wall defence edge", unit: "%", group: "Siege", value: C.WALL_EDGE.BASE, min: 0, max: 2, step: 0.05, pct: true, desc: "What ANY standing wall gives its defenders. Flat by design — a wall is a wall. Wall LEVEL buys health, not a bigger bonus." },
-  { key: "TROOPS_PER_TOWER", label: "Troops per siege tower", unit: "troops", group: "Siege", value: C.WALL_EDGE.TROOPS_PER_TOWER, min: 1, step: 10, desc: "A siege tower puts this many men on the parapet in formation, against a ladder's thirty and a grapple's ten — and they arrive fighting a far lesser wall." },
+  { key: "TROOPS_PER_TOWER", label: "Troops per siege tower", unit: "troops", group: "Siege", value: C.WALL_EDGE.TROOPS_PER_TOWER, min: 1, step: 10, desc: "A siege tower puts this many men on the parapet in formation, against a ladder's thirty and a grapple's ten. Whoever is carried over fights with no wall bonus against them." },
   { key: "REVENGE_BLOODLUST", label: "Revenge bloodlust", unit: "%", group: "Siege", value: C.REVENGE_BLOODLUST, min: 0, max: 2, step: 0.05, pct: true, desc: "Extra damage an AVENGING host deals, additive into the bonus pool. The only damage bonus in the game bought with nothing — no research, no building, no gold: you earn it by being hit. It matters more than it sounds, because a revenge cannot be answered with a yield and takes no loot, so this is the dial that decides whether the payment in dead regulars is ever actually collected." },
   { key: "YIELD_WALL_SHARE", label: "Wall counted toward surrender", unit: "% of the wall edge", group: "Siege", value: C.YIELD.WALL_SHARE, min: 0, max: 1, step: 0.05, pct: true, desc: "How much of the wall's defence edge counts when a garrison weighs whether to lay down arms. The wall protects in full in any fight that happens; this only decides whether it also makes a beaten garrison stand and fight. At 100% they hold out behind stone and lose regulars in battles they would have declined in the open; at 0% they decide exactly as they would on a raid." },
   { key: "SORTIE_TRIGGER_RATIO", label: "Sortie opens the gates at", unit: "× the screen", group: "Siege", value: C.SORTIE.TRIGGER_RATIO, min: 1, step: 0.1, desc: "How far the defender's footmen and cavalry must outweigh the attacker's screen before the gates open at all. Clearing this only buys the CHANCE to fight: the screen still has to be beaten in the open before anything reaches the engines." },
@@ -464,8 +464,6 @@ export const SCALARS: ScalarMeta[] = [
   { key: "SORTIE_SURPRISE", label: "Sally surprise", unit: "%", group: "Siege", value: C.SORTIE.SURPRISE, min: 0, max: 3, step: 0.1, pct: true, desc: "How much harder everything the sallying cavalry and footmen land is — on the siege line and at the rear alike. The garrison chooses its moment, and the gates open on a besieger who was watching the wall. It belongs to the army riding out and nobody else." },
   { key: "SORTIE_ENGINE_WRECK", label: "Sally against engines", unit: "×", group: "Siege", value: C.SORTIE.ENGINE_WRECK, min: 1, step: 1, desc: "What a breakthrough is worth against the engines themselves. A blow sized to kill a man is nothing to a trebuchet's frame, so without this a sally barely scratches a siege park. The only number that says how good soldiers are at smashing machines." },
   { key: "SORTIE_ENGINE_SHARE", label: "Breakthrough aimed at the engines", unit: "%", group: "Siege", value: C.SORTIE.ENGINE_SHARE, min: 0, max: 1, step: 0.05, pct: true, desc: "Of what a breakthrough lands, the share that goes into the siege park rather than the archers and engineers defending it. Riders come for the engines — but they have to go through people to reach them, and what they spend on people is not spent on trebuchets." },
-  { key: "ENGINEER_POWER", label: "Engineer power", unit: "power", group: "Siege", value: C.UNIT_POWER.engineer.power, min: 0, step: 5, desc: "What an engineer manages when a sortie reaches the siege lines and they pick up whatever is to hand — about half a light footman. Read ONLY by the rear-guard clash: engineers never march out to attack." },
-  { key: "DAMAGE_TAKEN_ENGINEER", label: "Damage an engineer takes", unit: "% of a blow", group: "Siege", value: C.DAMAGE_TAKEN.engineer, min: 0, max: 1, step: 0.05, pct: true, desc: "Not skill — flight. Engineers scatter into the lines the moment horse are among the engines, and a rider chasing one is a rider not burning a trebuchet. Without some relief here a single breakthrough would end a siege by killing every crew on the field. Level with cavalry and worse than a drilled footman: running beats standing to shoot, and loses to a shield." },
   // The two COUNTED structures are priced per instance, since level() on them
   // returns HOW MANY you own — squaring a count would read a 240-hall barracks
   // as fifty-seven Citadels. See COUNTED_HP_PER_UNIT.
@@ -559,7 +557,6 @@ export const REF_TABLES: RefTable[] = [
           C.UNIT_STATS[u][t].health,
         ]),
       ),
-      ["engineer (untiered)", C.UNIT_POWER.engineer.power, C.UNIT_POWER.engineer.health],
     ],
   },
   {
@@ -568,7 +565,7 @@ export const REF_TABLES: RefTable[] = [
     group: "Units",
     desc: "The other half of survivability, and the one nobody sees on a unit card. Damage aimed at an arm is multiplied by this before it touches anybody, so a footman behind a shield turns four blows in five while an archer — hands full of bow, no shield, standing still to shoot — turns three in five. It applies to hired and raised alike: a bought archer is still an archer. Engineers carry the flight rate rather than a skill one; they scatter, and a rider chasing one is a rider not burning a trebuchet.",
     headers: ["Unit", "Takes", "Turns aside"],
-    rows: (["footman", "cavalry", "archer", "engineer"] as const).map((u) => [
+    rows: (["footman", "cavalry", "archer"] as const).map((u) => [
       u,
       `${Math.round(C.DAMAGE_TAKEN[u] * 100)}%`,
       `${Math.round((1 - C.DAMAGE_TAKEN[u]) * 100)}%`,
@@ -589,7 +586,7 @@ export const REF_TABLES: RefTable[] = [
     key: "counters",
     title: "The Battlements",
     group: "War",
-    desc: "A wall's defences. Wall Engines are crewed and wear under fire; Wall Works need no crew; Wall Stores are ammunition, spent when thrown. Each needs an Engine Yard of the listed level.",
+    desc: "A wall's defences. Wall Engines are crewed by engineers and wear under fire; Wall Works and Wall Stores need no engineers; the stores are ammunition, spent when thrown. Each needs an Engine Yard of the listed level.",
     headers: ["Piece", "Kind", "Power", "Health", "Gold", "Crew", "Yard level"],
     rows: (Object.keys(C.SIEGE_COUNTERS) as (keyof typeof C.SIEGE_COUNTERS)[]).map((k) => {
       const c = C.SIEGE_COUNTERS[k];

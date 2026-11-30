@@ -5,7 +5,8 @@
 import type { Race } from "../constants/races";
 import type { BuildingId, CounterType } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
-import type { CatapultOrder, FirePotOrder, TrebuchetOrder } from "../constants/battleBalance";
+import type { CatapultOrder, FirePotOrder,
+  ParapetOrder, TrebuchetOrder } from "../constants/battleBalance";
 import { EFFECT_PER_LEVEL, EXPERIENCE, MAX_FIELD_LEVEL, RESEARCH_EFFECT_PER_LEVEL, shelterAtLevel } from "../constants";
 
 export type Resource = "food" | "wood" | "stone" | "ore";
@@ -107,6 +108,8 @@ export interface ArmyState {
    *  FIRE_POT_ORDERS. Each defaults to the first when unset. */
   catapultOrder?: CatapultOrder;
   firePotOrder?: FirePotOrder;
+  /** Which job on the parapet the garrison mans first — see PARAPET_ORDERS. */
+  parapetOrder?: ParapetOrder;
 }
 
 // ── Premium — the Royal Charter (spec/clans.md) ───────────────────────────
@@ -696,7 +699,7 @@ export function emptyMercForce(): MercForce {
 
 export function emptySiegeCounters(): Record<CounterType, number> {
   return {
-    billhooks: 0,
+    rocks: 0,
     forkpoles: 0,
     fire_pots: 0,
     boiling_oil: 0,
@@ -717,7 +720,7 @@ export function fullGearIntegrity(): Record<SiegeGearType, number> {
 }
 
 export function fullCounterIntegrity(): Record<CounterType, number> {
-  return { billhooks: 1, forkpoles: 1, fire_pots: 1, boiling_oil: 1, hoardings: 1, counter_engine: 1, springalds: 1 };
+  return { rocks: 1, forkpoles: 1, fire_pots: 1, boiling_oil: 1, hoardings: 1, counter_engine: 1, springalds: 1 };
 }
 
 /** Hired blades in the battle line — the arms that hold ground. */
@@ -792,6 +795,15 @@ export function normalizePlayer(p: Player): Player {
   // Springalds joined the Battlements after these records were first written.
   a.siegeCounters.springalds ??= 0;
   a.siegeCounterIntegrity.springalds ??= 1;
+  // Rocks replaced Bill-hooks: the old parties are struck off the rolls.
+  a.siegeCounters.rocks ??= 0;
+  a.siegeCounterIntegrity.rocks ??= 1;
+  delete (a.siegeCounters as Record<string, number>).billhooks;
+  delete (a.siegeCounterIntegrity as Record<string, number>).billhooks;
+  // Nothing wears these any more, and nothing mends them: make them whole.
+  a.siegeGearIntegrity.ropes = 1;
+  a.siegeGearIntegrity.ladders = 1;
+  for (const t of ["forkpoles", "fire_pots", "boiling_oil", "rocks"] as const) a.siegeCounterIntegrity[t] = 1;
   // The trebuchet order was two-valued: "general" is now "balanced" and
   // "counter" (everything at their battery) is "duel".
   const oldStance = a.siegeStance as string | undefined;

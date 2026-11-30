@@ -1258,6 +1258,41 @@ select:focus-visible {
   height: 10px;
 }
 
+/* Wall stores — red when gone, orange when low, green when stocked. */
+.bar.stock-ok > i {
+  background: linear-gradient(#7fa22e, var(--green-dark));
+}
+
+.bar.stock-low > i {
+  background: linear-gradient(#d9a13c, #a06f1e);
+}
+
+.stock-chip {
+  display: inline-block;
+  font: 700 11px Verdana, sans-serif;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-right: 4px;
+  color: #fff;
+}
+
+.stock-chip.ok {
+  background: var(--green);
+}
+
+.stock-chip.low {
+  background: #b9801f;
+}
+
+.stock-chip.out {
+  background: var(--red);
+}
+
+.stock-room {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
 /* Lock / installed status chips on a siege card. */
 .siege-chip {
   display: inline-block;

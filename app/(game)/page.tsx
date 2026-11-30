@@ -154,7 +154,7 @@ export default async function CommandView({
     makeHolding("gold", "Gold", <ResIcon kind="gold" size={20} />),
     ...RES_LABELS.map(({ key, label, icon }) => makeHolding(key, label, icon)),
   ];
-  const nextFoundryStep = WAR_FOUNDRY_LADDER.find((s) => s.level === level(p, "war_foundry") + 1);
+  const nextFoundrySteps = WAR_FOUNDRY_LADDER.filter((s) => s.level === level(p, "war_foundry") + 1);
   // Siege: having an engine and having it MANNED are different — an uncrewed
   // engine can't fire. Compute what's actually fielded.
   const crewed = crewGear(p.army.siegeGear, p.army.siegeEngineers);
@@ -619,7 +619,7 @@ export default async function CommandView({
               icon={<BuildingArt id="war_foundry" level={level(p, "war_foundry")} size={46} title="Engine Yard" integrity={structureIntegrity(p, "war_foundry")} />}
               label="Engine Yard"
               value={`level ${level(p, "war_foundry")} / 10`}
-              sub={nextFoundryStep ? `next: ${nextFoundryStep.name}` : "the full ladder is forged"}
+              sub={nextFoundrySteps.length > 0 ? `next: ${nextFoundrySteps.map((s) => s.name).join(" & ")}` : "the full ladder is forged"}
             />
             {GEAR_KEYS.map((key) => {
               const built = p.army.siegeGear[key];

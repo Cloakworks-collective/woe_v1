@@ -87,6 +87,7 @@ import {
   setSiegeStance,
   setCatapultOrder,
   setFirePotOrder,
+  setParapetOrder,
   setRecruitHour,
   repairWalls,
   resolveBattle,
@@ -504,6 +505,8 @@ function dispatch(
       return put(setCatapultOrder(player, str(args.order)).player), undefined;
     case "setFirePotOrder":
       return put(setFirePotOrder(player, str(args.order)).player), undefined;
+    case "setParapetOrder":
+      return put(setParapetOrder(player, str(args.order)).player), undefined;
 
     // ── War ───────────────────────────────────────────────────────────
     case "attack":

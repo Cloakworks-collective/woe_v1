@@ -24,6 +24,7 @@ import {
   SALVAGE,
   CASUALTY_TIER_ORDER,
   HOARDING,
+  PARAPET,
   LINE_HOLD,
   MATCHUP,
   SIEGE_COUNTERS,
@@ -68,6 +69,7 @@ import {
   armHeads,
   fieldPower,
   headcount,
+  fellHeads,
   healthLostShare,
   damageEngineers,
   killEngineers,
@@ -96,6 +98,7 @@ import {
   damagePark,
   defenderCrews,
   makePark,
+  manParapet,
   parkStrength,
   counterSilenced,
   rollDefenderEdge,
@@ -105,7 +108,7 @@ import {
   type Park,
 } from "./duel";
 import { rankingScore } from "../score";
-import { archerWallDelivery, blendWallEdge, damageToIntegrity, wallHealth } from "./walls";
+import { blendWallEdge, damageToIntegrity, wallHealth } from "./walls";
 import { displaceCivilians, fallenValue, lootKind, lootShare, plunderGold, plunderResource, unbankedGold, unstored } from "./loot";
 
 export interface BattleOptions {
@@ -287,10 +290,14 @@ export function resolveBattle(
   const wallHp = hasWall ? wallHealth(defender) : 0;
   let wallDamage = 0;
 
+  // Ladders the Fork Poles pushed off in this attack. They are not broken —
+  // the besieger keeps them — but they carry nobody over today.
+  let laddersPushed = 0;
   const refreshWall = () => {
     if (!hasWall) return { blendedEdge: 0, grappled: 0, laddered: 0, towered: 0, unaided: 0 };
     const troops = headcount(atk);
-    const esc = blendWallEdge(defender, troops, atkPark.crewed, atkPark.integrity);
+    const standing = { ...atkPark.crewed, ladders: atkPark.crewed.ladders - laddersPushed };
+    const esc = blendWallEdge(defender, troops, standing, atkPark.integrity);
     // A wall that has been battered shelters proportionally less.
     setWallEdge(def, esc.blendedEdge * wallIntegrity);
     return esc;
@@ -390,15 +397,51 @@ export function resolveBattle(
 
     // Phase 0 — the engine duel.
     if (walls) {
-      const duel = runDuelRound({ attacker, defender, atkPark, defPark, war, rng, defenderEdge, returnShare: counterShare });
+      // The parapet is worked by the garrison's own troops — everyone but the
+      // archers — and they go on to fight afterwards. See PARAPET.
+      const hands = hasWall ? armHeads(def, "footman") + armHeads(def, "cavalry") : 0;
+      const parapet = manParapet(defender, level(defender, "walls"), hands, atkPark.crewed);
+      const duel = runDuelRound({
+        attacker, defender, atkPark, defPark, war, rng, defenderEdge, returnShare: counterShare, pots: parapet.fire_pots,
+      });
       for (const note of duel.notes) say(round, "counter-duel", note, { tone: "neutral" });
 
+      // ── The climb ───────────────────────────────────────────────────────
+      // Whoever is on a rope, a ladder or a tower that survived the duel is
+      // going over. FORK POLES push ladders off: nobody on a pushed ladder
+      // gets over and a share of them die in the fall. ROCKS kill men on the
+      // ropes, and the rest of the rope party still makes the top. Neither
+      // tool, nor the rope and ladder crews, is ever hurt.
+      const climb = refreshWall();
+      const ladders = atkPark.crewed.ladders;
+      laddersPushed = Math.min(parapet.forkpoles, ladders);
+      const thrownOff = ladders > 0 ? climb.laddered * (laddersPushed / ladders) : 0;
+      const fallen = Math.round(thrownOff * PARAPET.PUSHED_KILLED);
+      const rocks = Math.min(parapet.rocks, Math.ceil(climb.grappled) * PARAPET.ROCKS_PER_KILL);
+      const stoned = Math.floor(rocks / PARAPET.ROCKS_PER_KILL);
+      if (rocks > 0) {
+        defPark.crewed.rocks -= rocks;
+        defPark.destroyed.rocks = (defPark.destroyed.rocks ?? 0) + rocks;
+      }
+      if (laddersPushed > 0 || rocks > 0) {
+        const before = totalCasualties(atk.losses);
+        fellHeads(atk, fallen + stoned);
+        const dead = totalCasualties(atk.losses) - before;
+        if (laddersPushed > 0) {
+          say(round, "counter-duel",
+            `Their fork poles push ${laddersPushed} of our ${ladders} ladders off the wall — ${Math.round(thrownOff)} troops are thrown back to the foot of it.`,
+            { tone: "bad" });
+        }
+        if (rocks > 0) {
+          say(round, "counter-duel", `${rocks} rocks come down on the troops climbing our ropes.`, { tone: "bad" });
+        }
+        say(round, "counter-duel", `${dead} of ours are killed in the climb.`, { tone: "bad" });
+      }
+
       // Boiling Oil is poured on the men pushing the rams — never more of it
-      // than it takes to reach the cap, and every cauldron poured is spent.
-      const oil = Math.min(
-        defPark.crewed.boiling_oil,
-        Math.ceil(COUNTER_DUEL.OIL_SCALD_CAP / COUNTER_DUEL.OIL_SCALD_PER_CAULDRON),
-      );
+      // than it takes to reach the cap, only what the garrison had hands to
+      // pour, and every cauldron poured is spent.
+      const oil = parapet.boiling_oil;
       if (oil > 0 && ramCrew.total > 0 && atkPark.crewed.rams > 0 && !ramCrewJoined) {
         defPark.crewed.boiling_oil -= oil;
         defPark.destroyed.boiling_oil = (defPark.destroyed.boiling_oil ?? 0) + oil;
@@ -519,9 +562,8 @@ export function resolveBattle(
       });
     };
 
-    // Phase 2 — archers. Attackers shoot badly at an intact parapet.
-    const archerGate = archerWallDelivery(wallIntegrity, hasWall);
-    const aArrow = armPower(atk, "archer") * aLuck * archerGate;
+    // Phase 2 — archers. The wall's only effect on them is the defenders' edge.
+    const aArrow = armPower(atk, "archer") * aLuck;
     const dArrow = armPower(def, "archer") * dLuck;
     aDealt += aArrow;
     dDealt += dArrow;
@@ -980,7 +1022,7 @@ function toUnitLosses(l: Side["losses"]): UnitLosses {
 }
 
 function crewCountersEmpty(): Record<CounterType, number> {
-  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
+  return { rocks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
 }
 
 /** Boiling oil kills men on the beams. They are counted where they stand — in

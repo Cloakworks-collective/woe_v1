@@ -114,7 +114,7 @@ function broken(arm: Arm, size: number): Player {
   // The battery is wreckage. Modelled as no crewed counters at all, which is
   // what "silenced" amounts to once the guns are past the wreck line.
   p.army.siegeCounters = {
-    billhooks: 0, forkpoles: 0, fire_pots: 0,
+    rocks: 0, forkpoles: 0, fire_pots: 0,
     boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0,
   };
   p.army.siegeCounterIntegrity = fullCounterIntegrity();

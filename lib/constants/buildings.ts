@@ -155,27 +155,27 @@ export interface FoundryStep {
   counters?: GearKey;
 }
 
-/** The Engine Yard ladder still runs 1–10 and still alternates offense/defense.
- *  Levels 7 and 8 now unlock TWO things each: the missile engine and the
- *  assault tower, and their two answers. */
+/** The Engine Yard ladder runs 1–10. The Battlements come early and cheap —
+ *  a wall can throw rocks from level 1 — and several levels unlock a piece for
+ *  each half at once. */
 export const WAR_FOUNDRY_LADDER: FoundryStep[] = [
   { level: 1, side: "offense", name: "Ropes & Grapples", gearKey: "ropes" },
-  { level: 2, side: "defense", name: "Bill-hooks", counters: "ropes" },
+  { level: 1, side: "defense", name: "Rocks", counters: "ropes" },
+  { level: 2, side: "defense", name: "Fork Poles", counters: "ladders" },
   { level: 3, side: "offense", name: "Ladders", gearKey: "ladders" },
-  { level: 4, side: "defense", name: "Fork Poles", counters: "ladders" },
+  { level: 3, side: "defense", name: "Boiling Oil", counters: "rams" },
+  { level: 4, side: "defense", name: "Hoardings", counters: "ballistae" },
   { level: 5, side: "offense", name: "Battering Ram", gearKey: "rams" },
-  { level: 6, side: "defense", name: "Boiling Oil", counters: "rams" },
+  { level: 6, side: "defense", name: "Fire Pots", counters: "siege_towers" },
   { level: 7, side: "offense", name: "Ballista", gearKey: "ballistae" },
   { level: 7, side: "offense", name: "Siege Tower", gearKey: "siege_towers" },
-  { level: 7, side: "defense", name: "Springalds" },
-  { level: 8, side: "defense", name: "Hoardings", counters: "ballistae" },
-  { level: 8, side: "defense", name: "Fire Pots", counters: "siege_towers" },
+  { level: 8, side: "defense", name: "Springalds" },
   { level: 9, side: "offense", name: "Trebuchet", gearKey: "trebuchets" },
   { level: 10, side: "defense", name: "Tower Catapults", counters: "trebuchets" },
 ];
 
 export type CounterType =
-  | "billhooks"
+  | "rocks"
   | "forkpoles"
   | "fire_pots"
   | "boiling_oil"
@@ -189,17 +189,11 @@ export const COUNTER_TYPES: CounterType[] = [
   "counter_engine",
   "springalds",
   "forkpoles",
-  "billhooks",
   "hoardings",
   "fire_pots",
   "boiling_oil",
+  "rocks",
 ];
-
-/** The two escalade tools and the Wall Engine that throws each one back. */
-export const COUNTER_FOR: Partial<Record<GearKey, CounterType>> = {
-  ropes: "billhooks",
-  ladders: "forkpoles",
-};
 
 export const WALL_NAMES = [
   "", // level 0 — no walls

@@ -149,7 +149,7 @@ function ArmyForm({
           <tr>
             <th>
               Sellswords{" "}
-              <Info tip="Hired blades take the first 70% of the damage that lands on their own arm AND their own rank — the screen never falls through from one tier to another, so light sellswords do nothing for heavy regulars. Damage walks light → medium → heavy. They earn no veterancy, and are paid off automatically when the regulars commanding them die." />
+              <Info tip="Damage walks light → medium → heavy within an arm, and a whole rank dies before the next is touched: sellswords in a cheaper rank shield your regulars completely, and in a shared rank they take 90% of what lands. Your own regulars also take twice the damage to kill. Sellswords earn no veterancy, and are paid off automatically when the regulars commanding them die." />
             </th>
             <th>Light</th>
             <th>Medium</th>
@@ -167,7 +167,7 @@ function ArmyForm({
       <div className="calc-grid">
         <label>
           Engineers{" "}
-          <Info tip="They crew engines and they die. They never march out to attack, but they fight if a sortie reaches the siege lines. Uncrewed engines are lumber — and you may keep only twice what your crews can man — so this is the real cap on your siege train." />
+          <Info tip="They crew engines and they die: enemy fire on their engines kills 10–20% of the crews, and a sortie that reaches the siege lines makes them fight as light footmen. Uncrewed engines are lumber — and you may keep only twice what your crews can man — so this is the real cap on your siege train." />
           <NumBox label="Engineers" value={army.engineers} onChange={(n) => set({ engineers: n })} />
         </label>
         <label>

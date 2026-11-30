@@ -227,7 +227,7 @@ export function advisorReport(p: Player): AdvisorReport {
   let defensive: string;
   if (wallLvl === 0) {
     defensive =
-      "We stand undefended, sire — not one course of stone rings the town, so a siege reaches us at full force. Raise The Walls (Buildings → Military): even a Timber Palisade adds +10% to every defender, and each level makes storming us costlier.";
+      "We stand undefended, sire — not one course of stone rings the town, so a siege reaches us at full force. Raise The Walls (Buildings → Military): even a Timber Palisade makes every defender +50% harder to kill, and each level makes the wall harder to break.";
   } else if (p.wallIntegrity < 0.7) {
     defensive =
       `${theWallName(p)} is battered to ${Math.round(p.wallIntegrity * 100)}% — its defence bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and damaged walls also frighten off up to half our daily settlers. Send the masons at once; a repair costs only half the damage.`;
@@ -236,7 +236,7 @@ export function advisorReport(p: Player): AdvisorReport {
       `${theWallName(p)} took some knocks (${Math.round(p.wallIntegrity * 100)}%). Repair it when gold allows to restore the full +${wallBonus}% and stop settlers shying from the rubble. Otherwise it still stands proud.`;
   } else {
     defensive =
-      `${theWallName(p)} holds firm — +${wallBonus}% to our defenders. ${wallLvl < 10 ? "Another course of stone (and the Engine Yard counters that pair with it) would make an enemy's engines break upon us." : "The Citadel is complete; keep the Engine Yard counters current so their siege gear shatters against it."}`;
+      `${theWallName(p)} holds firm — +${wallBonus}% to our defenders. ${wallLvl < 10 ? "Another course of stone would take longer to break, and hold more on its Battlements." : "The Citadel is complete; keep the Battlements stocked so their siege gear breaks against it."}`;
   }
 
   // ── Military ───────────────────────────────────────────────────────────
@@ -256,7 +256,7 @@ export function advisorReport(p: Player): AdvisorReport {
       `Danger: only ${mil} soldiers guard ${civ} civilians — below the ${scatterLine} needed to hold the 30% line. At the next dawn our unprotected peasants will scatter and walk away. Raise troops NOW to climb back above the line.`;
   } else if (bareRankNames(p).length > 0) {
     military_ =
-      `Our ${bareRankNames(p).join(", ")} stand BARE — no hired blade at that RANK, and the screen is per rank: damage walks light → medium → heavy and splits where it lands, so sellswords of another tier cannot cover them. Every blow that reaches those ranks lands on our own people, and dead regulars are the one loss we never get back. Hire the screen where the gap is, before the next raid.`;
+      `Our ${bareRankNames(p).join(", ")} stand BARE — no hired blade at that rank or a cheaper one in the same arm. Damage walks light → medium → heavy and empties each rank before the next, so every blow that reaches those ranks lands on our own people, and dead regulars are the one loss we never get back. Hire sellswords in that arm, at that rank or below it, before the next raid.`;
   } else {
     military_ =
       `${mil} under arms, stamina ${p.army.stamina}/100, and ${xpNote}. A sound force — pick fights within ±20% of your ranking score for the best experience; punching far below you costs XP and loot.`;
@@ -320,7 +320,7 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   // ── Defensive ──
   const defensive: string[] = [];
   if (wallLvl === 0) {
-    defensive.push("Not one course of stone rings the town — raise The Walls; even a Timber Palisade adds +10% to every defender.");
+    defensive.push("Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +50% harder to kill.");
   } else if (p.wallIntegrity < 1) {
     defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and rubble scares off up to half the daily settlers. Repair costs only half the damage.`);
   } else {
@@ -359,7 +359,7 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   const bare = bareRankNames(p);
   if (bare.length > 0) {
     militaryB.push(
-      `Your ${bare.join(", ")} stand bare — no hired blades at that rank. Damage splits per RANK, so these take the whole blow on your own people; sellswords of another tier cannot cover them. Buy the shield where the gap is.`,
+      `Your ${bare.join(", ")} stand bare — no hired blades at that rank or a cheaper one in the same arm, so these take the whole blow on your own people. Hire sellswords in that arm, at that rank or below it.`,
     );
   }
 
@@ -477,11 +477,12 @@ export function buildingUpgradeBenefit(p: Player, id: BuildingId): string | null
   }
 
   if (id === "war_foundry") {
-    const step = WAR_FOUNDRY_LADDER[next - 1];
-    if (!step) return null;
-    return step.side === "offense"
-      ? `unlocks the ${step.name} — a new siege weapon to forge`
-      : `installs ${step.name} — a permanent wall defence that cripples enemy ${step.counters}`;
+    // A level can unlock a piece for each half of siege at once.
+    const steps = WAR_FOUNDRY_LADDER.filter((s) => s.level === next);
+    if (steps.length === 0) return null;
+    return `unlocks ${steps
+      .map((s) => `${s.name} (${s.side === "offense" ? "Siege Train" : "Battlements"})`)
+      .join(" and ")}`;
   }
   return null;
 }

@@ -30,6 +30,7 @@ import {
   SCORE,
   SIEGE_COUNTERS,
   UNIT_STATS,
+  WALL_STORES,
   wallsScoreAtLevel,
 } from "../constants";
 import { COUNTER_TYPES, type CounterType } from "../constants/buildings";
@@ -95,8 +96,7 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   if (!a) return [];
   const parts: ScorePart[] = [];
 
-  // People. Spies are covert and never appear; scouts do, at a discount —
-  // they stand in the open and everyone can see the rangers on your roads.
+  // People. Spies and scouts both count, the hired at half.
   const workers = Object.values(p.workers ?? {}).reduce((sum, w) => sum + n(w), 0);
   const civs = n(p.idlePeasants) + workers;
   parts.push({
@@ -104,10 +104,12 @@ export function rankingBreakdown(p: Player): ScorePart[] {
     points: civs * SCORE.PER_CIVILIAN,
     detail: `${civs.toLocaleString("en-US")} peasants & workers`,
   });
+  const agents = n(a.spies) + n(a.scouts);
+  const hiredAgents = n(a.mercenaries?.spies) + n(a.mercenaries?.scouts);
   parts.push({
-    label: "Scouts",
-    points: n(a.scouts) * SCORE.PER_SCOUT,
-    detail: `${n(a.scouts).toLocaleString("en-US")} rangers — spies stay off the ladder`,
+    label: "Spies & scouts",
+    points: agents * SCORE.PER_AGENT + hiredAgents * SCORE.PER_MERC_AGENT,
+    detail: `${agents.toLocaleString("en-US")} of your own, ${hiredAgents.toLocaleString("en-US")} hired`,
   });
 
   // The battle line — yours and the hired. Sellswords count: they hold a wall
@@ -150,31 +152,38 @@ export function rankingBreakdown(p: Player): ScorePart[] {
 
   // Engineers are why a bombardier is not invisible: the corps is dual-use, so
   // the INVESTMENT shows while the COMPOSITION stays dark.
-  const engineers = n(a.siegeEngineers) + n(a.mercenaries?.engineers);
+  const ownEngineers = n(a.siegeEngineers);
+  const hiredEngineers = n(a.mercenaries?.engineers);
+  const engineers = ownEngineers + hiredEngineers;
   parts.push({
     label: "Engineers",
-    points: engineers * SCORE.PER_ENGINEER,
-    detail: `${engineers.toLocaleString("en-US")} corps — the siege train itself is never shown`,
+    points: ownEngineers * SCORE.PER_ENGINEER + hiredEngineers * SCORE.PER_MERC_ENGINEER,
+    detail: `${ownEngineers.toLocaleString("en-US")} of your own, ${hiredEngineers.toLocaleString("en-US")} hired — the siege train itself is never shown`,
   });
 
-  // Defensive works score; the siege train does not. Only what you can man.
+  // The Battlements score; the siege train does not. Two things count: the
+  // Wall Engines engineers can actually man, and the Hoardings the wall has
+  // room for. Fork Poles and ammunition are not rank.
+  const wallLvl = level(p, "walls");
   const owned = a.siegeCounters ?? ({} as Record<CounterType, number>);
   const crewed = SCORE.SIEGE_REQUIRES_CREW ? crewCounters(owned, engineers) : owned;
   let counterPower = 0;
   let crewedCount = 0;
   for (const t of COUNTER_TYPES) {
+    if (SIEGE_COUNTERS[t].group !== "engine") continue;
     const k = n(crewed[t as CounterType]);
     crewedCount += k;
     counterPower += k * SIEGE_COUNTERS[t].power;
   }
+  const hoardings = Math.min(n(owned.hoardings), WALL_STORES.HOARDINGS_PER_WALL_LEVEL * wallLvl);
   parts.push({
-    label: "Defensive works",
-    points: counterPower * SCORE.PER_POWER_POINT * SCORE.COUNTER_POWER_FACTOR * race.siege,
-    detail: `${crewedCount.toLocaleString("en-US")} crewed counters — uncrewed engines are lumber`,
+    label: "Battlements",
+    points:
+      (counterPower * SCORE.PER_POWER_POINT * SCORE.COUNTER_POWER_FACTOR + hoardings * SCORE.PER_HOARDING) * race.siege,
+    detail: `${crewedCount.toLocaleString("en-US")} manned Wall Engines, ${hoardings.toLocaleString("en-US")} Hoardings — unmanned engines and ammunition score nothing`,
   });
 
   // Walls — quadratic in level, scaled by integrity, race, and the GARRISON.
-  const wallLvl = level(p, "walls");
   const manned =
     wallLvl > 0 && SCORE.WALL_TROOPS_PER_LEVEL > 0
       ? Math.min(1, military(p) / (wallLvl * SCORE.WALL_TROOPS_PER_LEVEL))

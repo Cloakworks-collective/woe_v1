@@ -4,23 +4,29 @@ import {
   COUNTER_DUEL,
   ENGINEER_RISK,
   HOARDING,
+  PARAPET,
+  PARAPET_ORDERS,
+  SCORE,
   SIEGE_COUNTERS,
   SIEGE_FIRE,
   SIEGE_GEAR,
+  WALL_EDGE,
   WALL_STORES,
 } from "../constants";
-import { buySiegeCounter as buyCounter, setCatapultOrder, setFirePotOrder, setSiegeStance } from "./commands";
+import { buySiegeCounter as buyCounter, setCatapultOrder, setFirePotOrder, sellSiege, setParapetOrder, setSiegeStance } from "./commands";
 import {
   crewCounters,
   crewsCovered,
   crewsKilled,
   makePark,
+  manParapet,
   parkHealth,
   runDuelRound,
   trebuchetShares,
   trebuchetTarget,
 } from "./combat/duel";
 import { resolveBattle, resolveBombard, type Player } from "./index";
+import { rankingBreakdown } from "./score";
 import { newEmpire } from "./newEmpire";
 import { emptySiegeCounters, emptySiegeGear, fullCounterIntegrity, fullGearIntegrity, normalizePlayer } from "./types";
 
@@ -47,25 +53,27 @@ function duel(gear: Partial<Record<keyof typeof SIEGE_GEAR, number>>, walls: Par
   const defender = empire("d", (p) => Object.assign(p.army, orders));
   const atkPark = makePark({ ...emptySiegeGear(), ...gear }, fullGearIntegrity());
   const defPark = makePark({ ...emptySiegeCounters(), ...walls }, fullCounterIntegrity());
-  const round = runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0, only });
+  const round = runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0, only, pots: walls.fire_pots ?? 0 });
   return { atkPark, defPark, round };
 }
 
 const worn = (park: { integrity: Record<string, number> }, t: string) => 1 - park.integrity[t]!;
 
 describe("manning the Battlements", () => {
-  it("crews Tower Catapults first, then Springalds, then the poles and hooks", () => {
-    const owned = { ...emptySiegeCounters(), counter_engine: 2, springalds: 2, forkpoles: 5, billhooks: 5 };
-    // 10 for the catapults, 6 for the Springalds, 1 left for a single pole.
-    expect(crewCounters(owned, 17)).toMatchObject({ counter_engine: 2, springalds: 2, forkpoles: 1, billhooks: 0 });
-    // Five short of the catapults' second crew: one catapult, then the rest.
-    expect(crewCounters(owned, 8)).toMatchObject({ counter_engine: 1, springalds: 1, forkpoles: 0 });
+  it("crews Tower Catapults first, then Springalds", () => {
+    const owned = { ...emptySiegeCounters(), counter_engine: 2, springalds: 2 };
+    // 10 for the catapults, 6 for the Springalds.
+    expect(crewCounters(owned, 16)).toMatchObject({ counter_engine: 2, springalds: 2 });
+    // Five short of the catapults' second crew: one catapult, then a Springald.
+    expect(crewCounters(owned, 8)).toMatchObject({ counter_engine: 1, springalds: 1 });
   });
 
-  it("needs nobody for Wall Works and Wall Stores", () => {
-    const owned = { ...emptySiegeCounters(), hoardings: 7, fire_pots: 40, boiling_oil: 3 };
-    expect(crewCounters(owned, 0)).toMatchObject({ hoardings: 7, fire_pots: 40, boiling_oil: 3 });
-    for (const t of ["hoardings", "fire_pots", "boiling_oil"] as const) expect(SIEGE_COUNTERS[t].crew).toBe(0);
+  it("needs no engineers for Wall Works and Wall Stores", () => {
+    const owned = { ...emptySiegeCounters(), hoardings: 7, fire_pots: 40, boiling_oil: 3, rocks: 90, forkpoles: 6 };
+    expect(crewCounters(owned, 0)).toMatchObject({ hoardings: 7, fire_pots: 40, boiling_oil: 3, rocks: 90, forkpoles: 6 });
+    for (const t of ["hoardings", "fire_pots", "boiling_oil", "rocks", "forkpoles"] as const) {
+      expect(SIEGE_COUNTERS[t].crew).toBe(0);
+    }
   });
 });
 
@@ -147,6 +155,16 @@ describe("Fire Pots", () => {
     expect(defPark.destroyed.fire_pots).toBe(35);
   });
 
+  it("throw only as many as the parapet can bring to bear", () => {
+    const attacker = empire("a");
+    const defender = empire("d");
+    const atkPark = makePark({ ...emptySiegeGear(), siege_towers: 10 }, fullGearIntegrity());
+    const defPark = makePark({ ...emptySiegeCounters(), fire_pots: 100 }, fullCounterIntegrity());
+    runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0, pots: 20 });
+    expect(atkPark.crewed.siege_towers).toBe(8);
+    expect(defPark.crewed.fire_pots).toBe(80);
+  });
+
   it("throw no more than there are engines to burn", () => {
     const { atkPark, defPark } = duel({ siege_towers: 2 }, { fire_pots: 100 });
     expect(atkPark.crewed.siege_towers).toBe(0);
@@ -200,6 +218,119 @@ describe("the trebuchets' target and standing order", () => {
     expect(trebuchetShares(a, "wall", true)).toEqual({ counterShare: 0, structureShare: 1 });
     // Nothing left to duel: the wall gets it all, whatever the order.
     expect(trebuchetShares(a, "duel", false)).toEqual({ counterShare: 0, structureShare: 1 });
+  });
+});
+
+describe("the parapet: pots, oil, fork poles, rocks and the hands that work them", () => {
+  const train = { ...emptySiegeGear(), siege_towers: 4, rams: 0, ladders: 20, ropes: 30 };
+  const stocked = (mods: (p: Player) => void = () => {}) => empire("d", (p) => {
+    p.army.siegeCounters = { ...emptySiegeCounters(), fire_pots: 1000, boiling_oil: 35, forkpoles: 100, rocks: 5000 };
+    mods(p);
+  });
+  const OIL_CAP = Math.ceil(COUNTER_DUEL.OIL_SCALD_CAP / COUNTER_DUEL.OIL_SCALD_PER_CAULDRON);
+
+  it("brings a fixed amount to bear per wall level", () => {
+    const got = manParapet(stocked(), 7, 1e6, { ...train, siege_towers: 100, ladders: 100, ropes: 1000 });
+    expect(got).toEqual({
+      fire_pots: PARAPET.PER_WALL_LEVEL.fire_pots * 7,
+      boiling_oil: 0, // no rams, no oil
+      forkpoles: PARAPET.PER_WALL_LEVEL.forkpoles * 7,
+      rocks: PARAPET.PER_WALL_LEVEL.rocks * 7,
+    });
+  });
+
+  it("uses no more than there is to use it on, or than is in store", () => {
+    // 4 towers want 40 pots but the wall throws 35; 20 ladders want 20 poles
+    // but the wall works 14; 30 ropes carry 300 climbers, so 1,500 rocks at
+    // most — the wall throws 140.
+    expect(manParapet(stocked(), 7, 1e6, train)).toMatchObject({ fire_pots: 35, forkpoles: 14, rocks: 140 });
+    expect(manParapet(stocked(), 7, 1e6, { ...train, siege_towers: 1, ladders: 3, ropes: 1 })).toMatchObject({
+      fire_pots: 10, forkpoles: 3, rocks: 1 * WALL_EDGE.TROOPS_PER_GRAPPLE * PARAPET.ROCKS_PER_KILL,
+    });
+    const thin = stocked((p) => { p.army.siegeCounters = { ...emptySiegeCounters(), fire_pots: 4, forkpoles: 2, rocks: 9 }; });
+    expect(manParapet(thin, 7, 1e6, train)).toMatchObject({ fire_pots: 4, forkpoles: 2, rocks: 9 });
+    // Pots held back by standing order free their hands for the rest.
+    expect(manParapet(stocked((p) => { p.army.firePotOrder = "hold"; }), 7, 1e6, train).fire_pots).toBe(0);
+  });
+
+  it("pours oil only at rams, and only up to the scald cap", () => {
+    expect(manParapet(stocked(), 7, 1e6, { ...train, rams: 5 }).boiling_oil).toBe(OIL_CAP);
+    expect(manParapet(stocked(), 7, 1e6, train).boiling_oil).toBe(0);
+    const two = stocked((p) => { p.army.siegeCounters.boiling_oil = 2; });
+    expect(manParapet(two, 7, 1e6, { ...train, rams: 5 }).boiling_oil).toBe(2);
+  });
+
+  it("needs a soldier per pot and per rock, two per cauldron and four per fork pole", () => {
+    expect(PARAPET.HANDS).toEqual({ fire_pots: 1, boiling_oil: 2, forkpoles: 4, rocks: 1 });
+    // 35 hands throw the pots; 40 more work ten poles; nobody is left for rocks.
+    expect(manParapet(stocked(), 7, 75, train)).toMatchObject({ fire_pots: 35, forkpoles: 10, rocks: 0 });
+    // With rams at the gate: 35 pots, then 12 hands pour the six cauldrons.
+    expect(manParapet(stocked(), 7, 45, { ...train, rams: 5 })).toMatchObject({ fire_pots: 35, boiling_oil: 5, forkpoles: 0 });
+    expect(manParapet(stocked(), 7, 0, train)).toEqual({ fire_pots: 0, boiling_oil: 0, forkpoles: 0, rocks: 0 });
+  });
+
+  it("mans the jobs in the garrison's standing order — pots, oil, poles, rocks by default", () => {
+    expect(PARAPET_ORDERS.towers.order).toEqual(["fire_pots", "boiling_oil", "forkpoles", "rocks"]);
+    const at = (order: keyof typeof PARAPET_ORDERS) =>
+      manParapet(stocked((p) => { p.army.parapetOrder = order; }), 7, 60, train);
+    expect(at("towers")).toMatchObject({ fire_pots: 35, forkpoles: 6, rocks: 1 });
+    expect(at("ladders")).toMatchObject({ fire_pots: 4, forkpoles: 14, rocks: 0 });
+    expect(at("ropes")).toMatchObject({ fire_pots: 0, forkpoles: 0, rocks: 60 });
+  });
+
+  // ── In a real castle attack ────────────────────────────────────────────
+  const besieger = (gear: Partial<Record<keyof typeof SIEGE_GEAR, number>>) => empire("a", (p) => {
+    p.army.footmen.heavy = 1000;
+    p.army.siegeGear = { ...emptySiegeGear(), ...gear };
+    p.army.siegeEngineers = 200;
+  });
+  const garrison = (counters: Partial<Record<keyof typeof SIEGE_COUNTERS, number>>, archersOnly = false) => empire("d", (p) => {
+    p.army[archersOnly ? "archers" : "footmen"].heavy = 1000;
+    p.buildings.walls = 5;
+    p.wallIntegrity = 1;
+    p.army.siegeCounters = { ...emptySiegeCounters(), ...counters };
+  });
+  const fight = (a: Player, d: Player, war = true) =>
+    resolveBattle(a, d, "siege", { rng: () => 0.5, battleId: "b", tick: 1, warBonus: war });
+  const climbLine = (r: ReturnType<typeof fight>) =>
+    r.report.log.find((l) => /killed in the climb/.test(l.text))?.text ?? "";
+
+  it("rocks kill one rope climber for every five thrown, and are spent", () => {
+    const r = fight(besieger({ ropes: 30 }), garrison({ rocks: 1000 }));
+    const thrown = PARAPET.PER_WALL_LEVEL.rocks * 5; // 100 at a level 5 wall
+    expect(r.defender.army.siegeCounters.rocks).toBe(1000 - thrown);
+    // All regulars, at war: each costs twice as much to kill.
+    expect(climbLine(r)).toMatch(new RegExp(`^${thrown / PARAPET.ROCKS_PER_KILL / 2} of ours`));
+    // The ropes are not cut, and their crews are not touched.
+    expect(r.attacker.army.siegeGearIntegrity.ropes).toBe(1);
+    expect(r.attacker.army.siegeEngineers).toBe(200);
+    // The rest of the rope parties still got over.
+    expect(r.report.escalade?.grappled).toBeGreaterThan(250);
+  });
+
+  it("fork poles push ladders off: their troops stay out and a tenth of them die", () => {
+    const r = fight(besieger({ ladders: 20 }), garrison({ forkpoles: 10 }));
+    // 10 poles at a level 5 wall, 30 troops a ladder: 300 thrown back, 30 dead
+    // — 15 of them when every one is a regular.
+    expect(r.report.log.some((l) => /fork poles push 10 of our 20 ladders/.test(l.text))).toBe(true);
+    expect(climbLine(r)).toMatch(/^15 of ours/);
+    expect(r.report.escalade?.laddered).toBeLessThanOrEqual(10 * WALL_EDGE.TROOPS_PER_LADDER);
+    // Not broken, not spent, and nobody on either crew is hurt.
+    expect(r.attacker.army.siegeGear.ladders).toBeGreaterThanOrEqual(10);
+    expect(r.attacker.army.siegeGearIntegrity.ladders).toBe(1);
+    expect(r.defender.army.siegeCounters.forkpoles).toBe(10);
+    expect(r.defender.army.siegeCounterIntegrity.forkpoles).toBe(1);
+  });
+
+  it("archers cannot work the parapet", () => {
+    const r = fight(besieger({ ropes: 30, ladders: 20, siege_towers: 2 }), garrison({ rocks: 1000, forkpoles: 10, fire_pots: 100 }, true));
+    expect(r.defender.army.siegeCounters).toMatchObject({ rocks: 1000, forkpoles: 10, fire_pots: 100 });
+    expect(climbLine(r)).toBe("");
+  });
+
+  it("nothing is thrown at a host that brought nothing to climb with", () => {
+    const r = fight(besieger({}), garrison({ rocks: 1000, forkpoles: 10, fire_pots: 100 }));
+    expect(r.defender.army.siegeCounters).toMatchObject({ rocks: 1000, forkpoles: 10, fire_pots: 100 });
   });
 });
 
@@ -420,8 +551,32 @@ describe("what a wall can hold, and what a ruler may order", () => {
     expect(() => buyCounter(p, "fire_pots", room + 1)).toThrow(/wall has room/);
     expect(() => buyCounter(p, "boiling_oil", WALL_STORES.BOILING_OIL_PER_WALL_LEVEL * 3 + 1)).toThrow(/wall has room/);
     expect(() => buyCounter(p, "hoardings", WALL_STORES.HOARDINGS_PER_WALL_LEVEL * 3 + 1)).toThrow(/wall has room/);
+    expect(() => buyCounter(p, "rocks", WALL_STORES.ROCKS_PER_WALL_LEVEL * 3 + 1)).toThrow(/wall has room/);
+    // Fork Poles need no engineers now: a wall keeps what it can use.
+    expect(buyCounter(p, "forkpoles", 6).player.army.siegeCounters.forkpoles).toBe(6);
+    expect(() => buyCounter(p, "forkpoles", 7)).toThrow(/wall has room/);
     // No wall, no stores.
     expect(() => buyCounter(empire("q"), "fire_pots", 1)).toThrow(/wall has room/);
+  });
+
+  it("sells rocks for stone and gold", () => {
+    const p = empire("p", (x) => { x.buildings.walls = 3; });
+    const after = buyCounter(p, "rocks", 10).player;
+    expect(p.gold - after.gold).toBe(10 * SIEGE_COUNTERS.rocks.gold);
+    expect(p.resources.stone - after.resources.stone).toBe(10 * SIEGE_COUNTERS.rocks.stone);
+    expect(SIEGE_COUNTERS.rocks).toMatchObject({ gold: 100, stone: 100, wood: 0, ore: 0 });
+  });
+
+  it("sells only what is in full repair, for half the build cost — stone included", () => {
+    const p = empire("p", (x) => { x.buildings.walls = 3; x.army.siegeCounters.hoardings = 4; });
+    const sold = sellSiege(p, "hoardings", 2).player;
+    expect(sold.army.siegeCounters.hoardings).toBe(2);
+    for (const r of ["wood", "stone", "ore"] as const) {
+      expect(sold.resources[r] - p.resources[r]).toBe(2 * SIEGE_COUNTERS.hoardings[r] * 0.5);
+    }
+    expect(sold.gold - p.gold).toBe(2 * SIEGE_COUNTERS.hoardings.gold * 0.5);
+    const worn = empire("w", (x) => { x.army.siegeCounters.hoardings = 4; x.army.siegeCounterIntegrity.hoardings = 0.99; });
+    expect(() => sellSiege(worn, "hoardings", 1)).toThrow(/full repair/);
   });
 
   it("still caps Wall Engines by the crews that can man them", () => {
@@ -438,15 +593,64 @@ describe("what a wall can hold, and what a ruler may order", () => {
     expect(setCatapultOrder(p, "").player.army.catapultOrder).toBe("duel");
     expect(setFirePotOrder(p, "hold").player.army.firePotOrder).toBe("hold");
     expect(setFirePotOrder(p, "x").player.army.firePotOrder).toBe("towers");
+    expect(setParapetOrder(p, "ropes").player.army.parapetOrder).toBe("ropes");
+    expect(setParapetOrder(p, "x").player.army.parapetOrder).toBe("towers");
   });
 
   it("brings old records forward", () => {
     const p = empire("p");
     delete (p.army.siegeCounters as Partial<typeof p.army.siegeCounters>).springalds;
     (p.army as { siegeStance?: string }).siegeStance = "counter";
+    delete (p.army.siegeCounters as Partial<typeof p.army.siegeCounters>).rocks;
+    (p.army.siegeCounters as Record<string, number>).billhooks = 12;
     const n = normalizePlayer(p);
+    expect(n.army.siegeCounters.rocks).toBe(0);
+    expect("billhooks" in n.army.siegeCounters).toBe(false);
     expect(n.army.siegeCounters.springalds).toBe(0);
     expect(n.army.siegeCounterIntegrity.springalds).toBe(1);
     expect(n.army.siegeStance).toBe("duel");
+  });
+});
+
+describe("what the Battlements are worth on the ladder", () => {
+  const part = (p: Player, label: string) => rankingBreakdown(p).find((x) => x.label === label)!.points;
+  const base = (mods: (p: Player) => void) => empire("r", (p) => { p.buildings.walls = 5; mods(p); });
+
+  it("scores a manned Tower Catapult or Springald at 1,000, and an unmanned one at nothing", () => {
+    const unmanned = base((p) => { p.army.siegeCounters.counter_engine = 4; p.army.siegeCounters.springalds = 2; });
+    expect(part(unmanned, "Battlements")).toBe(0);
+    // 13 engineers man two catapults (10) and one Springald (3).
+    const manned = base((p) => {
+      p.army.siegeCounters.counter_engine = 4; p.army.siegeCounters.springalds = 2; p.army.siegeEngineers = 13;
+    });
+    expect(part(manned, "Battlements")).toBe(3 * 1000);
+  });
+
+  it("scores Hoardings at 200 each, up to what the wall holds", () => {
+    expect(part(base((p) => { p.army.siegeCounters.hoardings = 30; }), "Battlements")).toBe(30 * SCORE.PER_HOARDING);
+    const over = base((p) => { p.army.siegeCounters.hoardings = 80; });
+    expect(part(over, "Battlements")).toBe(WALL_STORES.HOARDINGS_PER_WALL_LEVEL * 5 * 200);
+  });
+
+  it("scores Fork Poles and ammunition at nothing", () => {
+    const p = base((x) => {
+      x.army.siegeCounters = { ...emptySiegeCounters(), forkpoles: 10, fire_pots: 1000, boiling_oil: 15, rocks: 1000 };
+    });
+    expect(part(p, "Battlements")).toBe(0);
+  });
+
+  it("scores civilians at 20, engineers at 30 (hired 25), spies and scouts at 60 (hired 30), sellswords at half", () => {
+    expect(SCORE).toMatchObject({
+      PER_CIVILIAN: 20, PER_ENGINEER: 30, PER_MERC_ENGINEER: 25, PER_AGENT: 60, PER_MERC_AGENT: 30, MERC_POWER_FACTOR: 0.5,
+    });
+    expect(SCORE.PER_AGENT).toBe(2 * SCORE.PER_ENGINEER);
+    const p = base((x) => {
+      x.idlePeasants = 100; x.army.scouts = 10; x.army.spies = 5; x.army.siegeEngineers = 10;
+      x.army.mercenaries.engineers = 4; x.army.mercenaries.spies = 2; x.army.mercenaries.scouts = 2;
+      x.army.mercenaries.footmen.heavy = 100;
+    });
+    expect(part(p, "Spies & scouts")).toBe(15 * 60 + 4 * 30);
+    expect(part(p, "Engineers")).toBe(10 * 30 + 4 * 25);
+    expect(part(p, "Sellswords")).toBe(100 * 30 * 0.5);
   });
 });

@@ -6,10 +6,10 @@
 //
 // Two things thin that edge, and they multiply:
 //
-//   TACKLE   grapple parties, ladder parties and siege towers each deliver
-//            troops onto a LESSER wall, and the host fights at the blended
-//            average. Bring enough tackle and the wall stops mattering; bring
-//            none and you are climbing sheer stone.
+//   TACKLE   grapple parties, ladder parties and siege towers each put troops
+//            OVER the wall, where it gives the garrison nothing; the host
+//            fights at the blended average. Bring enough tackle and the wall
+//            stops mattering; bring none and you are climbing sheer stone.
 //   NUMBERS  a wall is only so long. Attackers beyond what it can hold off
 //            spill round and fight as if it were not there.
 //
@@ -64,12 +64,9 @@ export function damageToIntegrity(p: Player, damage: number): number {
 }
 
 export interface EscaladeResult {
-  /** The wall edge every defender actually enjoys, blended across the host —
-   *  tackle first, then thinned by how much of the host the wall can meet. */
+  /** The wall edge every defender actually enjoys, blended across the host:
+   *  nothing against troops who got over, the full edge against the rest. */
   blendedEdge: number;
-  /** What share of the attacking host the wall could hold off at all, 0–1.
-   *  1 means the wall was long enough for everyone who came. */
-  coverage: number;
   grappled: number;
   laddered: number;
   towered: number;
@@ -79,28 +76,26 @@ export interface EscaladeResult {
 /**
  * Blend the wall's edge across the attacking host.
  *
- * Troops are assigned to the BEST tackle first — a siege tower puts men on the
- * parapet in formation, a ladder is a scramble, a grapple is worse, and anyone
- * left over is climbing bare stone into the full edge. The defender's counters
- * have already destroyed some of the tackle before we get here (see duel.ts),
- * so `surviving` is what actually reached the wall.
+ * Troops fill the biggest tackle first — towers, then ladders, then ropes —
+ * and whoever it carries is OVER: the wall is worth nothing against them.
+ * Anyone left is climbing bare stone into the full edge. `surviving` is what
+ * reached the wall: towers the duel left standing, ladders the Fork Poles did
+ * not push off.
  */
 export function blendWallEdge(
   defender: Player,
   troops: number,
   surviving: Record<SiegeGearType, number>,
   /** How whole each kind of tackle is, 0–1. Capacity scales with it: a siege
-   *  tower shot to half its health carries half as many men over. Without this
-   *  the escalade COUNTERS did nothing at all until they destroyed an engine
-   *  outright — a tower at 21% integrity carried its full hundred — so Fire
-   *  Pots, Fork Poles and Bill-hooks were all-or-nothing weapons priced as
-   *  attrition ones. Defaults to whole for callers that do not track it. */
+   *  tower shot to half its health carries half as many men over. Ropes and
+   *  ladders are never damaged, so in practice this is about towers. Defaults
+   *  to whole for callers that do not track it. */
   integrity?: Partial<Record<SiegeGearType, number>>,
 ): EscaladeResult {
   const wallLvl = level(defender, "walls");
   const base = wallLvl > 0 ? WALL_EDGE.BASE : 0;
   if (wallLvl <= 0 || troops <= 0) {
-    return { blendedEdge: 0, coverage: 0, grappled: 0, laddered: 0, towered: 0, unaided: troops };
+    return { blendedEdge: 0, grappled: 0, laddered: 0, towered: 0, unaided: troops };
   }
 
   const whole = (t: SiegeGearType) => Math.max(0, Math.min(1, integrity?.[t] ?? 1));
@@ -113,11 +108,7 @@ export function blendWallEdge(
   left -= grappled;
   const unaided = left;
 
-  const weighted =
-    towered * WALL_EDGE.VS_TOWER +
-    laddered * WALL_EDGE.VS_LADDER +
-    grappled * WALL_EDGE.VS_GRAPPLE +
-    unaided * base;
+  const weighted = unaided * base;
 
   // EVERY defender behind intact masonry gets the full edge, however many come.
   // There used to be a length rule here — `wallLvl × 300` attackers met at the
@@ -126,28 +117,9 @@ export function blendWallEdge(
   // durability and nothing else about the field fight.
   return {
     blendedEdge: weighted / troops,
-    coverage: 1,
     grappled,
     laddered,
     towered,
     unaided,
   };
-}
-
-/**
- * THE WALL EDGE IS THE ONLY EDGE.
- *
- * Attacking archers used to be gated to a tenth of their fire against an intact
- * wall (ARCHER_VS_WALL_CURVE), on top of the defenders' health bonus and a
- * parapet role bonus that turned out never to fire at all. Stacked, that made
- * the archer exchange roughly fifteen to one — and the gate was doing almost
- * all of it, while its own comment claimed a figure five times gentler than the
- * formula delivered.
- *
- * A wall now does one thing: it makes the people behind it harder to kill. Kept
- * as a function so the call sites read the same and the rule has somewhere to
- * live if it ever comes back.
- */
-export function archerWallDelivery(_wallIntegrity: number, _hasWall: boolean): number {
-  return 1;
 }

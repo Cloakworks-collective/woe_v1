@@ -264,17 +264,17 @@ export const EXAM: ExamQuestion[] = [
     options: [
       "Nothing — engines are safe until the assault ends",
       "They are halved automatically",
-      "The defender's crewed counter-engines duel them first",
+      "The defender's manned Tower Catapults duel them first",
       "The defender may buy them off",
     ],
     answer: 2,
-    why: "The counter-engine duel comes first: the defender's works shoot at the attacker's train before it can shoot at the walls. Bring enough engines to survive the exchange, or scout their works first and learn what is waiting.",
+    why: "The engine duel comes first: the defender's Tower Catapults shoot at the attacker's trebuchets, ballistae and siege towers, and Fire Pots are thrown at towers and rams, before anything reaches the walls. Bring enough engines to survive the exchange, or scout their Battlements first and learn what is waiting.",
     guide: "/guide#defense",
   },
   {
     id: "siege-crew",
     topic: "Siege duels",
-    prompt: "You own forty defensive engines but few engineers. How many fight?",
+    prompt: "You own forty Tower Catapults but few engineers. How many fight?",
     options: [
       "All forty",
       "None; engines need no crew",
@@ -282,7 +282,7 @@ export const EXAM: ExamQuestion[] = [
       "Only the ones your engineers can crew — the rest are lumber",
     ],
     answer: 3,
-    why: "Only crewed engines count, in the duel and on the ladder. Engineers are dual-use: the same hands that push trebuchets forward man the counter-engines when nobody is marching, so an engineer is never wasted.",
+    why: "Only crewed Wall Engines count, in the duel and on the ladder. (Rocks, Fork Poles, Fire Pots and Boiling Oil need no engineers — your footmen and cavalry work them.) Engineers are dual-use: the same hands that push trebuchets forward man the Tower Catapults and Springalds when nobody is marching, so an engineer is never wasted.",
     guide: "/guide#defense",
   },
   {
@@ -296,7 +296,7 @@ export const EXAM: ExamQuestion[] = [
       "Their army experience",
     ],
     answer: 0,
-    why: "Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is exactly what Map the Siege Train is for. Crewed DEFENSIVE works do score, because a besieger outside the gate can see them.",
+    why: "Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is exactly what Map the Siege Train is for. Manned Tower Catapults and Springalds do score, and so do Hoardings, because a besieger outside the gate can see them.",
     guide: "/guide#clocks",
   },
 
@@ -380,13 +380,13 @@ export const EXAM: ExamQuestion[] = [
     topic: "Ranking",
     prompt: "Which of these adds NOTHING to your ranking score?",
     options: [
-      "Your crewed defensive works",
+      "Your manned Tower Catapults",
       "Your scouts",
       "Your gold and resources",
       "Your sellswords",
     ],
     answer: 2,
-    why: "Wealth buys no prestige — gold, resources, civilian buildings and housing are all worth zero. The ladder measures what a besieger could see: people, troops, engineers, crewed works, walls, veterancy and the ranked research.",
+    why: "Wealth buys no prestige — gold, resources, civilian buildings and housing are all worth zero. The ladder measures what a besieger could see: people, troops, engineers, spies and scouts, manned Wall Engines, Hoardings, walls, veterancy and the ranked research.",
     guide: "/guide#clocks",
   },
   {

@@ -55,7 +55,7 @@ A zero means "cannot touch that target at all".
 | **Battering ram** | — | **100%** | — | — |
 | **Trebuchet** | 15% | **30%** | 20% | 20% |
 | Ropes / Ladders / Siege tower | — | — | — | — (escalade) |
-| Tower Catapults, Fork Poles, Bill-hooks | — | — | — | **30%** (60% at Siegecraft mastery) |
+| Tower Catapults | — | — | — | **30%** (60% at Siegecraft mastery) |
 | Ballista, Springald | **60%**, then ×40 / ×64 (`SIEGE_FIRE`) | — | — | — |
 
 The ram reads 100% against walls and zero against everything else: it is the
@@ -257,23 +257,52 @@ settlers (see `empire.md`).
 
 ### Escalade
 
-Escalade no longer bypasses the wall. Each tool delivers troops onto a **lesser**
-wall, and the host fights at the blended average:
+Troops who get **over** the wall fight the garrison on level terms: the wall
+gives no bonus against them. Everyone else climbs bare stone into the full
+**+50%**, and the host fights at the blended average.
 
-| Tool | Troops carried | Wall edge they face |
+| Tool | Troops carried over | The garrison's answer |
 |---|---|---|
-| — (bare stone) | — | +50% |
-| Ropes & Grapples | 10 each | +30% |
-| Ladders | 30 each | +20% |
-| **Siege tower** | **100 each** | **+10%** |
+| Ropes & Grapples | 10 each | **Rocks** — every 5 thrown kill one climber; the rest still get over |
+| Ladders | 30 each | **Fork Poles** — each pushes one ladder off: its troops stay out and 10% die |
+| Siege tower | 100 each | **Fire Pots** (10 burn one) and Tower Catapults |
 
-Troops are assigned to the best tackle first. Bring enough and the wall stops
-mattering; bring none and you are climbing sheer stone into the full edge.
+Troops fill the biggest tackle first. Ropes and ladders have no health: they
+cannot be cut or broken, and neither their crews nor the men working the poles
+and rocks are ever hurt. Only siege towers are damaged, and only tower crews
+are at risk (see *When engineers die*).
+
+**The parapet.** Fire Pots, Boiling Oil, Fork Poles and Rocks need no engineers. They are
+worked by the garrison's **footmen and cavalry** (archers are shooting), who
+still fight afterwards, and a wall can only bring so many to bear in one
+attack:
+
+| | Per wall level, per attack | Hands each | Stored per wall level |
+|---|---|---|---|
+| Fire Pots | 5 thrown | 1 | 200 |
+| Boiling Oil | up to the 60% scald cap (6 cauldrons) | 2 | 3 |
+| Fork Poles | 2 worked | 4 | 2 (not spent) |
+| Rocks | 20 thrown | 1 | 200 |
+
+Nothing is used beyond what there is to use it on. A garrison too thin to work
+all four mans them in its standing order — **pots, oil, poles, rocks** by
+default, or ladders first, or ropes first — until it runs out of hands. The climb is resolved after the engine duel and before the wall step.
+Those killed in it are taken from the whole host by headcount, under the usual
+casualty rules (cheapest rank first, hired before your own, your own twice as
+hard to kill, a fifth fewer in peace).
 
 ### Arms on the wall
 
-| Arm | On the parapet |
-|---|---|
+The wall does one thing: it makes the defenders behind it **+50% harder to
+kill**, less whatever share of the host got over. On top of that the garrison's
+**archers hit +20% harder** from a standing wall, scaled by its integrity, and
+at a castle **footmen hit cavalry +15% harder** (see *Matchups*). Attacking
+archers are not penalised separately.
+
+Cavalry gain nothing behind stone, which is what makes the **sortie** a real
+choice rather than free value.
+
+---|---|
 | Archers | **+20%** — lethal from cover |
 | Footmen | **+10%** — built for holding it |
 | Cavalry | **+0%** — dismounted and wasted |
@@ -293,17 +322,15 @@ a real choice rather than free value.
 Two halves. The **Siege Train** is what a ruler marches with; the
 **Battlements** are what a wall fights back with. Every player may own both —
 the train is used when they attack, the Battlements when they are attacked, and
-never the other way round. Costs are gold, wood and ore (stone went into the
-walls it will break), and siege is deliberately dear: everything here but the
-ammunition costs five times what it did (a first pass; the table is due a
-pricing review).
+never the other way round. Siege is deliberately dear; the prices are in
+`empire.md`.
 
 **The Siege Train**
 
 | Engine | Does | Power | Health | Crew | Yard |
 |---|---|---|---|---|---|
-| Ropes & Grapples | 10 troops each over the wall | — | 100 | 1 | 1 |
-| Ladders | 30 troops each over the wall | — | 200 | 1 | 3 |
+| Ropes & Grapples | 10 troops each over the wall | — | — | 1 | 1 |
+| Ladders | 30 troops each over the wall | — | — | 1 | 3 |
 | Battering ram | breaks walls; 6 troops each to push | 300 | 600 | 2 | 5 |
 | Ballista | shoots troops, at **40×** its plain shot | 400 | 800 | 3 | 7 |
 | Siege tower | 100 troops each over the wall | — | 1,500 | 4 | 7 |
@@ -317,15 +344,15 @@ off a Curtain Wall. A ram with nobody left on its beams does not swing.
 | Piece | Kind | Does | Health | Crew | Yard |
 |---|---|---|---|---|---|
 | **Tower Catapults** | Wall Engine | shoot trebuchets, ballistae and siege towers | 800 | 5 | 10 |
-| **Springalds** | Wall Engine | shoot the attacking host, at **64×** from an intact wall | 800 | 3 | 7 |
-| Fork Poles | Wall Engine | throw back ladders | 300 | 1 | 4 |
-| Bill-hooks | Wall Engine | cut ropes and grapples | 200 | 1 | 2 |
-| Hoardings | Wall Work | each shelters the garrison from 20% of one ballista | 1,200 | — | 8 |
-| Fire Pots | Wall Store | ten burn one siege tower or one ram | — | — | 8 |
-| Boiling Oil | Wall Store | each scalds 10% of the ram pushers (cap 60%) | — | — | 6 |
+| **Springalds** | Wall Engine | shoot the attacking host, at **64×** from an intact wall | 800 | 3 | 8 |
+| Hoardings | Wall Work | each shelters the garrison from 20% of one ballista | 1,200 | — | 4 |
+| Fork Poles | Wall Work | each pushes one ladder off; 10% of its troops die | — | — | 2 |
+| Rocks | Wall Store | every five kill one soldier on a rope | — | — | 1 |
+| Fire Pots | Wall Store | ten burn one siege tower or one ram | — | — | 6 |
+| Boiling Oil | Wall Store | each scalds 10% of the ram pushers (cap 60%) | — | — | 3 |
 
 - **Wall Engines** are crewed by engineers, heaviest first: Tower Catapults,
-  Springalds, Fork Poles, Bill-hooks. A garrison's own siege train stays in its
+  then Springalds. A garrison's own siege train stays in its
   sheds — nobody crews a besieger's engine on defence.
 - **Wall Works** need no crew and are worn away by what they stop. Five
   Hoardings neutralise one ballista; the fire they stop lands on the timber
@@ -381,13 +408,14 @@ come away with wreckage. Everything in a round is read before anything lands.
 
 - **Tower Catapults** share their fire across trebuchets, ballistae and siege
   towers by the garrison's standing order.
-- **Fork Poles and Bill-hooks** throw back ladders and grapples.
-- **Fire Pots** are thrown at towers and rams, and spent.
+- **Fire Pots** are thrown at towers and rams, and spent — as many as the
+  parapet can bring to bear (see *Escalade*).
 - **Trebuchets** answer with whatever share of their fire the besieger's order
   allots to the duel.
 - Defenders roll a **+10–20% emplacement edge** once per battle — a fixed
   position, a known range, and a target crawling toward them.
 
+Rocks and Fork Poles act on the troops climbing, straight after the duel.
 Boiling Oil, the Springalds and the Hoardings act on the **host**, and are
 resolved with the wall step that follows.
 

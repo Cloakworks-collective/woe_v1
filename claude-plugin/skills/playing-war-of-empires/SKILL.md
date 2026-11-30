@@ -59,7 +59,7 @@ typed/tiered sellswords — type may also be engineer|spy|scout (tier "light");
 gold only; die first; capped against your own of the same arm ·
 `dismissMercs {type, tier, count}` · `buySiegeGear {type: ropes|ladders|rams|
 ballistae|siege_towers|trebuchets, count}` · `buySiegeCounter {type:
-billhooks|forkpoles|boiling_oil|hoardings|fire_pots|counter_engine, count}` ·
+rocks|forkpoles|boiling_oil|hoardings|fire_pots|counter_engine|springalds, count}` ·
 `repairSiege {type}` mends a whole type · `sellSiege {type, count}`
 
 War: `attack {targetId, mode: raid|siege|revenge|bombard}` (response carries

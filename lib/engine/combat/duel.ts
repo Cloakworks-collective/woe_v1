@@ -16,11 +16,15 @@ import {
   COUNTER_DUEL,
   COUNTER_TYPES,
   ENGINEER_RISK,
+  PARAPET,
+  PARAPET_ORDERS,
+  type ParapetPiece,
   SIEGE_COUNTERS,
   SIEGE_DESTROYED_BELOW,
   SIEGE_FIRE,
   SIEGE_GEAR,
   SIEGE_STANCE,
+  WALL_EDGE,
   WALL_STORES,
   type TrebuchetOrder,
 } from "../../constants";
@@ -59,13 +63,13 @@ export function crewCounters(
   engineers: number,
 ): Record<CounterType, number> {
   const out = {
-    billhooks: 0,
     forkpoles: 0,
     fire_pots: 0,
     boiling_oil: 0,
     hoardings: 0,
     counter_engine: 0,
     springalds: 0,
+    rocks: 0,
   };
   let left = engineers;
   for (const t of COUNTER_TYPES) {
@@ -82,6 +86,45 @@ export function crewCounters(
  *  COUNTER_TYPES), and nothing else. A garrison's own siege train stays in its
  *  sheds: Springalds are the wall's bolt-throwers now. */
 export const defenderCrews = (p: Player, engineers: number) => crewCounters(p.army.siegeCounters, engineers);
+
+/**
+ * THE PARAPET: how many Fire Pots, cauldrons of Boiling Oil, Fork Poles and
+ * Rocks the garrison brings to bear in this attack. Each is bounded by what is in store, by the length of
+ * the wall (PARAPET.PER_WALL_LEVEL), by what there is to use it on, and by
+ * HANDS — the footmen and cavalry it takes to work them. Hands go to the jobs
+ * in the garrison's standing order until they run out.
+ */
+export function manParapet(
+  defender: Player,
+  wallLevel: number,
+  hands: number,
+  train: Record<SiegeGearType, number>,
+): Record<ParapetPiece, number> {
+  const stock = defender.army.siegeCounters;
+  const wanted: Record<ParapetPiece, number> = {
+    fire_pots:
+      (defender.army.firePotOrder ?? "towers") === "hold"
+        ? 0
+        : (train.siege_towers + train.rams) * WALL_STORES.POTS_PER_ENGINE,
+    // No more oil than it takes to reach the scald cap, and none without rams.
+    boiling_oil: train.rams > 0 ? Math.ceil(COUNTER_DUEL.OIL_SCALD_CAP / COUNTER_DUEL.OIL_SCALD_PER_CAULDRON) : 0,
+    forkpoles: train.ladders,
+    rocks: train.ropes * WALL_EDGE.TROOPS_PER_GRAPPLE * PARAPET.ROCKS_PER_KILL,
+  };
+  const out: Record<ParapetPiece, number> = { fire_pots: 0, boiling_oil: 0, forkpoles: 0, rocks: 0 };
+  let left = Math.max(0, Math.floor(hands));
+  for (const t of PARAPET_ORDERS[defender.army.parapetOrder ?? "towers"].order) {
+    const n = Math.min(
+      stock[t] ?? 0,
+      PARAPET.PER_WALL_LEVEL[t] * wallLevel,
+      wanted[t],
+      Math.floor(left / PARAPET.HANDS[t]),
+    );
+    out[t] = n;
+    left -= n * PARAPET.HANDS[t];
+  }
+  return out;
+}
 
 // ── Live engine state ───────────────────────────────────────────────────────
 
@@ -177,6 +220,9 @@ export interface DuelContext {
    * returning it.
    */
   only?: SiegeGearType[];
+  /** Fire Pots the garrison has the wall and the hands to throw — see
+   *  `manParapet`. Omitted (a bombard), none are thrown. */
+  pots?: number;
 }
 
 /** A besieging engine type the Tower Catapults still bother with: standing,
@@ -237,14 +283,14 @@ function burn(park: Park<SiegeGearType>, t: SiegeGearType, pots: number): number
  *   TOWER CATAPULTS  shoot trebuchets, ballistae and siege towers, shared out
  *                    by the garrison's standing order; a target that is beaten
  *                    or absent hands its share to the others.
- *   FORK POLES and BILL-HOOKS throw back ladders and grapples.
  *   FIRE POTS        are thrown at siege towers and rams, and spent.
  *   TREBUCHETS       answer — at the Tower Catapults, then the Springalds,
  *                    then the Hoardings — with whatever share of their fire the
  *                    besieger's standing order allots to the duel.
  *
- * Everything is read before anything lands. Boiling Oil, the Springalds and
- * the Hoardings act on the HOST and are resolved by the battle, not here.
+ * Everything is read before anything lands. Boiling Oil, the Springalds, the
+ * Hoardings, Rocks and Fork Poles act on the HOST and are resolved by the
+ * battle, not here.
  */
 export function runDuelRound(ctx: DuelContext): DuelRound {
   const { attacker, defender, atkPark, defPark, war, rng } = ctx;
@@ -256,21 +302,11 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
   // A BOMBARD passes `only`: an artillery exchange with no soldiers in it, so
   // the rams are in camp and the escalade tackle is on the carts.
   const here = (t: SiegeGearType) => !ctx.only || ctx.only.includes(t);
-  const wallFire = (ct: CounterType) =>
-    counterSilenced(defPark, ct)
-      ? 0
-      : counterPower(ct, defPark) * (defSiege + ctx.defenderEdge) * counterBatteryDelivery(defender) * intensity;
-
   // ── Read the field ────────────────────────────────────────────────────────
   const trebPower = here("trebuchets") ? gearPower("trebuchets", atkPark) : 0;
-  const trebsManned = atkPark.crewed.trebuchets;
-  const catapultRaw = counterSilenced(defPark, "counter_engine") ? 0 : counterPower("counter_engine", defPark);
-  const catapultFire = wallFire("counter_engine");
-  const escaladeFire = ([["ladders", "forkpoles"], ["ropes", "billhooks"]] as const).map(([gear, ct]) => ({
-    gear,
-    ct,
-    fire: here(gear) ? wallFire(ct) : 0,
-  }));
+  const catapultFire = counterSilenced(defPark, "counter_engine")
+    ? 0
+    : counterPower("counter_engine", defPark) * (defSiege + ctx.defenderEdge) * counterBatteryDelivery(defender) * intensity;
   const target = trebuchetTarget(defPark);
   const returnFire = trebPower * atkSiege * (ctx.returnShare ?? siegeDelivery(attacker, "siege")) * intensity;
 
@@ -287,25 +323,19 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
       // A ballista is a light frame, and stone goes through it.
       const keen = t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
       const lost = damagePark(atkPark, t, ((catapultFire * order[t]) / weight) * keen, SIEGE_GEAR[t].health);
-      if (lost > 0) out.notes.push(COUNTER_VERB.counter_engine(lost, label(t)));
+      if (lost > 0) out.notes.push(`Their Tower Catapults answer stone for stone and smash ${lost} of our ${label(t)}.`);
     }
-  }
-
-  // ── Fork Poles and Bill-hooks ─────────────────────────────────────────────
-  for (const { gear, ct, fire } of escaladeFire) {
-    if (fire <= 0 || atkPark.crewed[gear] <= 0) continue;
-    const lost = damagePark(atkPark, gear, fire, SIEGE_GEAR[gear].health);
-    if (lost > 0) out.notes.push(COUNTER_VERB[ct](lost, label(gear)));
   }
 
   // ── Fire Pots — thrown, and spent ─────────────────────────────────────────
   const potOrder = defender.army.firePotOrder ?? "towers";
-  if (potOrder !== "hold" && defPark.crewed.fire_pots > 0) {
+  const pots = Math.min(ctx.pots ?? 0, defPark.crewed.fire_pots);
+  if (potOrder !== "hold" && pots > 0) {
     const first = potOrder === "towers" ? "siege_towers" : "rams";
     let thrownInAll = 0;
     for (const t of [first, first === "rams" ? "siege_towers" : "rams"] as const) {
       if (!here(t) || atkPark.crewed[t] <= 0) continue;
-      const thrown = Math.min(defPark.crewed.fire_pots - thrownInAll, atkPark.crewed[t] * WALL_STORES.POTS_PER_ENGINE);
+      const thrown = Math.min(pots - thrownInAll, atkPark.crewed[t] * WALL_STORES.POTS_PER_ENGINE);
       if (thrown <= 0) continue;
       thrownInAll += thrown;
       const burnt = burn(atkPark, t, thrown);
@@ -427,23 +457,12 @@ export function rollDefenderEdge(rng: Rng): number {
   return rollBand(rng, COUNTER_DUEL.DEFENDER_EDGE);
 }
 
-/** What the Wall Engines that wreck engines do, in their own words. `(n, what)`
- *  so each line can put the count where its own sentence wants it. */
-const COUNTER_VERB = {
-  billhooks: (n: number, what: string) =>
-    `Their bill-hooks reach over the parapet and cut ${n} of our ${what} away from the stone.`,
-  forkpoles: (n: number, what: string) =>
-    `Their fork poles catch ${n} of our ${what} at the top and shove them off the wall.`,
-  counter_engine: (n: number, what: string) =>
-    `Their Tower Catapults answer stone for stone and smash ${n} of our ${what}.`,
-};
-
 /** Battlement names as a COUNTED noun. `SIEGE_COUNTERS[ct].name` is the shop
  *  label, and half of it does not take a number — "3 Boiling Oil" reads as a
  *  typo. */
 const COUNTER_PLURAL: Record<CounterType, string> = {
-  billhooks: "bill-hook parties",
-  forkpoles: "fork-pole crews",
+  rocks: "rocks",
+  forkpoles: "fork poles",
   fire_pots: "fire pots",
   boiling_oil: "cauldrons",
   hoardings: "spans of hoarding",

@@ -166,32 +166,27 @@ empire name for an individual win).
 
 ### Ranking score
 
-Ranking measures the **visible empire** — what a traveler would see riding
-through. Covert and siege assets count for nothing.
+Ranking measures the **visible empire** — what a besieger outside the gate
+could see. Every weight is in `SCORE`.
 
-| Component                          | Points                                        |
-|------------------------------------|-----------------------------------------------|
-| Civilian population                | 10 per citizen                                |
-| Regular troops                     | 10 × tier power (light ×1, medium ×1.8, heavy ×3) |
-| Walls                              | level² × 100, scaled by current integrity     |
-| Levelled buildings (civilian + military) | 200 per level                           |
-| Hearthsteads / Muster Halls        | 50 per building                               |
-| Treasury                           | gold ÷ 100 + resources ÷ 2,000 (bulk goods valued ≈ 0.05 g; was ÷ 50 pre-sim) |
-| Army experience                    | 100 × XP (0–100) — veterancy is prestige      |
-| Research (eligible fields)         | 1,000 × level                                 |
+| Component | Points |
+|---|---|
+| Civilians (peasants and workers) | 20 each |
+| Spies and scouts | 60 each of your own, 30 each hired |
+| Regular troops | their combat power (13–55 by arm and rank) × race × veterancy |
+| Hired troops | half their combat power; no race or veterancy |
+| Engineers | 30 each of your own, 25 each hired |
+| Tower Catapults, Springalds | 1,000 each (power × 2.5) × race — **only those engineers can man** |
+| Hoardings | 200 each × race — only as many as the wall holds (10 per wall level) |
+| Walls | level² × 100 × integrity × race, pro rata below 200 regulars per level |
+| Research (ranked fields) | 1,000 per level |
 
-**Excluded — worth zero points:**
-- Siege: engineers, siege gear, Siegecraft research
-- Espionage: spies, scouts, Shadow Guild/Ranger's Lodge do count as building
-  levels, but the covert fields (Tradecraft, Pathfinding) do **not**
-- Mercenaries (rented, not owned)
-- Clan buildings (they're the clan's, not yours)
-
-**Research that helps your ranking** (the "some research" rule): Crop
-Rotation, Forestry, Masonry, Deep Smelting, Art of War, Shieldcraft,
-Statecraft — see `empire.md`. The excluded fields are the covert ones (Tradecraft,
-Pathfinding) mirror the excluded assets: the tools of destruction and
-shadow bring power, not prestige.
+**Worth zero points:**
+- The whole Siege Train, and unmanned Wall Engines
+- Fork Poles and all ammunition: Fire Pots, Boiling Oil, Rocks
+- Gold, resources, and every building but the wall
+- The covert and trade research fields
+- Clan buildings (they count toward the clan's score, not yours)
 
 #### Design consequences (intended)
 
@@ -200,7 +195,6 @@ shadow bring power, not prestige.
   and neither adds a point to the attacker's own score.
 - A pure siege/spy empire is powerful but invisible on the ladder; a
   contender must build the *visible* empire and then protect it.
-- Treasury counts, so sitting on unbanked gold is score — and bait.
 
 ---
 

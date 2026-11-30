@@ -93,7 +93,7 @@ function pickTarget(defender: Player, rng: Rng): BuildingId | null {
 
 /** Empty counter tally — an attacker brings no battery of their own. */
 function crewCountersEmptyLocal(): Record<CounterType, number> {
-  return { billhooks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
+  return { rocks: 0, forkpoles: 0, fire_pots: 0, boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0 };
 }
 
 /**

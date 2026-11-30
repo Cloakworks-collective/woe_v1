@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 /** The build cost the salvage rate is applied to. */
-type Spec = { gold: number; wood: number; ore: number };
+type Spec = { gold: number; wood: number; stone: number; ore: number };
 
 const RESOURCES: { key: Resource; label: string }[] = [
   { key: "food", label: "Food" },
@@ -174,7 +174,7 @@ export default async function BlackMarketPage({
 
       <Panel
         title="🔨 Breaker's yard — sell siege engines"
-        info={`The fence buys engines by the pound. You get ${Math.round(SIEGE_SALVAGE_VALUE * 100)}% of the build cost back in gold, wood and ore, scaled by what condition the engine is in — a wreck is worth less than a whole machine. Mend before you sell if you mean to sell at all.`}
+        info={`The fence buys engines by the pound. You get ${Math.round(SIEGE_SALVAGE_VALUE * 100)}% of the build cost back in gold, wood, stone and ore. Only engines in full repair can be sold — mend a battered one at the Siege Works first.`}
         guide="/guide#battle"
       >
         {engines.length === 0 ? (
@@ -197,10 +197,12 @@ export default async function BlackMarketPage({
               <tbody>
                 {engines.map((row) => {
                   const pct = Math.round(row.integrity * 100);
-                  const m = SIEGE_SALVAGE_VALUE * row.integrity;
+                  const m = SIEGE_SALVAGE_VALUE;
+                  const whole = row.integrity >= 1;
                   const back = {
                     gold: Math.round(row.spec.gold * m),
                     wood: Math.round(row.spec.wood * m),
+                    stone: Math.round(row.spec.stone * m),
                     ore: Math.round(row.spec.ore * m),
                   };
                   const tone = pct >= 80 ? "ok" : pct >= 50 ? "warn" : "bad";
@@ -218,6 +220,12 @@ export default async function BlackMarketPage({
                             <>
                               {" "}
                               {back.wood} <ResIcon kind="wood" size={18} />
+                            </>
+                          )}
+                          {back.stone > 0 && (
+                            <>
+                              {" "}
+                              {back.stone} <ResIcon kind="stone" size={18} />
                             </>
                           )}
                           {back.ore > 0 && (
@@ -238,14 +246,12 @@ export default async function BlackMarketPage({
                           />
                           <ReqTip
                             heading={`Break up ${row.name}`}
-                            body={`Returns ${Math.round(SIEGE_SALVAGE_VALUE * 100)}% of the build cost, scaled by condition — these are at ${pct}%. Gone for good once sold.`}
-                            note={
-                              pct < 100
-                                ? "Worn engines salvage for less. Mending first at the Siege Works may net you more."
-                                : undefined
+                            body={`Returns ${Math.round(SIEGE_SALVAGE_VALUE * 100)}% of the build cost. Gone for good once sold.`}
+                            disabledReason={
+                              whole ? undefined : `These are at ${pct}% — only engines in full repair can be sold. Mend them at the Siege Works first.`
                             }
                           >
-                            <Btn className="btn ghost">
+                            <Btn className="btn ghost" disabled={!whole}>
                               Salvage {Math.round(SIEGE_SALVAGE_VALUE * 100)}%
                             </Btn>
                           </ReqTip>

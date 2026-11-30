@@ -580,14 +580,15 @@ in `combat.md` (*Siege engines*); this is what they cost.
 | Lvl | Half | Unlock |
 |-----|------|--------|
 | 1   | Train | **Ropes & Grapples** |
-| 2   | Battlements | **Bill-hooks** |
+| 1   | Battlements | **Rocks** |
+| 2   | Battlements | **Fork Poles** |
 | 3   | Train | **Ladders** |
-| 4   | Battlements | **Fork Poles** |
+| 3   | Battlements | **Boiling Oil** |
+| 4   | Battlements | **Hoardings** |
 | 5   | Train | **Battering Ram** |
-| 6   | Battlements | **Boiling Oil** |
+| 6   | Battlements | **Fire Pots** |
 | 7   | Train | **Ballista**, **Siege Tower** |
-| 7   | Battlements | **Springalds** |
-| 8   | Battlements | **Hoardings**, **Fire Pots** |
+| 8   | Battlements | **Springalds** |
 | 9   | Train | **Trebuchet** |
 | 10  | Battlements | **Tower Catapults** |
 
@@ -601,33 +602,33 @@ losing soldiers never dismisses a crew, it only stops you raising more.
 **The Siege Train** — bought, and crewed by siege engineers. You may keep twice
 what your engineers can man.
 
-| Engine           | Gold   | Wood  | Ore   | Crew | Yard |
-|------------------|--------|-------|-------|------|------|
-| Ropes & Grapples | 250    | 50    | 25    | 1    | 1    |
-| Ladders          | 500    | 250   | 50    | 1    | 3    |
-| Battering Ram    | 2,000  | 1,000 | 250   | 2    | 5    |
-| Ballista         | 4,000  | 1,500 | 500   | 3    | 7    |
-| Siege Tower      | 12,500 | 6,000 | 1,000 | 4    | 7    |
-| Trebuchet        | 10,000 | 4,000 | 1,500 | 5    | 9    |
+| Engine           | Gold    | Wood   | Ore    | Crew | Yard |
+|------------------|---------|--------|--------|------|------|
+| Ropes & Grapples | 300     | —      | 200    | 1    | 1    |
+| Ladders          | 500     | 2,000  | —      | 1    | 3    |
+| Battering Ram    | 20,000  | 5,000  | 5,000  | 2    | 5    |
+| Ballista         | 30,000  | 10,000 | 5,000  | 3    | 7    |
+| Siege Tower      | 100,000 | 30,000 | 8,000  | 4    | 7    |
+| Trebuchet        | 120,000 | 20,000 | 10,000 | 5    | 9    |
 
 **The Battlements** — Wall Engines are crewed and bounded like the train; Wall
-Works and Wall Stores need no crew and are bounded by the wall (per wall level:
-10 Hoardings, 20 Fire Pots, 2 cauldrons of Boiling Oil). Wall Stores are spent
-when thrown.
+Works and Wall Stores need no engineers and are bounded by the wall (per wall
+level: 10 Hoardings, 2 Fork Poles, 200 Fire Pots, 200 Rocks, 3 cauldrons of
+Boiling Oil). Wall Stores are spent when thrown.
 
-| Piece           | Kind        | Gold   | Wood  | Ore   | Crew | Yard |
-|-----------------|-------------|--------|-------|-------|------|------|
-| Tower Catapults | Wall Engine | 10,000 | 4,000 | 1,500 | 5    | 10   |
-| Springalds      | Wall Engine | 4,000  | 1,500 | 500   | 3    | 7    |
-| Fork Poles      | Wall Engine | 500    | 250   | 50    | 1    | 4    |
-| Bill-hooks      | Wall Engine | 250    | 50    | 25    | 1    | 2    |
-| Hoardings       | Wall Work   | 4,000  | 1,500 | 500   | —    | 8    |
-| Fire Pots       | Wall Store  | 900    | 200   | 150   | —    | 8    |
-| Boiling Oil     | Wall Store  | 400    | 100   | 50    | —    | 6    |
+| Piece           | Kind        | Gold    | Wood   | Stone  | Ore    | Crew | Yard |
+|-----------------|-------------|---------|--------|--------|--------|------|------|
+| Tower Catapults | Wall Engine | 120,000 | 20,000 | 10,000 | 10,000 | 5    | 10   |
+| Springalds      | Wall Engine | 30,000  | 10,000 | 5,000  | 5,000  | 3    | 8    |
+| Hoardings       | Wall Work   | 5,000   | 2,000  | 2,000  | 2,000  | —    | 4    |
+| Fork Poles      | Wall Work   | 300     | 500    | —      | —      | —    | 2    |
+| Fire Pots       | Wall Store  | 5,000   | —      | —      | 1,000  | —    | 6    |
+| Boiling Oil     | Wall Store  | 500     | —      | —      | 2,000  | —    | 3    |
+| Rocks           | Wall Store  | 100     | —      | 100    | —      | —    | 1    |
 
-Everything but the two Wall Stores costs five times what it did before
-2026-11: siege is meant to be a commitment, and a siege tower has to be worth
-more than the ten Fire Pots that burn it. A first pass, due a pricing review.
+Siege is meant to be a commitment: a trebuchet is 120,000 gold, and a siege
+tower costs twenty times the ten Fire Pots that burn it. The heavy pieces of
+the Battlements also cost stone — they are built into the wall.
 
 
 Stone in the heavier costs is ammunition. Siege gear is equipment, not people —
@@ -910,7 +911,7 @@ player caravans or paying better than them, and the Bazaar empties.
 |---|---|
 | **Sell resources** | Any amount you hold, at `SELL_PRICE` each. Instant gold. |
 | **Buy resources** | Any amount you can afford, at `BUY_PRICE` each. Instant delivery, unlimited supply — the fence never runs out. |
-| **Break up siege engines** | `SIEGE_SALVAGE_VALUE` (50%) of the build cost back in gold, wood and ore, **scaled by the engine's condition** — a wreck salvages for less than a whole machine, so mend before selling. |
+| **Break up siege engines** | `SIEGE_SALVAGE_VALUE` (50%) of the build cost back in gold, wood, stone and ore. **Only engines in full repair can be sold** — mend a battered one first. |
 
 The breaker's yard lives here rather than on the Siege Works page: building
 engines is a military decision, but selling them is a *liquidity* one, and it

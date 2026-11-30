@@ -55,7 +55,7 @@ const train = (size: number) => {
 const battery = (size: number) => {
   const per = size / 100;
   return {
-    billhooks: Math.round(per * 1),
+    rocks: Math.round(per * 1),
     forkpoles: Math.round(per * 1),
     fire_pots: Math.round(per * 1),
     boiling_oil: Math.round(per * 1),
@@ -135,7 +135,7 @@ console.log(
   `CASTLE ATTACKS · mirror matchups (same arm, same size, same research both sides)\n` +
     `All regulars HEAVY · sellswords at the ${(MERCENARIES.CAP_RATIO * 100).toFixed(0)}% cap, 20% heavy / 80% medium\n` +
     `Siege train per 100 troops: 3 trebuchet · 2 ram · 2 ballista · 1 tower · 2 ladder · 2 rope\n` +
-    `Garrison battery per 100:   1 each of bill-hook / fork-pole / fire-pot / oil / hoarding · 1.5 counter-engine\n` +
+    `Garrison battery per 100:   1 each of rocks / fork-pole / fire-pot / oil / hoarding · 1.5 counter-engine\n` +
     `Defender has the sortie order standing — whether it fires is part of the result.\n`,
 );
 console.log(

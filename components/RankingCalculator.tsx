@@ -110,7 +110,7 @@ export function RankingCalculator() {
         value: without({ mercFootmen: [0, 0, 0], mercArchers: [0, 0, 0], mercCavalry: [0, 0, 0] }),
       },
       { label: "Engineers", value: without({ engineers: 0, mercEngineers: 0 }) },
-      { label: "Defensive works (crewed)", value: without({ counters: {} }) },
+      { label: "Battlements", value: without({ counters: {} }) },
       { label: "Walls", value: without({ wallLevel: 0 }) },
       {
         label: "Veterancy",
@@ -209,7 +209,7 @@ export function RankingCalculator() {
           </tbody>
         </table>
         <p className="calc-hint">
-          <b>Not counted at all:</b> offensive siege gear, spies, gold and resources, civilian
+          <b>Not counted at all:</b> offensive siege gear, ammunition, gold and resources, civilian
           buildings, the three shadow research fields.{" "}
           <Info tip="Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is what a scout is for." />
         </p>
@@ -218,7 +218,7 @@ export function RankingCalculator() {
       <Panel
         title="Race on the ladder"
         info={
-          "Race reaches exactly three things, and all three are ones a besieger can SEE from outside the gate: your regulars, your crewed defensive engines, and your walls. " +
+          "Race reaches exactly three things, and all three are ones a besieger can SEE from outside the gate: your regulars, your manned Tower Catapults and Springalds, your Hoardings, and your walls. " +
           "It is folded in because race is public on every profile — a rival can already read it, so counting it reveals nothing while stopping the ladder from pretending a Dwarf shield wall and a Gnoll one are the same wall. " +
           "What race cannot reach: scouts and sellswords score flat, and veterancy and research are scored separately and never folded into unit power — so the ladder still never says how sharp your army is. " +
           "Rank tells a rival whether you are worth their turns; only a scout tells them how to attack you."
@@ -267,7 +267,7 @@ export function RankingCalculator() {
           ) : (
             <>
               <b>{fmt(spread)}</b>-point spread across the six races, from the same headcount.{" "}
-              <Info tip="Not scored under any banner: scouts, spies, sellswords, offensive siege gear, gold, resources and civilian buildings." />
+              <Info tip="Scored the same under every banner: civilians, spies, scouts, engineers and sellswords. Not scored at all: offensive siege gear, gold, resources and civilian buildings." />
             </>
           )}
         </p>
@@ -328,12 +328,12 @@ export function RankingCalculator() {
           </label>
           <label>
             Scouts{" "}
-            <Info tip="Scouts count, at a discount — they stand in the open and everyone can see the rangers on your roads. Spies never appear." />
+            <Info tip={`${SCORE.PER_AGENT} points each — twice an engineer. Hired rangers score half.`} />
             <Num label="Scouts" value={a.scouts} onChange={(n) => set({ scouts: n })} />
           </label>
           <label>
             Spies{" "}
-            <Info tip="Score exactly nothing. It would be a strange ladder that advertised how deep your spy service runs." />
+            <Info tip={`${SCORE.PER_AGENT} points each — twice an engineer. Hired spies score half. The ladder shows the headcount, never what they are doing.`} />
             <Num label="Spies" value={a.spies} onChange={(n) => set({ spies: n })} />
           </label>
           <label>
@@ -368,7 +368,7 @@ export function RankingCalculator() {
         </div>
 
         <details className="calc-more" open>
-          <summary>Defensive works — crewed engines only</summary>
+          <summary>Battlements — manned Wall Engines and Hoardings</summary>
           <div className="calc-grid">
             {(Object.keys(SIEGE_COUNTERS) as CounterType[]).map((t) => (
               <label key={t}>
@@ -382,8 +382,9 @@ export function RankingCalculator() {
             ))}
           </div>
           <p className="calc-hint">
-            Only what your engineers can actually man is counted — forty uncrewed engines are
-            lumber. Raise Engineers above to see the score follow.
+            Tower Catapults and Springalds count only when your engineers can man them, and
+            Hoardings only up to what your wall holds. Fork Poles, Fire Pots, Boiling Oil and
+            Rocks score nothing.
           </p>
         </details>
 

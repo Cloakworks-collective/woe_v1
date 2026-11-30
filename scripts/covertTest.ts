@@ -64,7 +64,7 @@ function mark(): Player {
   p.army.scouts = WATCH;
   p.army.siegeEngineers = 400;
   p.army.siegeGear = { ropes: 20, ladders: 20, siege_towers: 10, rams: 20, ballistae: 20, trebuchets: 20 };
-  p.army.siegeCounters = { billhooks: 10, forkpoles: 10, fire_pots: 10, boiling_oil: 10, hoardings: 10, counter_engine: 10 , springalds: 0,};
+  p.army.siegeCounters = { rocks: 10, forkpoles: 10, fire_pots: 10, boiling_oil: 10, hoardings: 10, counter_engine: 10 , springalds: 0,};
   p.gold = 5_000_000;
   p.resources = { food: 5e6, wood: 5e6, stone: 5e6, ore: 5e6 };
   return p;

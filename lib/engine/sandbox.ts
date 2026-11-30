@@ -240,7 +240,7 @@ export function randomArmy(
           wallIntegrity: 0.6 + rand() * 0.4,
           sortie: rand() < 0.35,
           counters: {
-            billhooks: engines(20),
+            rocks: engines(20),
             forkpoles: engines(14),
             fire_pots: engines(10),
             boiling_oil: engines(10),

@@ -96,13 +96,9 @@ export const UNIT_STATS = {
   },
 } as const;
 
-/** Engineers are untiered. They never march out to attack — they crew engines,
- *  and they die. The power below is what they manage when a sortie reaches the
- *  siege lines and they pick up whatever is to hand: it is read ONLY by the
- *  rear-guard clash, never by the archer, cavalry or footman phases. */
-export const UNIT_POWER = {
-  engineer: { power: 10, health: 10 },
-};
+// Engineers have no stats of their own. They crew engines; when a sortie
+// reaches the siege lines they fight and die as light footmen
+// (UNIT_STATS.footman.light), and enemy fire kills them by ENGINEER_RISK.
 
 // ─── 3 · THE EFFECTIVENESS MATRIX ───────────────────────────────────────────
 // The single most important table in the game. Read a row to learn what a
@@ -135,25 +131,11 @@ export const EFFECTIVENESS: Record<string, Record<TargetKind, number>> = {
   ladders: { troops: 0, walls: 0, buildings: 0, siege: 0 },
   siege_towers: { troops: 0, walls: 0, buildings: 0, siege: 0 },
 
-  // Defensive counters — purpose-built, point-blank, and they only ever shoot
-  // at engines. They read 0.30 where a trebuchet reads 0.20: half again as
-  // accurate at the one job they have, because it is the only job they have.
-  //
-  // They are NOT perfect. These used to read 1.00 — every point of power
-  // landing, the only weapon in the game with no accuracy tax at all, and then
-  // MORE than perfect once Siegecraft carried counterBattery to 1.30. A machine
-  // that throws something at a distant target misses like any other, and that
-  // one asymmetry was most of the reason a defended wall could not be besieged
-  // at all past about twenty engines.
-  //
-  // As with the trebuchet's rows, this is the LEVEL-0 figure; the research ramp
-  // lives in SIEGE_ACCURACY.counterBattery and is what the engine actually
-  // reads (see counterBatteryDelivery).
-  billhooks: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
-  forkpoles: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
-  fire_pots: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
-  boiling_oil: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
-  hoardings: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
+  // Tower Catapults — purpose-built, point-blank, and they only ever shoot at
+  // engines. 0.30 where a trebuchet reads 0.20: half again as accurate at the
+  // one job they have. Not perfect: a machine throwing at a distant target
+  // misses like any other. This is the LEVEL-0 figure; the research ramp lives
+  // in SIEGE_ACCURACY.counterBattery (see counterBatteryDelivery).
   counter_engine: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
   /** A ballista on a wall: the same one job. */
   springalds: { troops: 0.6, walls: 0, buildings: 0, siege: 0 },
@@ -196,9 +178,9 @@ export const SIEGE_ACCURACY = {
  *
  * Two dilutions, applied together:
  *
- *   TACKLE   troops who came over on a siege tower fight a far lesser wall
- *            than troops climbing bare stone. Blended by how many of the host
- *            each surviving engine carried (blendWallEdge).
+ *   TACKLE   troops carried over by rope, ladder or siege tower fight with no
+ *            wall against them at all; the rest climb bare stone into BASE.
+ *            Blended by how many of the host got over (blendWallEdge).
  *   NUMBERS  a wall has a LENGTH. Only so many attackers can be met at the
  *            parapet; the rest spill round and fight as if there were no wall
  *            at all.
@@ -214,12 +196,10 @@ export const SIEGE_ACCURACY = {
 export const WALL_EDGE = {
   /** Additive bonus to every defending unit behind an intact wall. */
   BASE: 0.5, // frac
-  /** Troops who came over on grapples fight a lesser wall. */
-  VS_GRAPPLE: 0.3, // frac
-  /** Ladder parties do better still; siege towers best of all. */
-  VS_LADDER: 0.2, // frac
-  VS_TOWER: 0.1, // frac
-  /** Troops carried per crewed escalade team. */
+  /** Troops carried over the wall per crewed escalade team. Whoever gets over
+   *  — by rope, ladder or tower — fights the garrison on level terms: the
+   *  wall gives no edge at all against them. Everyone else climbs bare stone
+   *  into BASE. */
   TROOPS_PER_GRAPPLE: 10,
   TROOPS_PER_LADDER: 30,
   TROOPS_PER_TOWER: 100,
@@ -279,26 +259,27 @@ export const BUILDING_INTEGRITY_FLOOR = 0.5; // frac
 // Costs are gold/wood/ore only — stone belongs in buildings now.
 
 /**
- * SIEGE IS NOT CHEAP. Every engine here, and every crewed or built piece of the
- * Battlements below, costs FIVE TIMES what it did (2026-11). A siege train was
- * priced like a few dozen footmen; it should be a real commitment, and a tower
- * has to be worth more than the ten Fire Pots that burn it. A first pass — the
- * whole table is due a proper pricing review.
+ * SIEGE IS NOT CHEAP. These prices were set by hand, piece by piece (2026-11),
+ * replacing a flat ×5 placeholder: a trebuchet is 120,000 gold, and a siege
+ * tower is worth twenty times the Fire Pots that burn it. The Battlements'
+ * heavy pieces are the ones that cost STONE — they are built into the wall.
  */
 export const SIEGE_GEAR = {
-  ropes: { power: 0, health: 100, crew: 1, gold: 250, wood: 50, stone: 0, ore: 25, foundryLevel: 1 },
-  ladders: { power: 0, health: 200, crew: 1, gold: 500, wood: 250, stone: 0, ore: 50, foundryLevel: 3 },
+  // Ropes and ladders have no health: nothing can damage them. Their answer is
+  // on the parapet (Rocks, Fork Poles), and it falls on the troops climbing.
+  ropes: { power: 0, health: 0, crew: 1, gold: 300, wood: 0, stone: 0, ore: 200, foundryLevel: 1 },
+  ladders: { power: 0, health: 0, crew: 1, gold: 500, wood: 2000, stone: 0, ore: 0, foundryLevel: 3 },
   /** The wall-breaker. Fragile, needs a footman crew to push it, and does
    *  nothing at all once the wall is down. */
-  rams: { power: 300, health: 600, crew: 2, gold: 2000, wood: 1000, stone: 0, ore: 250, foundryLevel: 5 },
+  rams: { power: 300, health: 600, crew: 2, gold: 20000, wood: 5000, stone: 0, ore: 5000, foundryLevel: 5 },
   /** The engine that kills men — see SIEGE_FIRE for how hard. */
-  ballistae: { power: 400, health: 800, crew: 3, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 7 },
+  ballistae: { power: 400, health: 800, crew: 3, gold: 30000, wood: 10000, stone: 0, ore: 5000, foundryLevel: 7 },
   /** The anchor engine. 400 power × 0.30 wall delivery is what fits the
    *  10-bombards-to-a-Citadel target. */
-  trebuchets: { power: 400, health: 1000, crew: 5, gold: 10000, wood: 4000, stone: 0, ore: 1500, foundryLevel: 9 },
+  trebuchets: { power: 400, health: 1000, crew: 5, gold: 120000, wood: 20000, stone: 0, ore: 10000, foundryLevel: 9 },
   /** Carries 100 troops over the wall — three ladders' worth in one engine, and
    *  they arrive fighting a much reduced wall edge. Fire is its answer. */
-  siege_towers: { power: 0, health: 1500, crew: 4, gold: 12500, wood: 6000, stone: 0, ore: 1000, foundryLevel: 7 },
+  siege_towers: { power: 0, health: 1500, crew: 4, gold: 100000, wood: 30000, stone: 0, ore: 8000, foundryLevel: 7 },
 };
 
 export type SiegeGearKey = keyof typeof SIEGE_GEAR;
@@ -321,26 +302,30 @@ export const SIEGE_COUNTERS = {
    *  garrison's standing order (CATAPULT_ORDERS). 800 health against the
    *  trebuchet's 1,000 — it wins on rate of fire and the emplacement edge, not
    *  on being harder to break. Was "Counter-Engines". */
-  counter_engine: { group: "engine", power: 400, health: 800, crew: 5, gold: 10000, wood: 4000, stone: 0, ore: 1500, foundryLevel: 10, name: "Tower Catapults",
+  counter_engine: { group: "engine", power: 400, health: 800, crew: 5, gold: 120000, wood: 20000, stone: 10000, ore: 10000, foundryLevel: 10, name: "Tower Catapults",
     does: "Stone-throwers on the towers. They shoot the besieger's trebuchets, ballistae and siege towers — which first is your standing order." },
   /** A ballista on the wall. Shoots the attacking HOST, and harder than a
    *  ballista in the field — see SIEGE_FIRE. */
-  springalds: { group: "engine", power: 400, health: 800, crew: 3, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 7, name: "Springalds",
+  springalds: { group: "engine", power: 400, health: 800, crew: 3, gold: 30000, wood: 10000, stone: 5000, ore: 5000, foundryLevel: 8, name: "Springalds",
     does: "Bolt-throwers mounted on the wall. They shoot the attacking troops, and far harder than a ballista in the field." },
-  forkpoles: { group: "engine", power: 150, health: 300, crew: 1, gold: 500, wood: 250, stone: 0, ore: 50, foundryLevel: 4, name: "Fork Poles",
-    does: "Throw scaling ladders back off the wall." },
-  billhooks: { group: "engine", power: 100, health: 200, crew: 1, gold: 250, wood: 50, stone: 0, ore: 25, foundryLevel: 2, name: "Bill-hooks",
-    does: "Cut the ropes and grapples of men climbing the wall." },
+  /** The answer to ladders. A tool, not ammunition: it is not spent, and
+   *  nothing shoots at it. The garrison's troops work it (PARAPET). */
+  forkpoles: { group: "work", power: 0, health: 0, crew: 0, gold: 300, wood: 500, stone: 0, ore: 0, foundryLevel: 2, name: "Fork Poles",
+    does: "Each pushes one scaling ladder off the wall: its troops do not get over, and a tenth of them are killed in the fall. Worked by four of your troops." },
   /** Timber galleries over the parapet. Each shelters the garrison from a share
    *  of one ballista (HOARDING), and takes the fire it stops. */
-  hoardings: { group: "work", power: 0, health: 1200, crew: 0, gold: 4000, wood: 1500, stone: 0, ore: 500, foundryLevel: 8, name: "Hoardings",
+  hoardings: { group: "work", power: 0, health: 1200, crew: 0, gold: 5000, wood: 2000, stone: 2000, ore: 2000, foundryLevel: 4, name: "Hoardings",
     does: "Timber galleries that shelter your troops from ballistae. Five of them neutralise one ballista; the fire they stop wears them away." },
   /** Ammunition against timber: ten pots burn a siege tower or a ram. */
-  fire_pots: { group: "store", power: 0, health: 0, crew: 0, gold: 900, wood: 200, stone: 0, ore: 150, foundryLevel: 8, name: "Fire Pots",
-    does: "Ammunition, spent when thrown. Ten pots burn one siege tower or one battering ram — which first is your standing order." },
+  fire_pots: { group: "store", power: 0, health: 0, crew: 0, gold: 5000, wood: 0, stone: 0, ore: 1000, foundryLevel: 6, name: "Fire Pots",
+    does: "Ammunition, spent when thrown. Ten pots burn one siege tower or one battering ram — which first is your standing order. Each is thrown by one of your troops." },
   /** Ammunition against the men on the beams — it does nothing to the ram. */
-  boiling_oil: { group: "store", power: 0, health: 0, crew: 0, gold: 400, wood: 100, stone: 0, ore: 50, foundryLevel: 6, name: "Boiling Oil",
-    does: "Ammunition, spent when poured. Each cauldron scalds a tenth of the troops pushing the rams." },
+  boiling_oil: { group: "store", power: 0, health: 0, crew: 0, gold: 500, wood: 0, stone: 0, ore: 2000, foundryLevel: 3, name: "Boiling Oil",
+    does: "Ammunition, spent when poured. Each cauldron scalds a tenth of the troops pushing the rams. Poured by two of your troops." },
+  /** Ammunition against the men on the ropes. Was Bill-hooks, which cut the
+   *  rope; rocks kill the climber and leave the rope hanging. */
+  rocks: { group: "store", power: 0, health: 0, crew: 0, gold: 100, wood: 0, stone: 100, ore: 0, foundryLevel: 1, name: "Rocks",
+    does: "Ammunition, spent when thrown. Every five rocks kill one soldier climbing a rope. Each is thrown by one of your troops." },
 } as const;
 
 export type CounterKey = keyof typeof SIEGE_COUNTERS;
@@ -363,9 +348,6 @@ export const SIEGE_SALVAGE_VALUE = 0.5; // frac
 // fire with the engine it answers. Survivors go on to do their real job.
 
 export const COUNTER_DUEL = {
-  /** Boiling oil is not a fair fight — it is poured straight down onto men
-   *  pushing a ram against the gate. */
-  BOILING_OIL_BONUS: 1.0, // frac, additive
   /** Defenders shoot from a fixed emplacement at a known range, against
    *  engines crawling toward them. Rolled once per battle. */
   DEFENDER_EDGE: { min: 0.1, max: 0.2 } as Band,
@@ -588,10 +570,38 @@ export const HOARDING = {
 export const WALL_STORES = {
   /** Pots it takes to burn one siege tower, or one ram. Fewer scorch it. */
   POTS_PER_ENGINE: 10,
-  FIRE_POTS_PER_WALL_LEVEL: 20,
-  BOILING_OIL_PER_WALL_LEVEL: 2,
+  FIRE_POTS_PER_WALL_LEVEL: 200,
+  ROCKS_PER_WALL_LEVEL: 200,
+  BOILING_OIL_PER_WALL_LEVEL: 3,
   HOARDINGS_PER_WALL_LEVEL: 10,
+  /** A Fork Pole is not spent, so a wall keeps exactly as many as it can use
+   *  in one attack (PARAPET.PER_WALL_LEVEL). */
+  FORK_POLES_PER_WALL_LEVEL: 2,
 };
+
+/**
+ * THE PARAPET — what the garrison's own hands do in one attack. Fire Pots,
+ * Boiling Oil, Fork Poles and Rocks need no engineers; they need TROOPS on the
+ * wall, and a wall is only so long.
+ *
+ *   PER_WALL_LEVEL  the most of each a wall can bring to bear in one attack
+ *   HANDS           troops it takes to work one — footmen and cavalry only;
+ *                   the archers are busy shooting. They still fight afterwards.
+ *
+ * A garrison too thin to work all three mans them in its standing order
+ * (PARAPET_ORDERS) until it runs out of hands.
+ */
+export const PARAPET = {
+  /** Oil's figure is its whole store: what limits the pouring is the scald
+   *  cap (COUNTER_DUEL.OIL_SCALD_CAP), not the length of the wall. */
+  PER_WALL_LEVEL: { fire_pots: 5, boiling_oil: 3, forkpoles: 2, rocks: 20 },
+  HANDS: { fire_pots: 1, boiling_oil: 2, forkpoles: 4, rocks: 1 },
+  /** Rocks it takes to kill one soldier on a rope. */
+  ROCKS_PER_KILL: 5,
+  /** Share of the troops on a pushed ladder who die in the fall. */
+  PUSHED_KILLED: 0.1, // frac
+};
+export type ParapetPiece = keyof typeof PARAPET.HANDS;
 
 /**
  * STANDING ORDERS for the siege. Each side directs its artillery before the
@@ -602,6 +612,7 @@ export const WALL_STORES = {
  *              the besieger's trebuchets / ballistae / siege towers — a target
  *              that is beaten or absent hands its share to the others
  *   GARRISON   what the Fire Pots are thrown at
+ *   GARRISON   which job on the parapet is manned first (PARAPET_ORDERS)
  */
 export const TREBUCHET_ORDERS = {
   balanced: { name: "Balanced", does: "Split the barrage between their Battlements and the wall." },
@@ -623,6 +634,15 @@ export const FIRE_POT_ORDERS = {
   hold: { name: "Hold fire", does: "Keep the pots for another day." },
 } as const;
 export type FirePotOrder = keyof typeof FIRE_POT_ORDERS;
+
+/** Which of the parapet's four jobs gets the garrison's hands first. The
+ *  default answers the engines first: pots, oil, then ladders, then ropes. */
+export const PARAPET_ORDERS = {
+  towers: { name: "Engines first", does: "Fire Pots, then Boiling Oil, then Fork Poles, then Rocks.", order: ["fire_pots", "boiling_oil", "forkpoles", "rocks"] },
+  ladders: { name: "Ladders first", does: "Fork Poles, then Fire Pots, then Boiling Oil, then Rocks.", order: ["forkpoles", "fire_pots", "boiling_oil", "rocks"] },
+  ropes: { name: "Ropes first", does: "Rocks, then Fork Poles, then Fire Pots, then Boiling Oil.", order: ["rocks", "forkpoles", "fire_pots", "boiling_oil"] },
+} as const;
+export type ParapetOrder = keyof typeof PARAPET_ORDERS;
 
 // ─── 10 · CASUALTIES ────────────────────────────────────────────────────────
 
@@ -676,7 +696,7 @@ export const HEARTHSWORN = {
  * leaves the yield line exactly where it was and lets the toughness show up
  * where it was meant to: in living soldiers.
  */
-export const DAMAGE_TAKEN: Record<"footman" | "archer" | "cavalry" | "engineer", number> = {
+export const DAMAGE_TAKEN: Record<"footman" | "archer" | "cavalry", number> = {
   // Footmen live behind a shield and are drilled to use it: four blows in five
   // turned. Cavalry are moving targets but committed to a line once they
   // charge. Archers are the worst of the three — hands full of bow, no shield,
@@ -684,14 +704,6 @@ export const DAMAGE_TAKEN: Record<"footman" | "archer" | "cavalry" | "engineer",
   footman: 0.2, // dodges 80%
   cavalry: 0.3, // dodges 70%
   archer: 0.4, // dodges 60%
-  // Engineers do not dodge anything — they run, and read this as flight rather
-  // than skill: they scatter into the lines the moment horse are among the
-  // engines, and a rider chasing one is a rider not burning a trebuchet.
-  // Without some relief here a single breakthrough would end a siege by killing
-  // every crew on the field. But they are the ones caught in the open with
-  // tools instead of weapons, so they get less of it than a drilled footman
-  // does — running is worse than a shield, better than standing to shoot.
-  engineer: 0.3, // 70% get away
 };
 
 /**

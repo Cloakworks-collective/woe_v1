@@ -91,8 +91,8 @@ function titan(id: string, name: string, race: Race, siegeHeavy: boolean): Playe
       ? { ropes: 40, ladders: 30, siege_towers: 18, rams: 30, ballistae: 24, trebuchets: 40 }
       : { ropes: 20, ladders: 16, siege_towers: 8, rams: 14, ballistae: 30, trebuchets: 26 },
     siegeCounters: siegeHeavy
-      ? { billhooks: 14, forkpoles: 12, fire_pots: 8, boiling_oil: 10, hoardings: 10, counter_engine: 12 , springalds: 0,}
-      : { billhooks: 24, forkpoles: 20, fire_pots: 14, boiling_oil: 18, hoardings: 16, counter_engine: 22 , springalds: 0,},
+      ? { rocks: 14, forkpoles: 12, fire_pots: 8, boiling_oil: 10, hoardings: 10, counter_engine: 12 , springalds: 0,}
+      : { rocks: 24, forkpoles: 20, fire_pots: 14, boiling_oil: 18, hoardings: 16, counter_engine: 22 , springalds: 0,},
     siegeGearIntegrity: fullGearIntegrity(),
     siegeCounterIntegrity: fullCounterIntegrity(),
     spies: 120,

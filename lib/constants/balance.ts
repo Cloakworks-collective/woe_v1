@@ -1347,27 +1347,35 @@ export const ARMY_FLOORS = {
  * collapses. The sim checks points-per-gold across every path for outliers.
  */
 export const SCORE = {
-  PER_CIVILIAN: 10, // pts
+  PER_CIVILIAN: 20, // pts
   /** Troops and engineers score their COMBAT POWER directly — the same number
    *  the battle engine uses, so there is one source of truth. */
   PER_POWER_POINT: 1, // pts per point of unit power
-  /** Sellswords count now: they hold a wall and they die like anyone else. */
-  MERC_POWER_FACTOR: 1.0, // ×
-  /** Defensive counters score their power, discounted. An engine's raw power
-   *  is on the same scale as a soldier's but costs far less per point, so at
-   *  1.0 a Counter-Engine bought nearly 4× the rank per gold that a footman
-   *  did — enough that every empire would have converged on the same shape and
-   *  taken the value of scouting down with it (see the ranking-honesty sim). */
-  COUNTER_POWER_FACTOR: 0.25, // ×
+  /** Sellswords count, at half: they hold a wall and die like anyone else, but
+   *  rank is meant to show what you built, not what an afternoon's gold hired. */
+  MERC_POWER_FACTOR: 0.5, // ×
+  /** The WALL ENGINES — Tower Catapults and Springalds — score their power
+   *  times this, and only when engineers man them: 1,000 points apiece at 400
+   *  power. Ten times the old figure, set when a Tower Catapult went to
+   *  120,000 gold and was still scoring like three footmen. */
+  COUNTER_POWER_FACTOR: 2.5, // ×
+  /** Hoardings score flat, and only as many as the wall has room for
+   *  (WALL_STORES.HOARDINGS_PER_WALL_LEVEL). Fork Poles and the Wall Stores —
+   *  Fire Pots, Boiling Oil, Rocks — score nothing: ammunition is not rank. */
+  PER_HOARDING: 200, // pts
   /** Siege scores ONLY when crewed — forty uncrewed trebuchets are lumber, and
    *  this stops rank-farming by hoarding engines you cannot man. */
   SIEGE_REQUIRES_CREW: true,
-  /** Rangers are worth something, but less than a soldier. */
-  PER_SCOUT: 10, // pts (regular scouts only — mercenary rangers score nothing)
+  /** Spies and scouts — twice an engineer, and the hired ones half of that.
+   *  Spies used to stay off the ladder altogether; they are counted now, as a
+   *  headcount only: what they are doing stays dark. */
+  PER_AGENT: 60, // pts — your own spies and scouts
+  PER_MERC_AGENT: 30, // pts — hired
   /** Engineers score as a corps rather than as fighters (their combat power is
    *  zero by design). This is what keeps a bombardier visible on the ladder
    *  without revealing whether their engines throw stones or pour fire. */
-  PER_ENGINEER: 12, // pts — priced against a footman per gold spent
+  PER_ENGINEER: 30, // pts — your own
+  PER_MERC_ENGINEER: 25, // pts — hired
   PER_RESEARCH_LEVEL: 1000, // pts, ranked fields only
   /**
    * Regulars needed PER WALL LEVEL for the wall to score its full worth; below

@@ -32,6 +32,9 @@ import {
   EXPERIENCE,
   MERCENARIES,
   SALVAGE,
+  SCORE,
+  WALL_EDGE,
+  ENGINEER_CAP,
 } from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
 
@@ -177,22 +180,23 @@ export default function GuidePage() {
         <p>
           The same two clocks, but for the <b>#1 clan</b> — its score is the sum of every member&apos;s
           score plus clan-building points. The clan must stay above{" "}
-          <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members. Losing a clan war freezes the clocks
+          <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members and have a{" "}
+          <b>completed Clan Wonder</b>. Losing a clan war freezes the clocks
           for 48 hours, so beating the leading clan is a direct play against their win.
         </p>
         <h4>What the ranking score measures — the visible empire</h4>
         <p>
           Your score is what a besieger outside your gate could see. <b>It counts:</b> civilian
-          population, regular troops (by tier, and scaled by your race), <b>sellswords</b> at a
-          discount, scouts at a discount, engineers, your <b>crewed defensive works</b>, wall level
-          scaled by integrity, army veterancy, and the{" "}
+          population, regular troops (by tier, and scaled by your race), <b>sellswords</b> at half
+          that, spies and scouts, engineers, your <b>manned Tower Catapults and Springalds</b>, the Hoardings
+          your wall has room for, wall level scaled by integrity, army veterancy, and the{" "}
           <b>{RANKED_FIELDS.length} ranked research fields</b> of {FIELD_COUNT}.
         </p>
         <p>
-          <b>It counts for nothing:</b> your offensive siege train, spies, gold and resources,
+          <b>It counts for nothing:</b> your offensive siege train, Fork Poles and ammunition (Fire
+          Pots, Boiling Oil, Rocks), gold and resources,
           civilian buildings and housing, and the {SHADOW_FIELDS.length} unranked research fields
-          ({SHADOW_FIELDS.map((f) => f.name).join(", ")}). Wealth buys no prestige and{" "}
-          <b>power in the shadows brings none either</b> — the ladder tells a rival{" "}
+          ({SHADOW_FIELDS.map((f) => f.name).join(", ")}). Wealth buys no prestige — the ladder tells a rival{" "}
           <i>whether</i> you are worth their turns, and only a scout tells them <i>how</i> to attack
           you. That is why your engines never appear. See the live race on your{" "}
           <Link href="/">Command View</Link>, the full <Link href="/rankings">ladder</Link>, or take
@@ -294,24 +298,27 @@ export default function GuidePage() {
             <b>Cavalry</b> — strike from the flanks, hit hardest, best in open-field raids.
           </li>
           <li>
-            <b>Siege engineers</b> — operate rams &amp; trebuchets; fire first, grind walls. Built at
-            the <Link href="/siege">Siege Works</Link>. (Invisible to the ladder.)
+            <b>Siege engineers</b> — crew your siege train when you attack and your Tower Catapults
+            and Springalds when you are attacked. You may raise one for every{" "}
+            {Math.round(1 / ENGINEER_CAP)} regulars in your battle line, at the{" "}
+            <Link href="/siege">Siege Works</Link>. They show on the ladder; what they crew does not.
           </li>
         </ul>
         <h4>Mercenaries — rented muscle</h4>
         <p>
           Hire mercs on <Link href="/troops">The Army</Link> in the same arms and tiers as your own
           troops — a heavy-cavalry sellsword needs Knights&rsquo; Stables 3 + Forge 3, just like the
-          real thing. They cost <b>only gold</b> (no peasants) and <b>die before your matching
-          regulars</b> — a shield for your veterans, but one that only covers{" "}
-          <b>its own arm and its own rank</b>. Damage walks light → medium → heavy and splits where
-          it lands, so hired <i>light</i> footmen do nothing whatever for your <i>heavy</i> ones:
-          match the tier, not just the arm. Hiring is a <b>one-time price</b> — they draw no wage and
+          real thing. They cost <b>only gold</b> (no peasants) and are a shield for your
+          veterans <b>within their own arm</b>. Damage walks light → medium → heavy and a whole
+          rank dies before the next is touched, so sellswords in a <i>cheaper</i> rank take
+          everything before your heavier regulars are reached; in a rank they share with your own
+          they take {Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}% of what lands. Hired footmen do
+          nothing for your archers or cavalry: match the arm. Hiring is a <b>one-time price</b> — they draw no wage and
           cannot desert — but they are capped at{" "}
           <b>{Math.round(MERCENARIES.CAP_RATIO * 100)}% of the regulars of their own arm</b>, they
           take a Muster Hall bed like anyone else, and they are{" "}
-          <b>paid off the moment too few of your own remain to command them</b>. They never count
-          toward your score or the population floors.
+          <b>paid off the moment too few of your own remain to command them</b>. They score{" "}
+          <b>half</b> what a regular does on the ladder and never count toward the army floors.
         </p>
         <h4>Veterancy &amp; stamina</h4>
         <ul>
@@ -366,8 +373,11 @@ export default function GuidePage() {
         </ul>
         <h4>Standing orders</h4>
         <p>
-          Two decisions are made <i>before</i> the march, on{" "}
-          <Link href="/troops#strategy">The Army</Link>, and they hold until you change them.
+          These decisions are made <i>before</i> the march, on{" "}
+          <Link href="/troops#strategy">The Army</Link>, and they hold until you change them. A
+          garrison has three more for its wall — where the Tower Catapults aim, what the Fire Pots
+          are thrown at, and which job on the parapet is manned first — covered under{" "}
+          <Link href="#defense">Defending the Realm</Link>.
         </p>
         <ul>
           <li>
@@ -414,10 +424,15 @@ export default function GuidePage() {
           tomorrow.
         </p>
         <p>
-          The order: <b>1. the engine duel</b> (their counters shoot at your engines and yours shoot
-          back) → <b>2. the walls</b> (rams and trebuchets on the masonry) → <b>3. archers</b> →{" "}
-          <b>4. the cavalry charge</b> → <b>5. the lines meet</b> — ram crews drop the beams and join
-          in once the gate gives → <b>6. the sortie</b>, if the defender has ordered one. A{" "}
+          The order: <b>1. the engine duel</b> (their Battlements shoot at your engines and yours
+          shoot back; Fire Pots are thrown) → <b>2. the climb</b> (Fork Poles push ladders off and
+          Rocks come down on the ropes; whoever is still on a rope, ladder or tower gets over) →{" "}
+          <b>3. the walls</b> (rams and trebuchets on the masonry, ballistae and Springalds on the
+          troops) → <b>4. archers</b> → <b>5. the cavalry charge</b> → <b>6. the lines meet</b> —
+          ram crews drop the beams and join in once the gate gives → <b>7. the sortie</b>, if the
+          defender has ordered one. A standing wall makes its defenders{" "}
+          <b>+{Math.round(WALL_EDGE.BASE * 100)}%</b> harder to kill — but only against attackers
+          still climbing it: against troops who got over, it is worth nothing. A{" "}
           <b>raid skips everything before the archers</b>: it is open field, no walls, no engines.
         </p>
         <p>
@@ -594,8 +609,10 @@ export default function GuidePage() {
           Pathfinding reads.
         </p>
         <p>
-          Spies, scouts, and their research are <b>invisible to the ladder</b>, so this is power
-          without prestige.
+          Spies and scouts <b>count on the ladder</b> — {SCORE.PER_AGENT} points each, twice an
+          engineer, and half that for hired ones — so a deep shadow service shows in your score.
+          What stays hidden is what they are doing, and the research behind them: Tradecraft and
+          Pathfinding score nothing.
         </p>
       </Guide>
 
@@ -645,12 +662,17 @@ export default function GuidePage() {
             your wall fights a siege with, in three kinds. <b>Wall Engines</b> are crewed by
             engineers: <b>Tower Catapults</b> shoot the besieger&rsquo;s trebuchets, ballistae and
             siege towers (which first is your standing order), <b>Springalds</b> are bolt-throwers
-            that rake the attacking host, and Fork Poles and Bill-hooks throw back ladders and
-            ropes. Ground below a quarter of their health, a Wall Engine&rsquo;s crew stands down
+            that rake the attacking host. Ground below a quarter of their health, a Wall Engine&rsquo;s crew stands down
             until you mend it. <b>Wall Works</b> need no crew: five <b>Hoardings</b> shelter your
-            garrison from one ballista, and are worn away by the fire they stop. <b>Wall Stores</b>{" "}
-            are ammunition, spent when thrown: ten <b>Fire Pots</b> burn one siege tower or ram,
-            and each cauldron of <b>Boiling Oil</b> scalds a tenth of the troops pushing the rams.
+            garrison from one ballista, and are worn away by the fire they stop; each{" "}
+            <b>Fork Pole</b> pushes one ladder off the wall and kills a tenth of the troops on it.{" "}
+            <b>Wall Stores</b> are ammunition, spent when thrown: ten <b>Fire Pots</b> burn one
+            siege tower or ram, every five <b>Rocks</b> kill a soldier climbing a rope, and each
+            cauldron of <b>Boiling Oil</b> scalds a tenth of the troops pushing the rams. Fire
+            Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry, not your
+            engineers,
+            and a wall can only bring so many to bear in one attack. Troops who do get over — by
+            rope, ladder or tower — fight your garrison with no wall bonus against them.
             A wall only holds so much per level, so restock after a siege.
           </li>
           <li>
@@ -817,17 +839,19 @@ export default function GuidePage() {
           <b>Regular troops are real population.</b> Every regular is a citizen who counts toward
           your score and the victory population floor, carries hard-won <b>experience</b>, and{" "}
           <b>cannot be re-bought</b> — kill one and it&apos;s gone for good, experience and all.
-          Mercenaries are the opposite: pure gold, invisible to the ladder, endlessly replaceable.
+          Mercenaries are the opposite: pure gold, worth half as much on the ladder, endlessly
+          replaceable.
           The whole endgame turns on this asymmetry.
         </p>
         <h4>Saving your own regulars</h4>
         <ul>
           <li>
-            <b>Put a merc shield in front — at the right rank.</b> Hire mercenaries in the{" "}
-            <i>same arm and the same tier</i> as the regulars you mean to protect. They{" "}
-            <b>die first</b>, soaking the losses, but only where they actually stand: a rank holding
-            regulars and no sellswords takes the whole blow on your own people, and hirelings of
-            another tier cannot fall through to cover it. Dead mercs you re-buy with gold; dead
+            <b>Put a merc shield in front — in the right arm.</b> Hire mercenaries in the{" "}
+            <i>same arm</i> as the regulars you mean to protect, at the same rank or a cheaper one.
+            A cheaper rank dies to the last man before yours is touched, and in a shared rank the
+            hired take {Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}% of the blow. Regulars standing
+            in a rank with no sellswords at that rank or below it are bare: they take everything
+            themselves. Dead mercs you re-buy with gold; dead
             regulars take your veterancy to the grave. The Army page and the census flag every bare
             rank in red.
           </li>
@@ -867,11 +891,13 @@ export default function GuidePage() {
         </p>
         <h4>1 · Build the score</h4>
         <p>
-          Ranking score is the empire a passing traveller would see: <b>civilian population, regular
-          troops, walls</b> (level² × integrity), <b>levelled buildings, banked treasury</b> (gold +
-          resources), <b>army veterancy</b>, and the <b>{RANKED_FIELDS.length} ranked research
-          fields</b>. Siege gear, spies, scouts, mercenaries and the {SHADOW_FIELDS.length} shadow
-          research fields add <b>nothing</b> — power in the shadows brings no prestige.
+          Ranking score is the empire a besieger would see: <b>civilians</b> ({SCORE.PER_CIVILIAN}{" "}
+          each), <b>regular troops</b> by their power, race and veterancy, <b>sellswords</b> at
+          half, <b>engineers</b> ({SCORE.PER_ENGINEER}), <b>spies and scouts</b> ({SCORE.PER_AGENT}),{" "}
+          <b>walls</b> (level² × integrity), manned <b>Tower Catapults and Springalds</b>,{" "}
+          <b>Hoardings</b>, and the <b>{RANKED_FIELDS.length} ranked research fields</b>. Your siege
+          train, ammunition, gold, resources, buildings and the {SHADOW_FIELDS.length} shadow
+          research fields add <b>nothing</b>.
         </p>
         <h4>2 · Cross the population floor</h4>
         <p>
@@ -899,7 +925,8 @@ export default function GuidePage() {
         <h4>The clan clock</h4>
         <p>
           A clan wins on the same two clocks for the <b>#1 clan</b> (score = every member&apos;s
-          score + clan buildings), held with <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members.
+          score + clan buildings), held with <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members and a{" "}
+          <b>completed Clan Wonder</b>.
           Beating the leading clan in a <b>clan war freezes their clocks for 48h</b> — a direct play
           against their win.
         </p>
@@ -1005,8 +1032,8 @@ export default function GuidePage() {
           </li>
           <li>
             It also runs the <b>breaker&apos;s yard</b>: sell siege engines for{" "}
-            {Math.round(SIEGE_SALVAGE_VALUE * 100)}% of their build cost, scaled by condition. Mend
-            them first — a wreck salvages for less.
+            {Math.round(SIEGE_SALVAGE_VALUE * 100)}% of their build cost. Only engines in full repair
+            can be sold, so mend a battered one first.
           </li>
         </ul>
       </Guide>

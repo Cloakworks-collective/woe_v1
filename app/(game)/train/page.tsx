@@ -270,7 +270,7 @@ export default async function TrainPage({
       <div id="shadows" />
       <Panel
         title="The Muster — spies &amp; rangers"
-        info="Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — three for every seven of your own (so a third of the whole host) — and are taken first when a mission is intercepted."
+        info="Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — three for every seven of your own (so a third of the whole host) — and are taken first when a mission is intercepted. Both count on the ladder: 60 points for each of your own, 30 for each hired."
         guide="/guide#shadows"
       >
         <div className="card-grid">

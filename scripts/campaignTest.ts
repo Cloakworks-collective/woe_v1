@@ -51,7 +51,7 @@ const train = (size: number) => {
 const battery = (size: number) => {
   const per = size / 100;
   return {
-    billhooks: Math.round(per), forkpoles: Math.round(per), fire_pots: Math.round(per),
+    rocks: Math.round(per), forkpoles: Math.round(per), fire_pots: Math.round(per),
     boiling_oil: Math.round(per), hoardings: Math.round(per), counter_engine: Math.round(per * 1.5), springalds: 0,
   };
 };

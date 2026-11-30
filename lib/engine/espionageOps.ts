@@ -428,11 +428,11 @@ export function runCovertOp(
         { label: "Walls", value: `Level ${level(defender, "walls")}`, note: `${Math.round(defender.wallIntegrity * 100)}% sound` },
         { label: "Masonry standing", value: fmt(wallHealth(defender) * defender.wallIntegrity), note: "health" },
         { label: "Engine Yard", value: `Level ${level(defender, "war_foundry")}` },
-        { label: "Defensive works", value: crewed.length ? crewed.join(", ") : "none at all" },
+        { label: "Battlements", value: crewed.length ? crewed.join(", ") : "none at all" },
       ];
       detail = crewed.length
-        ? `Walls level ${level(defender, "walls")} at ${Math.round(defender.wallIntegrity * 100)}%, and a battery behind them.`
-        : `Walls level ${level(defender, "walls")} at ${Math.round(defender.wallIntegrity * 100)}%, and not one defensive engine.`;
+        ? `Walls level ${level(defender, "walls")} at ${Math.round(defender.wallIntegrity * 100)}%, and Battlements stocked behind them.`
+        : `Walls level ${level(defender, "walls")} at ${Math.round(defender.wallIntegrity * 100)}%, and nothing on the Battlements.`;
       break;
     }
     case "map_army": {
@@ -732,4 +732,6 @@ const WALL_ROOM: Record<string, number> = {
   fire_pots: WALL_STORES.FIRE_POTS_PER_WALL_LEVEL,
   boiling_oil: WALL_STORES.BOILING_OIL_PER_WALL_LEVEL,
   hoardings: WALL_STORES.HOARDINGS_PER_WALL_LEVEL,
+  rocks: WALL_STORES.ROCKS_PER_WALL_LEVEL,
+  forkpoles: WALL_STORES.FORK_POLES_PER_WALL_LEVEL,
 };

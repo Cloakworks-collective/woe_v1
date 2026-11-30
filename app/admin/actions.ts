@@ -292,7 +292,7 @@ export async function adminSeed(formData: FormData): Promise<void> {
     cavalry: { light: 22, medium: 14, heavy: 7 },
     siegeEngineers: 25,
     siegeGear: { ...emptySiegeGear(), ropes: 8, ladders: 6, siege_towers: 2, rams: 4, ballistae: 3, trebuchets: 3 },
-    siegeCounters: { ...emptySiegeCounters(), billhooks: 6, forkpoles: 4, fire_pots: 2, boiling_oil: 3, hoardings: 2, counter_engine: 2 },
+    siegeCounters: { ...emptySiegeCounters(), rocks: 6, forkpoles: 4, fire_pots: 2, boiling_oil: 3, hoardings: 2, counter_engine: 2 },
     siegeGearIntegrity: fullGearIntegrity(),
     siegeCounterIntegrity: fullCounterIntegrity(),
     spies: 40,

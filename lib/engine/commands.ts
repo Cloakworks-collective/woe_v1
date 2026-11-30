@@ -26,6 +26,8 @@ import {
   TREBUCHET_ORDERS,
   type CatapultOrder,
   type FirePotOrder,
+  PARAPET_ORDERS,
+  type ParapetOrder,
   type TrebuchetOrder,
   KINGS_ROADS,
   SCHOLARSHIP,
@@ -774,7 +776,7 @@ export function buySiegeGear(
   pay(p, {
     gold: Math.round(g.gold * m),
     wood: Math.round(g.wood * m),
-    stone: 0, // engines take no stone — that went into the walls it will break
+    stone: Math.round(g.stone * m),
     ore: Math.round(g.ore * m),
   });
   // ENGINES YOU CANNOT CREW ARE ENGINES YOU MAY NOT KEEP. Without this the yard
@@ -812,7 +814,7 @@ export function buySiegeCounter(
   pay(p, {
     gold: Math.round(c.gold * m),
     wood: Math.round(c.wood * m),
-    stone: 0,
+    stone: Math.round(c.stone * m),
     ore: Math.round(c.ore * m),
   });
   const room = siegeStockRoom(p, "counters", type);
@@ -877,7 +879,7 @@ export function repairSiege(input: Player, type: SiegeGearType | CounterType): E
   pay(p, {
     gold: Math.round(spec.gold * m),
     wood: Math.round(spec.wood * m),
-    stone: 0,
+    stone: Math.round(spec.stone * m),
     ore: Math.round(spec.ore * m),
   });
   if (isGear) p.army.siegeGearIntegrity[type as SiegeGearType] = 1;
@@ -886,7 +888,8 @@ export function repairSiege(input: Player, type: SiegeGearType | CounterType): E
 }
 
 /** Break an engine up for what the timber and iron will fetch. Half the build
- *  cost back — the pressure valve when a campaign has drained the treasury. */
+ *  cost back — the pressure valve when a campaign has drained the treasury.
+ *  Only WHOLE engines sell: a battered one must be mended first. */
 export function sellSiege(
   input: Player,
   type: SiegeGearType | CounterType,
@@ -901,10 +904,11 @@ export function sellSiege(
   const integrity = isGear
     ? p.army.siegeGearIntegrity[type as SiegeGearType]
     : p.army.siegeCounterIntegrity[type as CounterType];
-  // A wreck is worth less than a whole engine.
-  const m = count * SIEGE_SALVAGE_VALUE * integrity;
+  if (integrity < 1) throw new EngineError("siege", "Only engines in full repair can be sold — mend them first");
+  const m = count * SIEGE_SALVAGE_VALUE;
   p.gold += Math.round(spec.gold * m);
   p.resources.wood += Math.round(spec.wood * m);
+  p.resources.stone += Math.round(spec.stone * m);
   p.resources.ore += Math.round(spec.ore * m);
   if (isGear) p.army.siegeGear[type as SiegeGearType] -= count;
   else p.army.siegeCounters[type as CounterType] -= count;
@@ -946,5 +950,11 @@ export function setCatapultOrder(input: Player, order: string): EngineResult {
 export function setFirePotOrder(input: Player, order: string): EngineResult {
   const p = structuredClone(input);
   p.army.firePotOrder = order in FIRE_POT_ORDERS ? (order as FirePotOrder) : "towers";
+  return { player: p, events: [] };
+}
+
+export function setParapetOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.parapetOrder = order in PARAPET_ORDERS ? (order as ParapetOrder) : "towers";
   return { player: p, events: [] };
 }

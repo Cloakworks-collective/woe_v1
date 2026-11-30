@@ -469,7 +469,7 @@ Every read runs due wall-clock ticks first, like every page and command.
 | `cmd:scout`          | Scout recon against target — 2 action turns  |
 | `cmd:marketPost` / `cmd:marketBuy` / `cmd:marketCancel` | Bazaar: dispatch a caravan, buy cheapest-first, recall (−50% of the load) |
 | `cmd:blackMarketSell` / `cmd:blackMarketBuy` | The fence: instant resource trade against the system at 1 / 20 gold |
-| `cmd:sellSiege`      | Break up engines for 50% of build cost, scaled by condition |
+| `cmd:sellSiege`      | Break up engines for 50% of build cost; full repair only |
 | `cmd:bankDeposit`    | Deposit gold in bank                         |
 | `cmd:buyMercs`       | Hire mercenaries (type + tier) from the black market |
 | `cmd:clanDeposit`    | Deposit gold/resources into clan storage     |

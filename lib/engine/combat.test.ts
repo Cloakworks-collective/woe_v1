@@ -739,24 +739,27 @@ describe("the wall edge is the only edge", () => {
     const bare = blendWallEdge(walled(10), 3000, noTackle).blendedEdge;
     const withTowers = blendWallEdge(walled(10), 3000, towers).blendedEdge;
     expect(withTowers).toBeLessThan(bare);
-    expect(withTowers).toBeCloseTo(WALL_EDGE.VS_TOWER, 6);
+    // Everyone who came was carried over, and the wall is worth nothing
+    // against troops who are over it.
+    expect(withTowers).toBe(0);
+    // Ropes and ladders do the same for the troops they carry.
+    const some = { ...noTackle, ladders: 10, ropes: 30 }; // 300 + 300 of 3,000
+    expect(blendWallEdge(walled(10), 3000, some).blendedEdge).toBeCloseTo(WALL_EDGE.BASE * (2400 / 3000), 6);
   });
 
   it("battered tackle carries fewer men, so escalade counters bite immediately", () => {
-    // The fix that made Fire Pots, Fork Poles and Bill-hooks worth owning: a
-    // tower at half health carries half a load, where it used to carry a full
-    // one until the moment it was destroyed outright.
+    // A tower at half health carries half a load, where it used to carry a
+    // full one until the moment it was destroyed outright.
     const towers = { ...noTackle, siege_towers: 30 };
     const whole = blendWallEdge(walled(10), 3000, towers).blendedEdge;
     const half = blendWallEdge(walled(10), 3000, towers, { siege_towers: 0.5 }).blendedEdge;
-    expect(half).toBeGreaterThan(whole); // fewer men on the good edge
-    // 1,500 towered at 0.1, 1,500 unaided at 0.5 → 0.30
-    expect(half).toBeCloseTo((1500 * WALL_EDGE.VS_TOWER + 1500 * WALL_EDGE.BASE) / 3000, 6);
+    expect(half).toBeGreaterThan(whole); // fewer men over the wall
+    // 1,500 carried over at no edge, 1,500 on bare stone at 0.5 → 0.25
+    expect(half).toBeCloseTo((1500 * WALL_EDGE.BASE) / 3000, 6);
   });
 
   it("no wall means no edge, however few come", () => {
     expect(blendWallEdge(walled(0), 10, noTackle).blendedEdge).toBe(0);
-    expect(blendWallEdge(walled(0), 10, noTackle).coverage).toBe(0);
   });
 });
 
@@ -860,9 +863,9 @@ describe("the report TELLS the battle, phase by phase", () => {
 
 describe("a bombard is an ARTILLERY duel and nothing else", () => {
   // The whole park used to duel in a bombard: boiling oil scalded rams and
-  // bill-hooks cut grapple lines in an engagement with no soldiers in it. The
+  // rocks fell on grapple lines in an engagement with no soldiers in it. The
   // attacker lost escalade tackle that never left camp, and the defender's oil
-  // and hooks wore down answering an assault that was not happening.
+  // and poles wore down answering an assault that was not happening.
   it("leaves rams and escalade tackle out of it entirely", () => {
     const a = empire("Attacker", (p) => {
       p.army.siegeGear = { ...p.army.siegeGear, trebuchets: 20, rams: 12, ropes: 12, ladders: 12 };
@@ -879,7 +882,7 @@ describe("a bombard is an ARTILLERY duel and nothing else", () => {
         ...p.army.siegeCounters,
         counter_engine: 14,
         boiling_oil: 14,
-        billhooks: 14,
+        rocks: 14,
         forkpoles: 14,
       };
     });
@@ -890,7 +893,7 @@ describe("a bombard is an ARTILLERY duel and nothing else", () => {
     expect(report.siegeGearLost.ropes ?? 0).toBe(0);
     expect(report.siegeGearLost.ladders ?? 0).toBe(0);
     expect(report.siegeCountersLost?.boiling_oil ?? 0).toBe(0);
-    expect(report.siegeCountersLost?.billhooks ?? 0).toBe(0);
+    expect(report.siegeCountersLost?.rocks ?? 0).toBe(0);
     expect(report.siegeCountersLost?.forkpoles ?? 0).toBe(0);
 
     // …and the duel that DID happen is named for what it was.
@@ -900,10 +903,10 @@ describe("a bombard is an ARTILLERY duel and nothing else", () => {
 });
 
 describe("each counter is described by what it actually does", () => {
-  // One verb — "smash" — covered six different mechanisms. A bill-hook cuts a
-  // grapple line, a fork pole shoves a ladder off the wall, hoardings are a
-  // covered gallery that takes the bolts meant for your people.
-  it("never says a hoarding, bill-hook or fork pole smashed anything", () => {
+  // One verb — "smash" — covered six different mechanisms. Rocks kill men on
+  // a rope, a fork pole shoves a ladder off the wall, hoardings are a covered
+  // gallery that takes the bolts meant for your people.
+  it("never says a hoarding, rock or fork pole smashed anything", () => {
     const a = empire("Attacker", (p) => {
       p.army.siegeGear = { ...p.army.siegeGear, ropes: 20, ladders: 20, ballistae: 20, rams: 12 };
       p.army.siegeEngineers = 400;
@@ -919,7 +922,7 @@ describe("each counter is described by what it actually does", () => {
       p.army.footmen.light = 400;
       p.army.siegeCounters = {
         ...p.army.siegeCounters,
-        billhooks: 20,
+        rocks: 20,
         forkpoles: 20,
         hoardings: 20,
         boiling_oil: 20,
@@ -929,7 +932,7 @@ describe("each counter is described by what it actually does", () => {
     const duel = report.log.filter((l) => l.phase === "counter-duel").map((l) => l.text);
     expect(duel.length).toBeGreaterThan(0);
     for (const line of duel) {
-      if (/hoarding|Bill-hook|Fork pole/i.test(line)) {
+      if (/hoarding|rock|Fork pole/i.test(line)) {
         expect(line, `wrong verb: ${line}`).not.toMatch(/smash/i);
       }
     }
@@ -974,7 +977,7 @@ describe("the sortie is the line fight again, outside the gates", () => {
     p.army.footmen.heavy = foot;
     p.army.mercenaries.footmen.heavy = Math.floor(foot / 3);
     p.army.siegeCounters = {
-      billhooks: 0, forkpoles: 0, fire_pots: 0,
+      rocks: 0, forkpoles: 0, fire_pots: 0,
       boiling_oil: 0, hoardings: 0, counter_engine: 0, springalds: 0,
     };
     p.army.sortieEnabled = true;

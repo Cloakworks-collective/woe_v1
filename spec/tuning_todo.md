@@ -200,7 +200,7 @@ counterfactual of spending the same turns and goods on buildings.**
 optimise for.
 
 **Tweakable:** the whole `SCORE` block — `PER_CIVILIAN`, `PER_POWER_POINT`,
-`PER_SCOUT`, `PER_ENGINEER`, `PER_XP_POINT`, `PER_RESEARCH_LEVEL`,
+`PER_AGENT`, `PER_MERC_AGENT`, `PER_ENGINEER`, `PER_MERC_ENGINEER`, `PER_XP_POINT`, `PER_RESEARCH_LEVEL`,
 `MERC_POWER_FACTOR`, `COUNTER_POWER_FACTOR`, `WALLS_SCORE_CURVE`.
 
 **Swept across:** all six races + neutral. Race is folded into regulars,

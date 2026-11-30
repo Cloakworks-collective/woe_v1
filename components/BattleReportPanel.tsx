@@ -145,8 +145,8 @@ function ForcesTable({
   const ENGINE_NAME: Record<string, string> = {
     counter_engine: "Tower Catapults",
     springalds: "Springalds",
-    billhooks: "bill-hook parties",
-    forkpoles: "fork-pole crews",
+    rocks: "rocks",
+    forkpoles: "fork poles",
     fire_pots: "fire pots",
     boiling_oil: "cauldrons of oil",
     hoardings: "spans of hoarding",
@@ -528,15 +528,16 @@ export function BattleReportPanel({ report }: { report: BattleReport }) {
       <p className="br-note">
         {isBombard ? (
           <>
-            No soldier was within a mile of this. The only people who can die in an artillery
-            exchange are the <b>engineers at the machines</b> — and they die only once a battery has
-            three times the guns of what it is shooting at.
+            An artillery exchange kills <b>engineers at the machines</b>: when a kind of engine
+            loses a tenth of its health, 10–20% of the crews manning it die. Soldiers fall only if
+            the garrison rode out at the gun-line.
           </>
         ) : (
           <>
             <b>Regulars are population.</b> They carry your veterancy, count toward your score, and
-            cannot be re-bought. Sellswords die first — at their own arm <i>and</i> their own rank —
-            and cost only gold.
+            cannot be re-bought. Sellswords die first within their arm — a cheaper rank
+            empties before yours is touched, and in a shared rank they take 90% of the blow — and
+            cost only gold.
           </>
         )}
       </p>
@@ -733,8 +734,8 @@ export function BattleReportPanel({ report }: { report: BattleReport }) {
                     {fmt(esc.towered)} by tower
                   </>
                 )}
-                . Each way over faces a lesser wall than the one below it, and a damaged team carries
-                proportionally fewer.
+                . The wall gave the garrison no bonus against them; everyone else climbed into the
+                full one.
               </Fact>
             )}
             {report.sortied && (

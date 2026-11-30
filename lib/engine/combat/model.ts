@@ -28,7 +28,6 @@ import {
   MAX_FIELD_LEVEL,
   SORTIE,
   STAMINA,
-  UNIT_POWER,
   UNIT_STATS,
   WAR,
   WARWORKS_BONUS_PER_LEVEL,
@@ -512,6 +511,20 @@ export function spreadDamage(target: Side, damage: number, lethal?: Lethality) {
   }
 }
 
+/**
+ * Kill `heads` soldiers outright — men who fell from a wall rather than lost a
+ * fight. Nobody knows which of the host was on the rope, so they come from
+ * every arm by headcount, and inside an arm the ordinary casualty rule picks
+ * them: cheapest rank first, the hired before your own, your own twice as hard
+ * to kill, and fewer of anyone in peace.
+ */
+export function fellHeads(target: Side, heads: number) {
+  const total = headcount(target);
+  if (total <= 0 || heads <= 0) return;
+  const share = (["footman", "archer", "cavalry"] as Arm[]).map((arm) => (armHeads(target, arm) / total) * heads);
+  share.forEach((n, i) => applyToArm(target, (["footman", "archer", "cavalry"] as Arm[])[i], n, 1));
+}
+
 /** Damage aimed at particular arms, in order — cavalry and the line, which do
  *  choose. Within an arm it is the same rule as everything else. */
 export function aimDamage(target: Side, damage: number, order: Arm[], lethal?: Lethality): number {
@@ -551,15 +564,13 @@ export function killEngineers(side: Side, n: number) {
   buryEngineers(side, mercDead, regDead);
 }
 
-/** Engineer casualties by DAMAGE — the rear-guard clash kills this way, because
- *  there the engineers are fighting back and a blow aimed at one may not land.
- *
- *  The same rank rule as every arm, and DAMAGE_TAKEN.engineer decides how much
- *  of a blow tells at all. Engineers carry the lowest number in that table —
- *  they are not turning blows, they are running, and most of them get away. */
-export function damageEngineers(side: Side, damage: number, costPerHead?: number): number {
+/** Engineer casualties by DAMAGE — a sally among the engines kills this way.
+ *  `costPerHead` is what it takes to kill one: the caller passes a light
+ *  footman's, because that is how crews caught in the open fight and die. The
+ *  hired go first by the ordinary casualty rule. */
+export function damageEngineers(side: Side, damage: number, costPerHead: number): number {
   if (damage <= 0) return 0;
-  const perHead = (costPerHead ?? UNIT_POWER.engineer.health / DAMAGE_TAKEN.engineer) * side.deathCost;
+  const perHead = costPerHead * side.deathCost;
   const { mercDead, regDead } = splitRank(damage, side.mercEngineers, side.engineers, perHead);
   return buryEngineers(side, mercDead, regDead);
 }

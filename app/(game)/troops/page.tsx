@@ -21,6 +21,8 @@ import {
   SIEGE_STANCE,
   CATAPULT_ORDERS,
   FIRE_POT_ORDERS,
+  PARAPET,
+  PARAPET_ORDERS,
   TREBUCHET_ORDERS,
   SORTIE,
   STAMINA,
@@ -206,7 +208,7 @@ export default async function TroopsPage({
           the ranks entirely, and the battle guide for the rule. */}
       <Panel
         title="The Host — every rank at a glance"
-        info="Your own troops against the hired blades standing at the same rank. Damage walks light → medium → heavy and splits where it lands, with the sellswords taking the larger share of whatever reaches THEIR tier — so a rank with regulars and no hirelings takes the whole blow on real population. Those cells are marked."
+        info="Your own troops against the hired blades standing at the same rank. Damage walks light → medium → heavy within each arm, and a whole rank dies before the next is touched — so sellswords in a cheaper rank shield your own completely, and in a shared rank they take 90% of what lands. Regulars with no sellswords at their rank or a cheaper one take the whole blow themselves. Those cells are marked."
         guide="/guide#regulars"
       >
         <div className="host-roll">
@@ -560,8 +562,7 @@ export default async function TroopsPage({
               </li>
             </ul>
             <p className="bcard-sub" style={{ margin: "4px 0 0" }}>
-              Needs the Engine Yard &amp; a free Muster Hall bed. They never march out to attack — though they fight for their lives if a sortie reaches the engines — and they are
-              never stripped from the field.
+              Needs the Engine Yard &amp; a free Muster Hall bed. They march with the siege train and man the Tower Catapults and Springalds at home. Enemy fire on their engines can kill them, and a sortie that reaches the siege lines makes them fight as light footmen.
             </p>
 
             <div className="troop-form-line" style={{ marginTop: 6 }}>
@@ -949,6 +950,23 @@ export default async function TroopsPage({
             path="/troops#strategy"
             current={p.army.firePotOrder ?? "towers"}
             options={FIRE_POT_ORDERS}
+          />
+          <StandingOrder
+            icon="🧱"
+            title="Which job on the parapet is manned first"
+            why={
+              <>
+                Fire Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry —
+                one to a pot or a rock, {PARAPET.HANDS.boiling_oil} to a cauldron,{" "}
+                {PARAPET.HANDS.forkpoles} to a pole. A thin garrison mans them in
+                this order until it runs out of hands.
+              </>
+            }
+            command="setParapetOrder"
+            field="order"
+            path="/troops#strategy"
+            current={p.army.parapetOrder ?? "towers"}
+            options={PARAPET_ORDERS}
           />
         </ul>
       </Panel>

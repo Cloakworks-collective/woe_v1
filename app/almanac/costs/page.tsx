@@ -14,7 +14,6 @@ import {
   SIEGE_COUNTERS,
   maxLevel,
 } from "@/lib/constants";
-import { UNIT_POWER } from "@/lib/constants/battleBalance";
 import { wallBonusAtLevel, wallHealthAtLevel, workerOutputAtLevel } from "@/lib/constants/derived";
 import type { RefTable } from "@/lib/balance/catalog";
 import type { BuildingId } from "@/lib/constants/buildings";
@@ -212,10 +211,10 @@ export default function CostsPage() {
       key: "specialists",
       title: "The Specialists",
       group: "",
-      desc: "Engineers crew the engines and fight only when a sortie reaches the siege lines. Spies and scouts cost coin alone — no timber, no ore, no barracks bed.",
+      desc: "Engineers crew the engines; if a sortie reaches the siege lines they fight and die as light footmen. Spies and scouts cost coin alone — no timber, no ore, no barracks bed.",
       headers: ["Unit", "Power", "Health", "🪙 Gold"],
       rows: [
-        ["Siege engineer", UNIT_POWER.engineer.power, UNIT_POWER.engineer.health, fmt(TRAINING_COSTS.siegeEngineer.gold)],
+        ["Siege engineer", UNIT_STATS.footman.light.power, UNIT_STATS.footman.light.health, fmt(TRAINING_COSTS.siegeEngineer.gold)],
         ["Spy", "—", "—", fmt(TRAINING_COSTS.spy.gold)],
         ["Scout", "—", "—", fmt(TRAINING_COSTS.scout.gold)],
       ],
@@ -246,7 +245,7 @@ export default function CostsPage() {
     siege_towers: "Fire Pots · Tower Catapults",
     rams: "Fire Pots · Boiling Oil on the pushers",
     ladders: "Fork Poles",
-    ropes: "Bill-hooks",
+    ropes: "Rocks",
   };
   const GROUP_NAME = { engine: "Wall Engine", work: "Wall Work", store: "Wall Store" } as const;
 
@@ -262,7 +261,7 @@ export default function CostsPage() {
         g.foundryLevel,
         g.crew,
         g.power || "—",
-        fmt(g.health),
+        g.health ? fmt(g.health) : "—",
         fmt(g.gold),
         fmt(g.wood),
         fmt(g.ore),
@@ -274,8 +273,8 @@ export default function CostsPage() {
       key: "counters",
       title: "The Battlements",
       group: "",
-      desc: "Your wall's defences. Wall Engines are crewed and wear under fire; Wall Works are built on and need no crew; Wall Stores are ammunition, spent when thrown, and a wall holds only so many per level.",
-      headers: ["Piece", "Kind", "Yard", "Crew", "Health", "🪙 Gold", "🪵 Wood", "⚒️ Ore", "What it does"],
+      desc: "Your wall's defences. Wall Engines are crewed by engineers and wear under fire; Wall Works need no engineers; Wall Stores are ammunition, spent when thrown, and a wall holds only so many per level. Fire Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry.",
+      headers: ["Piece", "Kind", "Yard", "Crew", "Health", "🪙 Gold", "🪵 Wood", "🪨 Stone", "⚒️ Ore", "What it does"],
       rows: Object.values(SIEGE_COUNTERS).map((c) => [
         c.name,
         GROUP_NAME[c.group],
@@ -283,8 +282,9 @@ export default function CostsPage() {
         c.crew || "—",
         c.health ? fmt(c.health) : "—",
         fmt(c.gold),
-        fmt(c.wood),
-        fmt(c.ore),
+        c.wood ? fmt(c.wood) : "—",
+        c.stone ? fmt(c.stone) : "—",
+        c.ore ? fmt(c.ore) : "—",
         c.does,
       ]),
       wide: true,
