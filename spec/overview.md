@@ -47,9 +47,9 @@ for the same fact to rot.
 
 ## Clans
 
-- A player founds a clan alone for **50,000 gold** (or petitions to join one); the roster holds **5 members**, rising to **20** as the Clan Hall grows.
-- Leadership (leader, vice, 3 officers) builds clan buildings from a shared storage pool all members feed: Clan Storage → Clan Hall (member cap + shrinks the tax production penalty, down to 50% at max) → Clan Wonder (discounts mercenary/troop/siege costs for every member).
-- Clan wars double battle damage both ways; friendly clans share online status and last-attacked times. Neutral is the default. (Full design: `clans.md`.)
+- A player founds a clan alone for **50,000 gold** (or petitions to join one); the roster holds **4 members**, rising to **16** as the Clan Hall grows.
+- Leadership (leader, vice, and up to 3 officers as the Hall allows) raises four works from a shared Storage all members feed, topping up from their own stores when it falls short: Clan Storage → Clan Hall (members, officer seats, shelter from the tax penalty) → Clan Beacon (war grace, a wider watch for every member) → Clan Wonder (cheaper war and research, lower levies, and the clan victory clock while it stands at 70% health).
+- Clans are neutral, allied (members cannot strike each other; they share presence, reports and aid), at war (double damage both ways once each side's Beacon grace is spent), or at truce (no blow for a day, peace after three). (Full design: `clans.md`.)
 
 ## Command View & Advisors
 

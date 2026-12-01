@@ -2,8 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import { Panel } from "@/components/Panel";
 import { battleChronicle, buildingName } from "@/lib/engine/chronicle";
 import type { BattleForces, BattleReport, TroopCounts, UnitLosses } from "@/lib/engine";
+import { fmt } from "@/lib/format";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 const pretty = (s: string) => s.replace(/_/g, " ");
 

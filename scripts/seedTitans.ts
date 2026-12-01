@@ -103,7 +103,6 @@ function titan(id: string, name: string, race: Race, siegeHeavy: boolean): Playe
     experiencePoints: 3_000_000, // +60%
     siegeExperiencePoints: 2_500_000, // +50%
     sortieEnabled: !siegeHeavy, // the holder rides out; the besieger holds
-    siegeStance: siegeHeavy ? "balanced" : "duel",
   };
 
   p.research = {

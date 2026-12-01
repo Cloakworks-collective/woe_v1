@@ -1,236 +1,223 @@
 # War of Empires — Espionage (Spies & Scouts)
 
-Every number lives in `lib/constants/covertBalance.ts`.
+The shadow war. Rules in `lib/engine/scouting.ts` and `lib/engine/spying.ts`;
+every number in `lib/constants/covertBalance.ts`.
 
 ---
 
 ## Two arms, one budget
 
-Espionage is not a separate system. It runs the **same strength model as
-combat** — agents have Power and Health, bonuses add, delivery multiplies, and a
-mission resolves as one force meeting another.
-
-| | **SCOUTS** | **SPIES** |
+| | Scouts | Spies |
 |---|---|---|
-| Role | the whole intelligence arm | the whole destruction arm |
-| Manner | work in the open | go over the wall |
-| Risk | **never intercepted** | can be caught |
-| Also | **the only defence against spies** | — |
+| Work | read a rival from outside the walls | burn, steal and break inside them |
+| House | Ranger's Lodge, one mission per level | Shadow Guild, one mission per level |
+| Research | Pathfinding | Tradecraft |
+| Caught? | never | yes, and one caught spy names you |
+| At home | the realm's **watch** against scouting and spying | nothing |
 
-Nobody duplicates anybody. Scouts see and shield; spies break and steal.
+Both spend from one pool of **spy turns**, and both are ordered the same way:
+**a mission, how many to send, how many turns to give them.**
 
-**Both spend from the same pool of spy turns**, which is the tension that makes
-the pair interesting: every turn spent watching a rival is a turn not spent
-robbing them. And sizing a spy raid means knowing how many rangers stand against
-it — which costs a scout mission first. The two arms feed and starve each other.
-
-### The loop
-
-Spies **Incite Unrest** → a standing watch cuts it short, or turns it back.
-Spies **Sow Research Doubt** → the same watch, the same answer.
-Spies **Assassinate Scouts** → which strips the very watch doing the cutting.
-
-Neither arm is optional.
+- How many are *needed* comes from the size of the realm and its watch.
+- The turns each agent costs come from the mission's level.
+- Falling short costs scouts their certainty and spies their lives.
 
 ---
 
 ## The spy turn economy
 
-A second, scarcer clock.
-
-| | Action turns | **Spy turns** |
+| | Action turns | Spy turns |
 |---|---|---|
-| Accrual | 2/tick = 288/day | **1/tick = 144/day** |
+| Rate | 2 per game turn (288/day) | **1 per game turn (144/day)** |
 | Cap | 500 | **200** |
-| Cost per act | 10 (attack) | **derived — see below** |
-| Spent by | armies | **spies *and* scouts** |
+| Spent by | armies | **scouts and spies** |
 
-About a day and a half of banking. A single deep operation can spend the lot,
-which is what makes espionage something you plan rather than spam.
-
-### Cost is derived, never chosen
-
-```
-turnCost = agents × turnsPerAgent[op]
-```
-
-You **cannot under-fund an infiltration** — you either afford the agents you are
-sending or you send fewer. Sending a hundred spies on ten turns is not a trap
-you can fall into, because the system charges you a hundred.
-
-The interesting decision was never "how much should I short the budget." It is:
-
-> **They have roughly N rangers. How many agents do I commit?**
-
-Too few and the watch eats them all, turns and agents gone for nothing. Too many
-and you have burned a day's budget for an effect you could have had cheaper.
-
----
-
-## Resolution
-
-```
-spyPower    = agents × basePower × (1 + Σ bonuses) × delivery
-scoutPower  = rangers × basePower × (1 + Σ bonuses) × delivery
-intercepted = f(scoutPower vs spyPower) × op.detection
-survivors   = sent − intercepted
-effect      = f(survivors)        ← damage scales with who got THROUGH
-```
-
-The additive pool is race, research (Tradecraft for spies,
-Pathfinding for scouts) and the relevant building — Shadow Guild or Rangers
-Lodge, +10%/level. Delivery is a **±30%** roll — three times the battle swing,
-and it has to be: both arms are capped at the same share of population, so two
-comparable empires sit at parity by construction. A narrow swing would make the
-shield below a deterministic wall and spying would only ever work downhill. At
-±30% the rolled ratio at parity lands anywhere in 0.54–1.86, so you must
-outweigh the other side by ~1.86× before any roll is certain either way.
-
-**Interception IS the catch.** There is no separate roll. And it is graduated —
-some die, some come home, replacing the old all-or-nothing massacre.
-
-- **A clean run stays anonymous.** That is the whole prize.
-- **Any interception at all names you** and opens the revenge window.
-- **No rangers means no defence.** A realm without a watch is robbed at will.
-
-**A watch that outweighs the knives turns them back outright.** Every spy
-operation, not just the lingering ones: agents get over the wall, find every
-door watched, and come home with nothing. Some are caught on the way. This is
-not a wall between equals — the ±30% swing above is what keeps it a gamble.
-
-### Turns are a minimum
-
-The cost of an operation is the least you may spend on it, not the price. Commit
-more and the surplus buys the knives TIME — reconnoitred routes, bribed gatemen,
-a night of their choosing:
-
-```
-funding     = turns committed ÷ the minimum
-preparation = 1 + min(PREPARATION.MAX, (funding − 1) × PER_EXTRA_MULTIPLE)
-```
-
-It multiplies what the party is worth, so it decides both whether the watch
-turns them back and how many come home. Measured, 120 knives against 150
-rangers:
-
-| turns | funding | worth | lost | turned back |
-|---|---|---|---|---|
-| 34 | 1× | 1.00× | 25 | 56% |
-| 51 | 1.5× | 1.25× | 20 | 16% |
-| 68 | 2× | 1.50× | 17 | 0% |
-| 102 | 3× | 2.00× | 13 | 0% |
-
-Double the turns and a raid that failed more than half the time stops failing,
-for a third fewer men. Patience caps there — beyond `PREPARATION.MAX` you are
-waiting where you could be working, and the budget is the same one the rangers
-draw from.
-
-**Spies only.** A scouting party already spends its turns on people, so for
-rangers the two dials are one dial.
-
-### What lingers, and for how long
-
-Unrest and Doubt are the two operations that do not finish when the spy leaves,
-and they are the two the watch answers twice:
-
-```
-ticks = a day × (survivors ÷ INFILTRATION_SCALE) × (1 − watch ÷ knives)
-        floored at MIN_DURATION_FRACTION of a day
-```
-
-Both halves used to be missing — the duration was a flat day whether one spy
-came over the wall or a hundred, and a realm full of rangers suffered it exactly
-as long as a realm with none. **Rangers are now paid twice for the same men:**
-once in knives caught, once in hours cut. The floor exists so a near-miss reads
-as an event rather than a phantom — fourteen minutes of unrest is an alarm with
-nothing behind it by the time anyone looks.
-
-Scouts never hunt. They stand watch, and defence costs nothing — you should not
-be robbed because you were asleep with an empty budget.
-
-Within the caught, **hired agents are taken first**: one of your own is lost only
-25% of the time while sellsword agents remain.
+Reports from both arms, for the sender and for the target, are kept
+**3 days** (`COVERT_LOG_DAYS`) on the player record and pruned on write.
 
 ---
 
 ## Scout operations
 
-Overt, safe, **never intercepted**. Nobody is caught and nobody dies: coming up
-short costs certainty, never lives. Gated by the **Ranger's Lodge**.
+Overt, safe, **never caught**, and the target is never told. Gated by the
+**Ranger's Lodge**. The ruler chooses three things: the mission, the scouts,
+and the spy turns. Constants live in `SCOUTING` (`covertBalance.ts`); the rule
+and the report are in `lib/engine/scouting.ts`.
 
 ```
-needed = op.scouts × (1 + their population ÷ POP_SCALE) ÷ Pathfinding
-cost   = rangers sent × TURNS_PER_SCOUT        (a flat 2 apiece)
-fill   = rangers sent ÷ needed
+scouts needed = 25 × population ÷ (population + 1,500)      (at least 2)
+                × their watch                                (1 to 2)
+                − 4% per level of your Lodge                 (all 10 levels)
+                − up to 40% for turns above the minimum      (full at double)
+minimum turns = scouts sent × 0.25 × difficulty
+                − 8% per level of your Pathfinding
+their watch   = 1 + 0.5 × scouts ÷ (scouts + 50)
+                  + 2.5% per Lodge level + 5% per Pathfinding level
+reliability   = scouts sent ÷ scouts needed, ± 5 points, at most 100%
 ```
 
-| Lodge | Op | Base | What it tells you |
+Size sets the scouts, difficulty sets the turns per scout, and the share of
+the need you sent sets the reliability. Scouts needed climbs fast for small
+realms and flattens for large ones.
+
+One mission per Lodge level; difficulty is the Lodge level. Turns shown are
+for an unwatched realm of 3,000 with no Lodge relief and no Pathfinding.
+
+| Lodge = difficulty | Mission | Scouts | Turns |
 |---|---|---|---|
-| 1 | Survey the Coffers | 4 | Gold and goods, and what sits exposed |
-| 1 | Map the Walls | 6 | Wall level, health standing, every crewed counter |
-| 2 | Map the Army | 8 | Composition by arm and tier, sellswords, stamina, sortie orders |
-| 3 | **Map the Siege Train** | 10 | **Their engines — the one thing the ladder never shows** |
-| 4 | Map the Collegium | 16 | Every research field and level |
+| 1 | Survey Resources | 17 | 5 |
+| 2 | Survey Gold | 17 | 9 |
+| 3 | Map Civilian Buildings | 17 | 13 |
+| 4 | Map Civilian Population | 17 | 17 |
+| 5 | Map Army (line by tier, sellswords, stamina, scouts) | 17 | 22 |
+| 6 | Map Veterancy | 17 | 26 |
+| 7 | Map Research | 17 | 30 |
+| 8 | Map Attacking Siege | 17 | 34 |
+| 9 | Map Defences | 17 | 39 |
+| 10 | Map Standing Orders (all ten) | 17 | 43 |
 
-**The realm decides the price.** Counting a giant's granaries is an expedition;
-counting a neighbour's is an afternoon. Against 20,000 souls the Collegium wants
-85 rangers and 170 of your 200 banked turns — so reading a great power's
-research means sabotaging nobody that day. Pathfinding at mastery halves it.
+Scouts needed, unwatched, no Lodge of your
+own, minimum turns:
 
-**What you get back depends on how well you funded it.**
+| Population | 100 | 500 | 1,500 | 3,000 | 5,000 | 10,000 |
+|---|---|---|---|---|---|---|
+| Scouts | 2 | 7 | 13 | 17 | 20 | 22 |
 
-| fill | report |
-|---|---|
-| 1.0 | the figures, plainly |
-| 0.8 | tight ranges — *1,482–1,642 footmen* |
-| 0.6 | loose ranges — *1,444–1,764* |
-| 0.4 | vague — *1,415–1,855* |
-| below `MIN_FILL` | *"We could not finish the mission."* The turns are still gone. |
+**Three outcomes.**
 
-The truth sits at an **unknowable position inside** each range, never the
-midpoint — a centred range would hand anyone perfect intelligence for half the
-rangers, which is the whole thing this exists to stop.
+| Outcome | When | Cost |
+|---|---|---|
+| Refused | turns offered are below the minimum | 5 turns or half the offer, whichever is more |
+| Failed | reliability below 60% | the same |
+| Report | otherwise | every turn offered, up to double the minimum |
 
-Scouting used to be flat: one ranger returned the identical exact report five
-hundred would, so sending more was strictly worse and there was no such thing as
-sending too few.
+A refusal names the minimum for that party. The form shows no forecast: the
+minimum, and a rival's watch, are learned by trying.
 
-**Map the Siege Train earns its place.** Ranking counts engineers and defensive
-works but never the siege train, so a rival's offensive engines exist nowhere
-public. This is the only way to learn whether a bombardment is coming.
+**Every line of a report can be wrong, and says by how much.** One reliability
+is rolled per report.
+
+- A **number** is off by up to (100% − reliability), high or low: at 90%, ten
+  trebuchets read as 9, 10 or 11, and the line is marked `±10%`.
+- A **level or an order** is right with a chance equal to the reliability and
+  marked `90% sure`. A wrong level is one step out; a wrong choice is another
+  option; a wrong ranked list has two neighbours swapped.
+
+Each mission has three fixed tellings, one picked at random and filed with the
+report; refusals and failures have three each. The data fills the fields.
 
 ---
 
 ## Spy operations
 
-Covert, interceptable, and being caught names you. Gated by **Tradecraft**.
-Higher `detection` means easier to catch.
+One mission per Shadow Guild level. Each spy costs 0.5 turns per mission level,
+double a scout.
 
-| L | Op | Turns/agent | Detection | Effect |
-|---|---|---|---|---|
-| 1 | Torch the Stores | 0.40 | ×1.0 | Burns 1%/survivor of exposed goods, cap 25% |
-| 2 | Steal the Stores | 0.40 | ×1.0 | Takes 0.6%/survivor, cap 15% — less than fire destroys, because it has to be carried out |
-| 2 | Sabotage the Engines | 0.50 | ×1.2 | Wrecks 0.5 engines/survivor, offensive and defensive alike |
-| 3 | Undermine the Walls | 0.50 | ×1.2 | 0.2%/survivor of wall health, **cap 10%** |
-| 3 | Incite Unrest | 0.60 | ×1.4 | 24h: −25% tax and production, growth halted |
-| 4 | Sow Research Doubt | 0.60 | ×1.4 | 24h: research at **half speed** |
-| 5 | Assassinate the Scouts | 0.80 | ×1.8 | Kills 0.3 rangers/survivor — and blinds them |
-| 5 | Steal the Learning | 1.00 | ×2.0 | **Copies** one research level |
+| Guild | Mission | Turns per spy | What one spy does at Guild 10 (× up to 2 for Tradecraft) |
+|---|---|---|---|
+| 1 | Torch the Stores | 0.5 | burns 7,500 goods |
+| 2 | Steal the Stores | 1.0 | carries off 4,500 goods |
+| 3 | Steal Gold | 1.5 | carries off 15,000 gold |
+| 4 | Undermine the Walls | 2.0 | 500 wall health |
+| 5 | Sabotage the Siege Train | 2.5 | 100 engine health |
+| 6 | Sabotage the Battlements | 3.0 | 80 engine health |
+| 7 | Incite Unrest | 3.5 | 1 hour |
+| 8 | Sow Research Doubt | 4.0 | 1 hour |
+| 9 | Assassinate the Scouts | 4.5 | 1 scout per 6 spies |
+| 10 | Steal the Learning | 5.0 | 5% chance of one level |
 
-**Undermining is capped hard on purpose.** If spies could meaningfully breach a
-wall, the entire siege economy — trebuchets, engineers, repair costs, the
-artillery duel — would be pointless. It is a nuisance, not a siege.
+Goods and gold climb steeply with the Guild (`floor + steep × level²`: a spy at
+Guild 1 burns 1,300, at Guild 10 burns 7,500). The rest climb in a straight
+line from half the top at level 0 to the top at level 10.
 
-**Steal the Learning copies.** The victim keeps their level and loses only the
-secret. Capped at **5 levels per era**, so theft can supplement doing the work
-but never replace it.
+### The rule
 
-**Assassination cascades.** The knives take **half from the regulars and half
-from the hired**, each pool absorbing the other's share when it runs short — the
-one operation aimed squarely at the thing that is hardest to touch, so it does
-not hide entirely behind the screen the way a blow in the field does. Then the
-hired rangers who can no longer be commanded are paid off and ride away, the
-same cascade the army runs (`combat.md`).
+```
+spies needed  = the realm's size (the scouts' curve) × their watch (1 to 5)
+minimum turns = spies sent × 0.5 × mission level
+power         = (hired + 2 × your own) × race × patience
+strength      = power ÷ spies needed
+
+share caught  = 2% × mission level  +  80% × (1 − strength, if short)
+                ÷ (1 + 20% × Tradecraft)   × patience   × 1.5 in a clan war
+                × 2 against a watch set to hunt
+work done     = what one spy does × (1 + 20% × Tradecraft) × power
+                × strength (at most 1)
+```
+
+- **There is no number that must be sent.** A thin party does a matching share
+  of its work and loses most of its people. A fat one does all its work, per
+  spy, for the mission's base share caught, which sending more never lowers.
+- **Patience.** Turns above the minimum, up to three times it: power ×1.5 at
+  double and ×2 at triple; the share caught ×0.5 at double and **zero at
+  triple**. Turns past triple are not taken.
+- **Refusal.** They refuse for too few turns (the reply names the minimum), or
+  when more than half would be caught, judged after Tradecraft, patience, war
+  and hunting (the reply gives no number). Either costs 10 turns or half the
+  offer, whichever is more.
+- **Who goes, who dies.** A party fills from the hired first. While a hired spy
+  is in the party, each one caught is hired 9 times in 10 (if none of your own
+  came, always). Once the hired in the party are gone, your own.
+- **Named.** One caught spy names the sender and opens the target's revenge
+  window. A raid in which nobody is caught leaves no name.
+
+### The watch
+
+```
+watch = 1 + 1.75 × scouts ÷ (scouts + 200) × focus
+          + 0.025 per Lodge level + 0.05 per Pathfinding level      (at most 5)
+```
+
+The scouts' **standing order** (`army.scoutOrder`, `SCOUT_ORDERS`) sets `focus`:
+2 on the missions it names, 0.8 on every other, 1 when balanced.
+
+| Order | Guards |
+|---|---|
+| Balanced | everything, evenly |
+| The stores | Torch the Stores, Steal the Stores, Steal Gold |
+| The works | Undermine the Walls, both Sabotage missions |
+| The people | Incite Unrest, Assassinate the Scouts |
+| The research | Sow Research Doubt, Steal the Learning |
+| Hunt spies | nothing harder (0.8 everywhere); twice as many spies caught |
+
+A balanced watch tops out near ×3.25; only a focus reaches ×5. Scouting keeps
+its own watch, capped at ×2. Map Standing Orders shows the order.
+
+A clan's **Beacon** multiplies both watches for every member by 10% a level,
+past these ceilings (`beaconWatch`; see `clans.md`).
+
+### Limits on the work
+
+- **Goods and gold.** What lies outside the storehouses and the vault goes
+  first, shared across the resources in proportion. What is inside takes three
+  times the spies, and is touched only once nothing is left outside. A bank can
+  be emptied.
+- **Walls.** Never below half health by spies.
+- **Engines.** Wrecked whole, lowest health first (rams 600, ballistae 800,
+  trebuchets 1,000, towers 1,500; on the wall Springalds and Tower Catapults
+  800, Hoardings 1,200). What is left of the blow wears the next ones, never
+  below the wreck line. Pieces with no health cannot be touched.
+- **Unrest and Doubt.** At most 24 hours outstanding.
+- **Assassination.** At most half their scouts in one mission, their own first.
+- **Stolen learning.** One level per mission, of the field where they are
+  furthest ahead. Stolen levels may be at most 10% of all the levels you hold.
+- **Clan war.** Doubles wall and engine damage; nothing else.
+
+### Two reports
+
+Each mission that crosses the wall files a report on both rulers, each with one
+of three fixed tellings for that mission. The sender's gives what was done, the
+party's strength, the hired and own spies caught, and whether they were named.
+The target's gives what was lost, the scouts on duty and their order, how many
+spies were caught, and the sender's name only if one was. It never says how
+many came. A refusal files a report for the sender alone.
+
+When a mission did any damage, the sender's report adds **what is left**: goods
+and gold still there, loose and vaulted, the wall's health, the engines still
+standing, or the scouts still alive. A mission that did nothing says nothing.
+
+A ruler in a clan can share their own report with the clan or its allies
+(`clans.md`, Shared reports).
 
 ---
 
@@ -244,7 +231,7 @@ sellswords never, since they are on your payroll rather than in your realm.
 | Spies | ≤ **5%** of population |
 | Scouts | ≤ **5%** of population |
 | Combined | ≤ **10%** |
-| Engine crews | ≤ **10%** of population |
+| Engine crews | ≤ **5%** of the regulars in your battle line |
 
 **These bound your OWN, not your hired.** Sellsword knives, rangers and crews sit
 on top under the ordinary hire ratio — which is itself measured against the
@@ -262,9 +249,9 @@ be poured into trebuchets nobody meant to crew and broken out again later,
 beyond the reach of tax or raid.
 
 Both arms can also be **hired**, capped at a third of your own of that arm.
-Hired knives need a Shadow Guild; hired rangers a Rangers Lodge. They are taken
-first when a mission is intercepted, which is precisely what keeps your own
-people alive.
+Hired knives need a Shadow Guild; hired rangers a Rangers Lodge. A party fills
+from the hired first, and while a hired spy is in it, nine caught in ten are
+hired — which is what keeps your own people alive.
 
 Covert agents are civilians: they pay tax, they eat, and unlike engine crews they
 need no barracks bed.
@@ -273,14 +260,5 @@ need no barracks bed.
 
 ## Ranking
 
-Scouts count toward ranking at a discount — they stand in the open and everyone
-can see the rangers on your roads. **Spies never appear.** Covert is covert, and
-it would be a strange ladder that advertised how deep your spy service runs.
-
----
-
-## Open / TBD
-
-- [ ] Tune interception against real play — `AT_PARITY` (0.4) is a first guess.
-- [ ] Tune `INFILTRATION_SCALE` (50) and `MIN_DURATION_FRACTION` (0.1) against
-      real play — both are first guesses.
+Spies and scouts of your own score 60 points each on the ladder, hired ones 30.
+Tradecraft and Pathfinding score nothing.

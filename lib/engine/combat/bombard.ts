@@ -11,14 +11,17 @@
 // half your trebuchets to splinters suppresses you by arithmetic.
 
 import {
-  ARTILLERY_DUEL,
   BOMBARDABLE,
   BUILDING_HP_CURVE, // clan works are levelled, not counted
   BUILDING_INTEGRITY_FLOOR,
   LUCK_SWING,
   BOMBARD_INTENSITY,
-  SIEGE_STANCE,
   LINE_HOLD,
+  SALLY_ORDERS,
+  BOMBARD_ORDER,
+  TOWN_AIMS,
+  type TownAim,
+  ranked,
   WALL_EDGE,
   SIEGE_COUNTERS,
   SIEGE_GEAR,
@@ -27,7 +30,9 @@ import {
 } from "../../constants";
 import { isCounted, type BuildingId, type CounterType } from "../../constants/buildings";
 import { evalCurve } from "../../constants/curves";
-import { luck, rollBand, rollCount, type Rng } from "../rng";
+import { CLAN_BUILDING_HEALTH_MULTIPLE, type ClanWork } from "../../constants/clans";
+import { worksLevel } from "../clanOps";
+import { luck, type Rng } from "../rng";
 import {
   buildingIntegrity,
   emptySiegeGear,
@@ -45,20 +50,16 @@ import {
 } from "../types";
 import { buildSide, deathCost, siegeBonusPool, siegeDelivery, siegeLedger, settleMercenaries, splitRank } from "./model";
 import { rankingScore } from "../score";
+import { buryTheFallen, settleLedger, veteransOf } from "../experience";
 import { applyLosses, matchupMultiplier, runSally, sallyFires } from "./battle";
 import {
-  batterySilenced,
   counterSilenced,
-  trebuchetShares,
-  trebuchetTarget,
-  batteryStrength,
   crewsCovered,
   crewsKilled,
   parkHealth,
   crewCounters,
   crewGear,
   makePark,
-  parkStrength,
   rollDefenderEdge,
   runDuelRound,
 } from "./duel";
@@ -79,11 +80,16 @@ const BUILDING_LABEL: Partial<Record<BuildingId, string>> = {
   market_square: "Market Square", hearthstead: "Hearthstead", muster_hall: "Muster Hall",
 };
 
-function pickTarget(defender: Player, rng: Rng): BuildingId | null {
-  const eligible = BOMBARDABLE.filter(
+function pickTarget(defender: Player, rng: Rng, aim: TownAim = "random", accuracy = 0): BuildingId | null {
+  const standing = BOMBARDABLE.filter(
     (b) => level(defender, b.id as BuildingId) > 0 &&
       buildingIntegrity(defender, b.id as BuildingId) > BUILDING_INTEGRITY_FLOOR,
   );
+  // The besieger's lean (TOWN_AIMS): this stone finds the kind it was meant
+  // for as often as a trebuchet finds a building at all. Otherwise — or with
+  // none of that kind left standing — it falls where any stone might.
+  const wanted = aim === "random" ? [] : standing.filter((b) => b.kind === aim);
+  const eligible = wanted.length > 0 && rng() < accuracy ? wanted : standing;
   const total = eligible.reduce((s, b) => s + b.weight, 0);
   if (total === 0) return null;
   let roll = rng() * total;
@@ -165,8 +171,6 @@ export function resolveBombard(
    */
   const openingTrebs = atkPark.crewed.trebuchets;
   const openingCounterEngines = defPark.crewed.counter_engine;
-  const openingBattery = batteryStrength(defPark);
-  const stance = attacker.army.siegeStance ?? "balanced";
   // A battery beaten into silence is not a target and not a threat: the guns
   // are wreckage and the crews are behind the wall. Nothing is allotted to it,
   // so the whole barrage falls on the masonry — which is precisely the price
@@ -202,69 +206,39 @@ export function resolveBombard(
 
   // ── The barrage: ONE exchange, landing with BOMBARD_INTENSITY volleys' weight
   //
-  // The stance decides how the trebuchets spend their fire, and they can only
-  // spend it once. This is the difference from a field battle, where engines
-  // shoot at everything eligible in parallel: a barrage is all the artillery
-  // does, so what it aims at is the whole decision.
-  // The besieger's standing order (TREBUCHET_ORDERS). With nothing left in the
-  // Battlements to duel — no Tower Catapults or Springalds answering, and no
-  // Hoardings on the parapet — the whole barrage falls on the masonry whatever
-  // the order says: an order to silence guns that are not there is not an
-  // order to stand and do nothing.
-  const anythingToDuel = trebuchetTarget(defPark) !== null;
-  const focused = stance === "duel" && anythingToDuel;
-  const { counterShare, structureShare } = trebuchetShares(attacker, stance, anythingToDuel);
+  // The trebuchets can only spend their fire once, and the besieger's list
+  // (BOMBARD_ORDER, rearranged) says on what: down the Battlements and the
+  // wall in the order given, each until it is silenced or breached, and from
+  // the breach on into the town. A wall is only ever shot down to the breach.
+  const wallsStanding = level(defender, "walls") > 0 && defender.wallIntegrity > WALL_BREACH_PIVOT;
+  const wallRoom = wallsStanding ? (defender.wallIntegrity - WALL_BREACH_PIVOT) * wallHp : 0;
 
   if (openingTrebs > 0) {
     rounds = 1;
     const roll = luck(rng, LUCK_SWING);
 
-    // The barrage is loosed at the SAME MOMENT the battery answers it, exactly
-    // as both sides of a field battle swing at once. Snapshot the gun-line
-    // before the duel touches it: when this ran as ten sequential volleys the
-    // trebuchets got their shots away on the way down, and resolving a ×5 duel
-    // first would silently delete that — a battery able to wreck the whole
-    // train would take zero stone in return, which no number of volleys ever
-    // produced.
-    const firingTrebs = atkPark.crewed.trebuchets;
-    const firingIntegrity = atkPark.integrity.trebuchets;
-    // And who was manning the engines on both sides when it started — see the
-    // note in duel.ts. Crews are priced on who stood there, not on what was
-    // left standing afterwards.
-    const manningCounters = defPark.crewed.counter_engine;
-    // …and how strong each battery was WHEN IT FIRED. The threat check below
-    // has to read these rather than the wreckage, for the same reason: with
-    // both batteries wiped out in the exchange it would otherwise compare zero
-    // against zero, decide neither side was ever in danger, and report a
-    // mutual annihilation with not one man hurt.
-    const firingStrength = parkStrength(atkPark);
-
     // ── The duel ──────────────────────────────────────────────────────────
-    // Their battery answers as it always did; ours replies with whatever the
-    // stance allotted it. They keep their emplacement edge either way —
-    // choosing to duel makes you better at it, never makes it fair.
+    // The tower shoots first (COUNTER_DUEL.FIRST_STRIKE); the trebuchets
+    // answer down the besieger's list with what is left standing.
     const duel = runDuelRound({
-      attacker, defender, atkPark, defPark, war, rng, defenderEdge,
+      attacker, defender, atkPark, defPark, war, defenderEdge,
       intensity: BOMBARD_INTENSITY,
-      returnShare: counterShare,
+      barrage: {
+        order: ranked(attacker.army.bombardOrder, BOMBARD_ORDER),
+        wallRoom,
+        town: true,
+        luck: roll,
+      },
       // Trebuchets against the Battlements only. Nothing else is at the wall.
       only: ["trebuchets"],
     });
     for (const note of duel.notes) log.push({ round: 1, phase: "counter-duel", text: note });
     steps.push({
       key: "duel", attacker: nobody(), defender: nobody(),
-      n: { pots: 0, burntTowers: 0, burntRams: 0, bombard: 1, focused: focused ? 1 : 0, unanswered: battery ? 0 : 1 },
+      n: { pots: 0, burntTowers: 0, burntRams: 0, bombard: 1, unanswered: battery ? 0 : 1 },
       gearDamage: duel.gearDamage, gearBroken: duel.gearBroken,
       counterDamage: duel.counterDamage, countersBroken: duel.countersBroken,
     });
-    if (focused) {
-      say(1, `Every engine is laid on their Battlements — the walls go untouched until they are silent.`, {
-        tone: "neutral",
-      });
-    }
-
-    const atkStrength = parkStrength(atkPark);
-    const defStrength = batteryStrength(defPark);
 
     // ENGINEER_RISK — the same rule as a castle attack. A kind of engine that
     // lost a tenth of its health in this barrage costs a share of its crews.
@@ -288,40 +262,38 @@ export function resolveBombard(
     }
 
     // ── The fire that gets through ────────────────────────────────────────
-    const power =
-      firingTrebs * SIEGE_GEAR.trebuchets.power * firingIntegrity *
-      siegeBonusPool(attacker, war) * roll * BOMBARD_INTENSITY * structureShare;
+    // The duel has already walked the besieger's list: what it landed on the
+    // wall, and what was still unspent at the breach.
+    if (duel.wallDamage > 0) {
+      const applied = Math.min(wallRoom, duel.wallDamage);
+      // Shot down to the breach and no further.
+      defender.wallIntegrity = applied >= wallRoom * (1 - 1e-9)
+        ? WALL_BREACH_PIVOT
+        : defender.wallIntegrity - damageToIntegrity(defender, applied);
+      wallDamage += applied;
+      const breached = defender.wallIntegrity <= WALL_BREACH_PIVOT;
+      say(1,
+        breached
+          ? `The wall is breached — the fire spills onto the town.`
+          : `Stone hammers stone — the wall stands at ${Math.round(defender.wallIntegrity * 100)}%.`,
+        { tone: "neutral" });
+      steps.push({
+        key: "wall", attacker: nobody(), defender: nobody(),
+        n: {
+          damage: Math.round(applied), byRams: 0, byTrebuchets: Math.round(applied),
+          byStrays: Math.round(Math.min(applied, duel.strayWall)),
+          standing: Math.round(defender.wallIntegrity * 100),
+          breached: breached ? 1 : 0,
+        },
+      });
+    }
 
+    const power = duel.townFire;
     if (power <= 0) {
-      if (focused) {
-        // Nothing here is a bug — it is the price the stance charges.
-        say(1, "Not a stone is thrown at the masonry. The duel was the whole barrage.", {
-          tone: "neutral",
-        });
-      } else if (atkPark.crewed.trebuchets === 0) {
-        say(1, "Our last trebuchet is wreckage. The barrage is over.", { tone: "bad" });
-      }
+      if (openingTrebs === 0) say(1, "No trebuchet is left to throw. The barrage is over.", { tone: "bad" });
     } else {
-      const wallsStanding = level(defender, "walls") > 0 && defender.wallIntegrity > WALL_BREACH_PIVOT;
-      if (wallsStanding) {
-        const dmg = power * siegeDelivery(attacker, "walls");
-        const applied = Math.min(defender.wallIntegrity * wallHp, dmg);
-        defender.wallIntegrity = Math.max(0, defender.wallIntegrity - damageToIntegrity(defender, applied));
-        wallDamage += applied;
-        say(1,
-          defender.wallIntegrity <= WALL_BREACH_PIVOT
-            ? `The wall is breached — the fire spills onto the town.`
-            : `Stone hammers stone — the wall stands at ${Math.round(defender.wallIntegrity * 100)}%.`,
-          { tone: "neutral" });
-        steps.push({
-          key: "wall", attacker: nobody(), defender: nobody(),
-          n: {
-            damage: Math.round(applied), byRams: 0, byTrebuchets: Math.round(applied),
-            standing: Math.round(defender.wallIntegrity * 100),
-            breached: defender.wallIntegrity <= WALL_BREACH_PIVOT ? 1 : 0,
-          },
-        });
-      } else {
+      {
+        const townAim = attacker.army.townAim ?? "random";
         // A wall is one target and takes the whole weight at once. A TOWN is
         // not: the intensity is spent as separate aiming points, so a barrage
         // still walks across several roofs the way a sequence of volleys did.
@@ -331,7 +303,7 @@ export function resolveBombard(
         const perPick = power / BOMBARD_INTENSITY;
         let hitAny = false;
         for (let i = 0; i < BOMBARD_INTENSITY; i++) {
-          const target = pickTarget(defender, rng);
+          const target = pickTarget(defender, rng, townAim, siegeDelivery(attacker, "buildings"));
           if (!target) break;
           hitAny = true;
           const hp = buildingHealth(defender, target);
@@ -345,7 +317,10 @@ export function resolveBombard(
           // growth. Cleared on their next page load. See intakeHousing.
           if (target === "hearthstead" && lost > 0) defender.roofDamageUnseen = true;
         }
-        steps.push({ key: "town", attacker: nobody(), defender: nobody(), n: { hit: hitAny ? 1 : 0 } });
+        steps.push({
+          key: "town", attacker: nobody(), defender: nobody(),
+          n: { hit: hitAny ? 1 : 0, aim: Object.keys(TOWN_AIMS).indexOf(townAim) },
+        });
         if (!hitAny) {
           say(1, "Nothing left standing to break — the barrage falls on rubble.", { tone: "neutral" });
         } else {
@@ -414,6 +389,8 @@ export function resolveBombard(
           cavalryVsFootmen: LINE_HOLD.CAVALRY_VS_FOOTMEN,
         },
         luck(rng, LUCK_SWING), luck(rng, LUCK_SWING),
+        defender.army.sallyOrder ?? "both",
+        attacker.army.archerOrder,
       );
       log.push({
         round: 1, phase: "sortie", text: sally.text,
@@ -434,7 +411,11 @@ export function resolveBombard(
         key: "sally",
         attacker: { regulars: line(atk.losses) + atk.losses.engineers, hired: atk.losses.mercenaries },
         defender: { regulars: line(def.losses), hired: def.losses.mercenaries },
-        n: { broke: sally.broke ? 1 : 0, enginesWrecked: sally.wrecked, bombard: 1 },
+        n: {
+          broke: sally.broke ? 1 : 0, enginesWrecked: sally.wrecked, bombard: 1,
+          aim: Object.keys(SALLY_ORDERS).indexOf(defender.army.sallyOrder ?? "both"),
+          fellBack: sally.fellBack ? 1 : 0,
+        },
       });
       lineLossesAtk = {
         ...EMPTY_LOSSES, ...atk.losses,
@@ -460,10 +441,30 @@ export function resolveBombard(
   const dScore = rankingScore(defenderIn);
   const aSiegeMatch = matchupMultiplier(dScore / Math.max(1, aScore));
   const dSiegeMatch = matchupMultiplier(aScore / Math.max(1, dScore));
-  const aGain = siegeLedger(engineerLossesDef, engineerLossesAtk, aSiegeMatch, EXPERIENCE.WON_ATTACK);
-  const dGain = siegeLedger(engineerLossesAtk, engineerLossesDef, dSiegeMatch, EXPERIENCE.WON_DEFENCE);
-  attacker.army.siegeExperiencePoints = Math.max(0, attacker.army.siegeExperiencePoints + Math.round(aGain));
-  defender.army.siegeExperiencePoints = Math.max(0, defender.army.siegeExperiencePoints + Math.round(dGain));
+  const aSiegeBefore = attacker.army.siegeExperiencePoints;
+  const dSiegeBefore = defender.army.siegeExperiencePoints;
+  attacker.army.siegeExperiencePoints = siegeLedger(
+    aSiegeBefore,
+    attackerIn.army.siegeEngineers,
+    engineerLossesDef,
+    crewsAtk.regulars,
+    aSiegeMatch,
+    EXPERIENCE.WON_ATTACK,
+  );
+  defender.army.siegeExperiencePoints = siegeLedger(
+    dSiegeBefore,
+    defenderIn.army.siegeEngineers,
+    engineerLossesAtk,
+    crewsDef.regulars,
+    dSiegeMatch,
+    EXPERIENCE.WON_DEFENCE,
+  );
+  // A sally can cut down men of the line. A bombardment teaches the line
+  // nothing, but the veterans it loses take what they knew with them.
+  for (const [was, now] of [[attackerIn, attacker], [defenderIn, defender]] as const) {
+    const fell = buryTheFallen(was.army, now.army);
+    now.army.experiencePoints = settleLedger(now.army.experiencePoints, 0, fell.veterans, veteransOf(was.army));
+  }
 
   const disbandedA = settleMercenaries(attacker);
   const disbandedD = settleMercenaries(defender);
@@ -538,7 +539,10 @@ export function resolveBombard(
     loot: { gold: 0, resources: { food: 0, wood: 0, stone: 0, ore: 0 } },
     staminaLoss: { attacker: 0, defender: 0 },
     experienceChange: { attacker: 0, defender: 0 },
-    siegeExperienceChange: { attacker: Math.round(aGain), defender: Math.round(dGain) },
+    siegeExperienceChange: {
+      attacker: attacker.army.siegeExperiencePoints - aSiegeBefore,
+      defender: defender.army.siegeExperiencePoints - dSiegeBefore,
+    },
     log,
   };
   return { attacker, defender, report };
@@ -546,33 +550,35 @@ export function resolveBombard(
 
 // ── Clan works ──────────────────────────────────────────────────────────────
 
-export type ClanBuilding = "storage" | "hall" | "wonder" | "beacon";
-
-const CLAN_LABEL: Record<ClanBuilding, string> = {
+const CLAN_LABEL: Record<ClanWork, string> = {
   storage: "Clan Storage",
   hall: "Clan Hall",
   wonder: "Clan Wonder",
   beacon: "Clan Beacon",
 };
-export const clanBuildingLabel = (w: ClanBuilding) => CLAN_LABEL[w];
+export const clanBuildingLabel = (w: ClanWork) => CLAN_LABEL[w];
+
+/** A clan work's health at a level: a ruler's building, many times over. */
+export const clanWorkHealth = (level: number): number =>
+  evalCurve(BUILDING_HP_CURVE, Math.max(1, level)) * CLAN_BUILDING_HEALTH_MULTIPLE;
 
 export interface ClanBombardOutcome {
   attacker: Player;
   clan: Clan;
-  which: ClanBuilding;
+  which: ClanWork;
   integrityLost: number;
   trebuchets: number;
   rounds: number;
   log: string[];
 }
 
-/** War-only strike on an enemy clan's works. No Counter-Engines guard them —
- *  clan buildings carry no Engine Yard — so nothing shoots back and no engine is
- *  lost. The price is paid elsewhere: the whole attacked clan gets one revenge. */
+/** War-only strike on an enemy clan's works. Nothing shoots back and no engine
+ *  is lost; what guards a work is its sheer mass (clanWorkHealth), the Beacon
+ *  grace before it can be touched, and the revenges the clan is handed. */
 export function resolveClanBombard(
   attackerIn: Player,
   targetClanIn: Clan,
-  which: ClanBuilding,
+  which: ClanWork,
   opts: BattleOptions,
 ): ClanBombardOutcome {
   const attacker = structuredClone(attackerIn);
@@ -593,7 +599,7 @@ export function resolveClanBombard(
   // One exchange at BOMBARD_INTENSITY, like every other barrage. No counters
   // guard a clan's works — nothing shoots back — so there is no duel here and
   // the whole weight falls on the masonry.
-  const hp = evalCurve(BUILDING_HP_CURVE, Math.max(1, clanLevel(clan, which)));
+  const hp = clanWorkHealth(worksLevel(clan, which));
   const now = clan.buildings.integrity[which];
   if (now <= BUILDING_INTEGRITY_FLOOR) {
     log.push(`The ${label} is already cracked to its foundations.`);
@@ -612,9 +618,6 @@ export function resolveClanBombard(
   log.push(`Bombardment done: the ${label} stands at ${Math.round(clan.buildings.integrity[which] * 100)}%.`);
   return { attacker, clan, which, integrityLost, trebuchets, rounds, log };
 }
-
-const clanLevel = (c: Clan, w: ClanBuilding) =>
-  w === "storage" ? c.buildings.storageLevel : w === "hall" ? c.buildings.hallLevel : c.buildings.wonderLevel;
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 

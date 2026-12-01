@@ -11,6 +11,7 @@ import { TipNudge } from "@/components/TipNudge";
 import { TourGuide } from "@/components/TourGuide";
 import { eventLine, eventTone } from "@/components/eventLine";
 import { chargeStatuses, examSealed, isOnboardingActive } from "@/lib/engine";
+import { EXAM_LENGTH, EXAM_PASS_MARK, EXAM_REWARD } from "@/lib/constants";
 import { getGame } from "@/lib/server/session";
 import { impersonatedPlayerId } from "@/lib/server/admin";
 import { adminReturnToSelf } from "@/app/admin/actions";
@@ -94,6 +95,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
       {isOnboardingActive(player) && !player.onboarding?.toured && (
         <TourGuide
           active
+          exam={{ questions: EXAM_LENGTH, pass: EXAM_PASS_MARK, gold: EXAM_REWARD.gold, goods: EXAM_REWARD.resources }}
           nextCharge={(() => {
             const next = chargeStatuses(player).find((c) => !c.complete);
             return next ? { title: next.title, href: next.href, cta: next.cta } : undefined;

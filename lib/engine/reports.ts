@@ -10,34 +10,40 @@ import {
   SETTLEMENT_TITLES,
   researchOutputAtLevel,
   workerOutputAtLevel,
-  STORAGE_BUILDING,
   CARAVAN_CAPACITY_PER_MARKET_LEVEL,
   shelterAtLevel,
   TROOPS_PER_MUSTER_HALL,
   wallBonusAtLevel,
+  wallHealthAtLevel,
   WALL_NAMES,
   WARWORKS_BONUS_PER_LEVEL,
   WAR_FOUNDRY_LADDER,
-  GUILD_BONUS_PER_LEVEL,
-  LODGE_BONUS_PER_LEVEL,
   VACATION_PRODUCTION_FACTOR,
   VACATION_RESEARCH_FACTOR,
   maxLevel,
+  SCATTERING,
+  POP_GROWTH,
+  RESEARCH_EFFECT_PER_LEVEL,
+  KINGS_ROADS,
+  MERCHANTS_CHARTER,
+  MEDICINE,
+  MARKET_FEE,
+  SCOUT_OPS,
+  SPY_OPS,
+  SCOUTING,
 } from "../constants";
 import type { BuildingId } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
 import { civilianLevels, popPerDay, vacantHousing } from "./dailyReset";
 import { caravanDeliveryTurns } from "./marketOps";
-import { foodUpkeepPerTurn, productionPerWorker, taxIncomePerTurn } from "./tick";
+import { foodUpkeepPerTurn, productionPerWorker } from "./tick";
 import {
   buildingIntegrity,
   civilians,
   level,
   military,
   researchLevel,
-  shelterCapacity,
   totalPopulation,
-  troopTotal,
   veterancyBonus,
   type Player,
   type Resource,
@@ -96,8 +102,9 @@ export function settlementTitle(p: Player): string {
 
 /** Qualitative army-size descriptor for the public ladder — what a traveler
  *  could tell at a glance, never the exact count (spies are the intel path).
- *  Banded by the military share of total population; "Moderate" straddles the
- *  30% scattering line. */
+ *  Banded by the military share of TOTAL population. The scattering line is
+ *  SCATTERING.TROOP_RATIO (20%) of CIVILIANS — about a sixth of the total — so
+ *  it falls inside "Moderate". */
 export function troopStrengthLabel(p: Player): string {
   const pop = totalPopulation(p);
   if (pop === 0) return "None";
@@ -117,14 +124,6 @@ export function wallName(p: Player): string {
 export function theWallName(p: Player): string {
   const n = wallName(p);
   return n.startsWith("The ") ? n : `The ${n}`;
-}
-
-export function protectedCapacity(p: Player, r: Resource): number {
-  const building = STORAGE_BUILDING[r];
-  // Dispatched rather than assuming the goods curve. `Resource` excludes gold
-  // today, so this is equivalent — but the Counting House is on its own curve
-  // now, and this stays right if Resource ever grows to include coin.
-  return shelterCapacity(p, building) * buildingIntegrity(p, building);
 }
 
 // ── Public battle view (the War Ledger) ─────────────────────────────────────
@@ -183,7 +182,7 @@ export interface AdvisorReport {
 }
 
 export type LineArm = "footmen" | "archers" | "cavalry";
-export const LINE_ARMS: readonly LineArm[] = ["footmen", "archers", "cavalry"];
+const LINE_ARMS: readonly LineArm[] = ["footmen", "archers", "cavalry"];
 
 /**
  * The RANKS of one arm whose regulars have no sellswords in front of them or
@@ -211,9 +210,16 @@ export function bareArms(p: Player): LineArm[] {
   return LINE_ARMS.filter((a) => bareTiers(p, a).length > 0);
 }
 
+// Figures the advisors quote, read from the constants so the prose cannot drift.
+const SCATTER_PCT = Math.round(SCATTERING.TROOP_RATIO * 100);
+const SAFETY_SETTLERS_MAX = POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0);
+const WALL_SETTLERS_MAX = POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls");
+const GROWTH_RULE =
+  `On a base of ${POP_GROWTH.BASE}, a garrison adds up to +${SAFETY_SETTLERS_MAX}, each level of the four producers +${POP_GROWTH.PROSPERITY_PER_LEVEL} (up to +${POP_GROWTH.PROSPERITY_MAX}), and each wall level +${POP_GROWTH.WALLS_PER_LEVEL} (up to +${WALL_SETTLERS_MAX}, scaled by its repair) — ${POP_GROWTH.MAX}/day at best.`;
+
 /** Every bare rank in the whole army, named for prose: "light footmen,
  *  heavy cavalry". One string per gap, so the reader knows where to spend. */
-export function bareRankNames(p: Player): string[] {
+function bareRankNames(p: Player): string[] {
   return LINE_ARMS.flatMap((a) => bareTiers(p, a).map((t) => `${t} ${a}`));
 }
 
@@ -221,7 +227,7 @@ export function advisorReport(p: Player): AdvisorReport {
   const civ = civilians(p);
   const mil = military(p);
   const wallLvl = level(p, "walls");
-  const wallBonus = wallLvl * 10;
+  const wallBonus = wallBonusAtLevel(wallLvl) * 100; // flat for any standing wall
 
   // ── Defensive ──────────────────────────────────────────────────────────
   let defensive: string;
@@ -230,17 +236,17 @@ export function advisorReport(p: Player): AdvisorReport {
       "We stand undefended, sire — not one course of stone rings the town, so a siege reaches us at full force. Raise The Walls (Buildings → Military): even a Timber Palisade makes every defender +50% harder to kill, and each level makes the wall harder to break.";
   } else if (p.wallIntegrity < 0.7) {
     defensive =
-      `${theWallName(p)} is battered to ${Math.round(p.wallIntegrity * 100)}% — its defence bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and damaged walls also frighten off up to half our daily settlers. Send the masons at once; a repair costs only half the damage.`;
+      `${theWallName(p)} is battered to ${Math.round(p.wallIntegrity * 100)}% — its defence bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX} settlers a day that walls bring. Send the masons at once; a repair costs only half the damage.`;
   } else if (p.wallIntegrity < 1) {
     defensive =
-      `${theWallName(p)} took some knocks (${Math.round(p.wallIntegrity * 100)}%). Repair it when gold allows to restore the full +${wallBonus}% and stop settlers shying from the rubble. Otherwise it still stands proud.`;
+      `${theWallName(p)} took some knocks (${Math.round(p.wallIntegrity * 100)}%). Repair it when gold allows to restore the full +${wallBonus}% and the settlers a whole wall draws. Otherwise it still stands proud.`;
   } else {
     defensive =
-      `${theWallName(p)} holds firm — +${wallBonus}% to our defenders. ${wallLvl < 10 ? "Another course of stone would take longer to break, and hold more on its Battlements." : "The Citadel is complete; keep the Battlements stocked so their siege gear breaks against it."}`;
+      `${theWallName(p)} holds firm — +${wallBonus}% to our defenders. ${wallLvl < 10 ? "Another level adds nothing to that edge: it adds wall health, so the wall takes longer to break, and it holds more on its Battlements." : "The Citadel is complete; keep the Battlements stocked so their siege gear breaks against it."}`;
   }
 
   // ── Military ───────────────────────────────────────────────────────────
-  const scatterLine = Math.ceil(0.3 * civ);
+  const scatterLine = Math.ceil(SCATTERING.TROOP_RATIO * civ);
   const vetPct = veterancyBonus(p.army.experiencePoints) * 100;
   const xpNote = vetPct >= 20
     ? `battle-hardened (+${vetPct.toFixed(1)}% combat power)`
@@ -250,16 +256,16 @@ export function advisorReport(p: Player): AdvisorReport {
   let military_: string;
   if (p.army.stamina < 40) {
     military_ =
-      `The army is spent — stamina ${p.army.stamina}/100 drags down both attack and defence. Rest them (The Army → Rest: 5 turns + food for +20) before you march, or you'll bleed men in a fight you should win.`;
+      `The army is spent — stamina ${p.army.stamina}/100 drags down both attack and defence. Rest them (The Army → Rest: no turns, only food) before you march, or you'll bleed men in a fight you should win.`;
   } else if (mil < scatterLine && p.idlePeasants + civ >= 500) {
     military_ =
-      `Danger: only ${mil} soldiers guard ${civ} civilians — below the ${scatterLine} needed to hold the 30% line. At the next dawn our unprotected peasants will scatter and walk away. Raise troops NOW to climb back above the line.`;
+      `Danger: only ${mil} soldiers guard ${civ} civilians — below the ${scatterLine} needed to hold the ${SCATTER_PCT}% line. At the next dawn our unprotected peasants will scatter and walk away. Raise troops NOW to climb back above the line.`;
   } else if (bareRankNames(p).length > 0) {
     military_ =
       `Our ${bareRankNames(p).join(", ")} stand BARE — no hired blade at that rank or a cheaper one in the same arm. Damage walks light → medium → heavy and empties each rank before the next, so every blow that reaches those ranks lands on our own people, and dead regulars are the one loss we never get back. Hire sellswords in that arm, at that rank or below it, before the next raid.`;
   } else {
     military_ =
-      `${mil} under arms, stamina ${p.army.stamina}/100, and ${xpNote}. A sound force — pick fights within ±20% of your ranking score for the best experience; punching far below you costs XP and loot.`;
+      `${mil} under arms, stamina ${p.army.stamina}/100, and ${xpNote}. A sound force — a fight with a realm within a quarter of your ranking score pays full experience, and beating a stronger one pays double or treble; punching far below you costs XP and loot.`;
   }
 
   // ── Economic ───────────────────────────────────────────────────────────
@@ -272,14 +278,14 @@ export function advisorReport(p: Player): AdvisorReport {
       "THE GRANARIES ARE EMPTY — production, research, taxes, growth, and attacks are all frozen. Nothing else matters: buy food at the Grand Bazaar or assign farmers this instant. Recovery takes one fed tick.";
   } else if (rates.food < upkeep) {
     economic =
-      `We are eating into our stores — food yields ${rates.food.toFixed(0)}/turn against ${upkeep.toFixed(0)}/turn eaten. Assign more farmers (The Grange, 20 slots/level) or buy food before the granaries run dry and the empire freezes.`;
+      `We are eating into our stores — food yields ${rates.food.toFixed(0)}/turn against ${upkeep.toFixed(0)}/turn eaten. Assign more farmers (The Grange takes any number) or buy food before the granaries run dry and the empire freezes.`;
   } else if (p.workers.researchers > 0 && !p.research?.activeField) {
     economic =
       `${p.workers.researchers} scholars sit in the Collegium studying NOTHING — with no field chosen the turn banks no points at all, so their work is not slow, it is thrown away. Choose any field (Research) and it starts landing next turn.`;
   } else {
     const tax = Math.round(p.taxRate * 100);
     economic =
-      `Our thinnest yield is ${worst[0]} at ${worst[1].toFixed(0)}/turn — raise its building or assign more workers (capped at 20 per level). Tax sits at ${tax}%: lower it to pour effort into production, raise it to bank gold for war. Statecraft research softens that trade-off.`;
+      `Our thinnest yield is ${worst[0]} at ${worst[1].toFixed(0)}/turn — raise its building or assign more workers (there is no cap). Tax sits at ${tax}%: lower it to pour effort into production, raise it to bank gold for war. Statecraft research softens that trade-off.`;
   }
 
   // ── Population ─────────────────────────────────────────────────────────
@@ -291,7 +297,7 @@ export function advisorReport(p: Player): AdvisorReport {
       `Housing is the bottleneck: ${perDay} settlers arrive each dawn but only ${vacant} beds stand empty — the other ${perDay - vacant} find no roof and walk on, lost forever. Raise Hearthsteads ahead of the crowd; arrivals are never queued.`;
   } else if (perDay <= 5) {
     population =
-      `Growth is a trickle at ${perDay}/day. Every civilian building level speeds the tide (~+0.76/day each), so invest across the whole civilian tree — all 13 at level 10 reaches 100/day. ${vacant} beds stand ready.`;
+      `Growth is a trickle at ${perDay}/day. ${GROWTH_RULE} ${vacant} beds stand ready.`;
   } else {
     population =
       `${perDay} settlers arrive daily with ${vacant} beds free — healthy growth. Keep building housing a step ahead of the curve so no settler is ever turned away, and raise your production buildings to quicken the flow.`;
@@ -322,15 +328,15 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   if (wallLvl === 0) {
     defensive.push("Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +50% harder to kill.");
   } else if (p.wallIntegrity < 1) {
-    defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and rubble scares off up to half the daily settlers. Repair costs only half the damage.`);
+    defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX} settlers a day that walls bring. Repair costs only half the damage.`);
   } else {
-    defensive.push(`${theWallName(p)} holds firm — +${Math.round(wallBonus)}% to every defender${wallLvl < 10 ? "; another course of stone would raise it further" : ""}.`);
+    defensive.push(`${theWallName(p)} holds firm — +${Math.round(wallBonus)}% to every defender${wallLvl < 10 ? "; another level adds wall health, not a bigger edge" : ""}.`);
   }
   const countersBuilt = Object.values(p.army.siegeCounters ?? {}).reduce((a, b) => a + b, 0);
   defensive.push(
     countersBuilt === 0
       ? "Your Battlements stand empty — no Tower Catapults, no Springalds, no Fire Pots in store. A besieger's engines will work unanswered (Siege Works → The Battlements)."
-      : `${n(countersBuilt)} pieces stand in your Battlements — engineers man the Wall Engines when you are attacked, and the Fire Pots and Boiling Oil are spent as they are thrown, so keep them stocked.`,
+      : `${n(countersBuilt)} pieces stand in your Battlements — engineers man the Wall Engines when you are attacked, and the Fire Pots, Boiling Oil and Rocks are spent as they are used, so keep them stocked.`,
   );
   if (p.gold > 10000) {
     defensive.push(`${n(p.gold)} gold lies loose on the table — bank it in the Counting House before a siege takes it.`);
@@ -338,16 +344,16 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
 
   // ── Military ──
   const militaryB: string[] = [];
-  const scatterLine = Math.ceil(0.3 * civ);
+  const scatterLine = Math.ceil(SCATTERING.TROOP_RATIO * civ);
   militaryB.push(
     mil < scatterLine
-      ? `Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the 30% line demands. Unguarded peasants scatter at dawn: raise troops now.`
+      ? `Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the ${SCATTER_PCT}% line demands. Unguarded peasants scatter at dawn: raise troops now.`
       : `${n(mil)} under arms against a guard line of ${n(scatterLine)} — the peasants sleep sound.`,
   );
   militaryB.push(
     p.army.stamina < 40
       ? `Stamina ${p.army.stamina}/100 — the army is spent and swings weak. Rest them before you march.`
-      : `Stamina ${p.army.stamina}/100 — fit to march. Fights within ±20% of your strength season the army fastest.`,
+      : `Stamina ${p.army.stamina}/100 — fit to march. An even fight pays full experience; beating a stronger realm pays double or treble.`,
   );
   if (p.army.experiencePoints > 0) {
     militaryB.push(
@@ -394,7 +400,7 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   if (p.idlePeasants > 0) {
     population.push(`${n(p.idlePeasants)} peasants stand idle — idle hands produce nothing. Assign them in the Assignment Hall.`);
   }
-  population.push(`Every civilian building level quickens the tide (~+0.76 settlers/day each) — the whole tree at level 10 reaches 100/day.`);
+  population.push(GROWTH_RULE);
 
   return { defensive, military: militaryB, economic, population };
 }
@@ -448,10 +454,10 @@ export function buildingUpgradeBenefit(p: Player, id: BuildingId): string | null
       return `each scholar makes ${researchOutputAtLevel(cur)} → ${researchOutputAtLevel(next)} research/turn (scholars unlimited)`;
     }
     if (id === "rangers_lodge") {
-      return `rangers stand a keener watch — +${Math.round(next * LODGE_BONUS_PER_LEVEL * 100)}% to the strength that stops incoming spies`;
+      return `unlocks ${SCOUT_OPS.find((o) => o.level === next)?.name ?? "no new mission"}; your missions need ${Math.round(next * SCOUTING.LODGE_RELIEF * 100)}% fewer scouts, and your realm is harder to scout and to spy on`;
     }
     if (id === "shadow_guild") {
-      return `your agents work +${Math.round(cur * GUILD_BONUS_PER_LEVEL * 100)}% → +${Math.round(next * GUILD_BONUS_PER_LEVEL * 100)}% harder to slip past their rangers`;
+      return `unlocks ${SPY_OPS.find((o) => o.level === next)?.name ?? "no new mission"}; every spy does more on every mission`;
     }
     return `each ${word} grows more effective`;
   }
@@ -473,7 +479,11 @@ export function buildingUpgradeBenefit(p: Player, id: BuildingId): string | null
   }
 
   if (id === "walls") {
-    return `wall defence +${Math.round(wallBonusAtLevel(cur) * 100)}% → +${Math.round(wallBonusAtLevel(next) * 100)}% for every defender`;
+    // The edge is flat for any standing wall; what a level buys is health.
+    const edge = Math.round(wallBonusAtLevel(next) * 100);
+    return cur === 0
+      ? `every defender +${edge}% harder to kill, behind a wall of ${num(wallHealthAtLevel(next))} health`
+      : `wall health ${num(wallHealthAtLevel(cur))} → ${num(wallHealthAtLevel(next))} (the +${edge}% defence edge stays as it is)`;
   }
 
   if (id === "war_foundry") {
@@ -487,12 +497,31 @@ export function buildingUpgradeBenefit(p: Player, id: BuildingId): string | null
   return null;
 }
 
+/** What a field is worth at a level, in that field's own terms. Most fields
+ *  add EFFECT_PER_LEVEL a level; the rest are read from their own constants. */
+function researchEffectAt(field: ResearchField, lvl: number): string {
+  const pct = (x: number) => Math.round(x * 100);
+  switch (field) {
+    case "free_companies":
+      return `−${pct(lvl * (RESEARCH_EFFECT_PER_LEVEL.free_companies ?? EFFECT_PER_LEVEL))}% hire price`;
+    case "granarycraft":
+      return `+${pct(lvl * (RESEARCH_EFFECT_PER_LEVEL.granarycraft ?? EFFECT_PER_LEVEL))}% sheltered`;
+    case "kings_roads":
+      return `−${pct(lvl * KINGS_ROADS.TROOP_COST_PER_LEVEL)}% training cost, −${pct(lvl * KINGS_ROADS.DELIVERY_PER_LEVEL)}% road time`;
+    case "merchants_charter":
+      return `Bazaar fee ${pct(Math.max(0, MARKET_FEE - lvl * MERCHANTS_CHARTER.FEE_PER_LEVEL))}%`;
+    case "medicine":
+      return `${pct(lvl * MEDICINE.RECOVER_PER_LEVEL)}% of the fallen saved`;
+    default:
+      return `+${pct(lvl * EFFECT_PER_LEVEL)}%`;
+  }
+}
+
 /** Research: what this field does now, and at its next level. */
 export function researchLevelEffect(field: ResearchField, curLevel: number): string {
-  const cur = curLevel * 20;
-  const next = Math.min(MAX_FIELD_LEVEL, curLevel + 1) * 20;
-  if (curLevel >= MAX_FIELD_LEVEL) return `Mastered — the full +${cur}% is yours.`;
-  return `Now +${cur}% → +${next}% at level ${curLevel + 1}.`;
+  const cur = researchEffectAt(field, curLevel);
+  if (curLevel >= MAX_FIELD_LEVEL) return `Mastered — the full ${cur} is yours.`;
+  return `Now ${cur} → ${researchEffectAt(field, curLevel + 1)} at level ${curLevel + 1}.`;
 }
 
 // ── Raid history (the ladder's war record) ──────────────────────────────────

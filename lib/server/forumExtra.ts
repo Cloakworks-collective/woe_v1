@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseClient } from "./store";
 
-export interface PostExtra {
+interface PostExtra {
   /** The post this one answers — enough to render "in reply to #4 ↑". */
   replyTo?: { postId: string; n: number; handle: string };
   /** Stamped whenever the author rewrites the body. The body itself lives in

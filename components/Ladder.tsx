@@ -7,6 +7,7 @@ import { ReqTip } from "@/components/CostTip";
 import { TargetActions } from "@/components/TargetActions";
 import type { TargetState } from "@/lib/constants/attackGating";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
+import { fmt } from "@/lib/format";
 
 // Counted, not typed — fields get added and the tooltip used to say "7 of 10".
 const RANKED_FIELD_COUNT = RESEARCH_FIELDS.filter((f) => f.ranked).length;
@@ -42,15 +43,12 @@ export interface LadderRow {
   revengeOpen: boolean;
   atWar: boolean;
   allied: boolean;
-  allyClanName?: string;
   state: TargetState;
   hint?: string;
   /** Everything the box matches on — name, race, clan, settlement title, rank
    *  — lower-cased once on the server so a keystroke is a substring test. */
   hay: string;
 }
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 /** Every whitespace-separated word must appear somewhere in the row, so
  *  "elf iron" finds the elves of the Iron Pact and nothing else. */
@@ -76,7 +74,7 @@ export function Ladder({
   arm?: "attack" | "scout" | "spy";
   guild: number;
   lodge: number;
-  last?: { scoutOp?: string; scoutAgents?: number; spyOp?: string; spyAgents?: number };
+  last?: { scoutOp?: string; scoutAgents?: number; scoutTurns?: number; spyOp?: string; spyAgents?: number; spyTurns?: number };
 }) {
   const [q, setQ] = useState(initialQuery);
   const [page, setPage] = useState(initialPage);
@@ -172,7 +170,7 @@ export function Ladder({
               <ReqTip
                 down
                 heading="Population — the victory fuel"
-                body={`Civilians + regular troops (mercenaries never count). Ranking score also weighs walls, buildings, treasury and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough REGULARS in the field (mercenaries and engineers do not count).`}
+                body={`Civilians + regular troops (mercenaries never count here). Ranking score also weighs sellswords at half, engineers, spies and scouts, manned Battlements, walls and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough REGULARS in the field (mercenaries and engineers do not count).`}
               >
                 <span className="tip-under">Population</span>
               </ReqTip>
@@ -255,7 +253,6 @@ export function Ladder({
                       guild={guild}
                       lodge={lodge}
                       state={r.state}
-                      allyClanName={r.allyClanName}
                       last={last}
                       hint={r.hint}
                       only={arm}

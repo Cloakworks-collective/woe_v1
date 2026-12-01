@@ -33,7 +33,7 @@ import {
   VACATION_DAYS_PER_ERA,
   VACATION_RETURN_SHIELD_TICKS,
   TICKS_PER_HOUR,
-  researchOrdinalCost,
+  researchCost,
   SCHOLARSHIP,
   EFFECT_PER_LEVEL,
   MAX_FIELD_LEVEL,
@@ -42,6 +42,7 @@ import { returnFromVacation } from "./vacation";
 import type { ResearchField } from "../constants/research";
 import type { BuildingId } from "../constants/buildings";
 import { sampleGrowth } from "./dailyReset";
+import { graduateRecruits, trimRecruits } from "./experience";
 import {
   bankedRes,
   buildingIntegrity,
@@ -131,10 +132,12 @@ export interface TickOptions {
    *  the input immediately — see the note in processTurnTick. */
   unsafeInPlace?: boolean;
   hallPenaltyFactor?: number; // from the Clan Hall (clans.md)
+  /** Share the Clan Wonder takes off research costs. */
+  researchDiscount?: number;
   currentTick?: number; // for unrest expiry checks
 }
 
-export function unrestActive(p: Player, currentTick: number): boolean {
+function unrestActive(p: Player, currentTick: number): boolean {
   return (p.unrestUntilTick ?? 0) > currentTick;
 }
 
@@ -256,13 +259,14 @@ export function processTurnTick(input: Player, opts: TickOptions = {}): EngineRe
       // many levels you've earned across ALL fields (the Collegium only sets the
       // speed, not what's reachable). Recomputed each level, so a multi-level
       // tick pays escalating costs.
-      let cost = researchOrdinalCost(totalResearchLevels(p) + 1);
+      const nextCost = () => researchCost(totalResearchLevels(p) + 1, opts.researchDiscount);
+      let cost = nextCost();
       while (lvl < MAX_FIELD_LEVEL && (p.research.banked[field] ?? 0) >= cost) {
         p.research.banked[field]! -= cost;
         lvl += 1;
         p.research.levels[field] = lvl;
         events.push({ type: "researchComplete", field, level: lvl });
-        cost = researchOrdinalCost(totalResearchLevels(p) + 1);
+        cost = nextCost();
       }
     }
 
@@ -316,6 +320,11 @@ export function processTurnTick(input: Player, opts: TickOptions = {}): EngineRe
     }
     if (vaulted) p.bankedResources = banked;
   }
+
+  // Recruits who have served their day join the veterans; the rolls are kept
+  // honest against anything that thinned the ranks outside a battle.
+  graduateRecruits(p.army, currentTick);
+  trimRecruits(p.army);
 
   // Action turns accrue regardless (armies idle, the calendar doesn't).
   p.turnsAvailable = Math.min(ACTION_TURNS.CAP, p.turnsAvailable + ACTION_TURNS.PER_GAME_TURN);

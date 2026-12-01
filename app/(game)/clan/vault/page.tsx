@@ -7,13 +7,13 @@ import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
-import { STORAGE_CAP_PER_LEVEL } from "@/lib/constants";
-import { bankedRes, withdrawableNow, type ClanResource } from "@/lib/engine";
+import { WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
+import { bankedRes, storageCap, withdrawTax, withdrawableNow, type ClanResource } from "@/lib/engine";
 import { clanBadges, getClanView } from "@/lib/server/clanView";
+import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const POOL: ClanResource[] = ["gold", "food", "wood", "stone", "ore"];
 
 // The shared pool, on its own tab. Split from the works because the two are
@@ -28,8 +28,12 @@ export default async function ClanVaultPage({
   const { world, p, clan, tick } = await getClanView();
   if (!clan) redirect("/clan");
 
-  const poolCap = Math.floor(STORAGE_CAP_PER_LEVEL * clan.buildings.storageLevel * clan.buildings.integrity.storage);
   const vault = bankedRes(p);
+  // What a withdrawal loses on the way: the clan's rate, lowered by its Wonder,
+  // plus this ruler's own marks for broken truces.
+  const marks = trustTax(p.trustPoints ?? 0);
+  const levy = withdrawTax(clan) + marks;
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
 
   return (
     <>
@@ -39,7 +43,7 @@ export default async function ClanVaultPage({
 
       <Panel
         title="Clan Storage — mutual aid, not a piggy bank"
-        info="The 3× rule: withdraw at most triple your lifetime deposits. Building and repair spends bypass the cap — the clan's wealth doing the clan's work."
+        info={`Give loose goods; take up to ${WITHDRAW_MULTIPLE}× what you have given. Paying toward a clan work from your own stores counts as giving. ${pct(withdrawTax(clan))} of a withdrawal is lost on the way (the Wonder lowers it), plus 1% for each untrustworthy mark you carry. Building and repair draw on Storage with no limit.`}
         guide="/guide#clans"
       >
         {clan.buildings.storageLevel === 0 && (
@@ -47,6 +51,16 @@ export default async function ClanVaultPage({
             No Clan Storage built yet — raise it on the Works tab before the pool can hold anything.
           </p>
         )}
+        <p className="panel-lede">
+          A withdrawal loses <b>{pct(levy)}</b> on the way
+          {marks > 0 && <> ({pct(withdrawTax(clan))} for the clan, {pct(marks)} for your broken truces)</>}. What you
+          take counts in full against your {WITHDRAW_MULTIPLE}× allowance.
+          {clan.buildings.integrity.storage < 1 && clan.buildings.storageLevel > 0 && (
+            <b style={{ color: "var(--warn)" }}>
+              {" "}Storage is cracked and holds less. What is inside is safe, but nothing more goes in until there is room.
+            </b>
+          )}
+        </p>
         <table className="tbl">
           <thead>
             <tr>
@@ -65,7 +79,9 @@ export default async function ClanVaultPage({
               // deposit is refused while the bar still shows a healthy total.
               const loose = r === "gold" ? p.gold : p.resources[r];
               const vaulted = r === "gold" ? (p.bankedGold ?? 0) : vault[r];
+              const poolCap = storageCap(clan, r);
               const room = Math.max(0, poolCap - clan.storage[r]);
+              const mayTake = Math.floor(Math.min(clan.storage[r], withdrawableNow(clan, p.id, r)));
               const canGive = Math.min(loose, room);
               const giveBlocked =
                 clan.buildings.storageLevel === 0
@@ -94,7 +110,7 @@ export default async function ClanVaultPage({
                       </small>
                     )}
                   </td>
-                  <td className="num">{fmt(Math.min(clan.storage[r], withdrawableNow(clan, p.id, r)))}</td>
+                  <td className="num">{fmt(mayTake)}</td>
                   <td>
                     <CmdForm name="clanDeposit" path="/clan/vault">
                       <input type="hidden" name="what" value={r} />
@@ -102,7 +118,7 @@ export default async function ClanVaultPage({
                       <ReqTip
                         heading={`Deposit ${r}`}
                         body="Give this resource to the clan pool for any member to draw on."
-                        note="Only loose goods can be given. Deposits raise your own withdrawal cap — the 3× rule lets you later take up to triple what you've given."
+                        note={`Only loose goods can be given. Giving raises your own allowance: you may later take up to ${WITHDRAW_MULTIPLE}× what you have given.`}
                         disabledReason={giveBlocked}
                       >
                         <Btn className={giveBlocked ? "btn btn-no" : "btn"} disabled={Boolean(giveBlocked)}>
@@ -114,13 +130,14 @@ export default async function ClanVaultPage({
                   <td>
                     <CmdForm name="clanWithdraw" path="/clan/vault">
                       <input type="hidden" name="what" value={r} />
-                      <CountInput name="amount" ariaLabel={`${r} to withdraw`} size={6} max={Math.floor(Math.min(clan.storage[r], withdrawableNow(clan, p.id, r)))} />
+                      <CountInput name="amount" ariaLabel={`${r} to withdraw`} size={6} max={mayTake} disabled={mayTake <= 0} />
                       <ReqTip
                         heading={`Withdraw ${r}`}
-                        body="Draw this resource from the clan pool into your treasury."
-                        note={`Capped by the 3× rule — you may take up to ${fmt(Math.min(clan.storage[r], withdrawableNow(clan, p.id, r)))} ${r} right now.`}
+                        body={`Draw this from Clan Storage into your own stores. ${pct(levy)} is lost on the way.`}
+                        note={`You may take up to ${fmt(mayTake)} ${r} right now, of which ${fmt(mayTake - Math.ceil(mayTake * levy))} would arrive.`}
+                        disabledReason={mayTake <= 0 ? (clan.storage[r] <= 0 ? `There is no ${r} in Storage.` : `You have taken all your allowance of ${r}. Give more to raise it.`) : undefined}
                       >
-                        <Btn className="btn">Take</Btn>
+                        <Btn className={mayTake <= 0 ? "btn btn-no" : "btn"} disabled={mayTake <= 0}>Take</Btn>
                       </ReqTip>
                     </CmdForm>
                   </td>

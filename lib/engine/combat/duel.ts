@@ -11,29 +11,30 @@
 // shot half your trebuchets to splinters suppresses you by arithmetic.
 
 import {
-  ARTILLERY_DUEL,
   CATAPULT_ORDERS,
   COUNTER_DUEL,
   COUNTER_TYPES,
   ENGINEER_RISK,
   PARAPET,
-  PARAPET_ORDERS,
+  FIRE_POT_ORDER,
+  PARAPET_ORDER,
+  TREBUCHET_ORDER,
+  type TrebuchetTarget,
+  ranked,
   type ParapetPiece,
   SIEGE_COUNTERS,
   SIEGE_DESTROYED_BELOW,
   SIEGE_FIRE,
   SIEGE_GEAR,
-  SIEGE_STANCE,
   WALL_EDGE,
   WALL_STORES,
-  type TrebuchetOrder,
 } from "../../constants";
 import type { CounterType } from "../../constants/buildings";
 import { rollBand, rollCount, type Rng } from "../rng";
 import { mercTroops, troopTotal, type Player, type SiegeGearType } from "../types";
-import { counterBatteryDelivery, effectiveness, siegeBonusPool, siegeDelivery } from "./model";
+import { counterBatteryDelivery, siegeBonusPool, siegeDelivery } from "./model";
 
-export const GEAR_TYPES: SiegeGearType[] = [
+const GEAR_TYPES: SiegeGearType[] = [
   "trebuchets",
   "ballistae",
   "siege_towers",
@@ -102,10 +103,7 @@ export function manParapet(
 ): Record<ParapetPiece, number> {
   const stock = defender.army.siegeCounters;
   const wanted: Record<ParapetPiece, number> = {
-    fire_pots:
-      (defender.army.firePotOrder ?? "towers") === "hold"
-        ? 0
-        : (train.siege_towers + train.rams) * WALL_STORES.POTS_PER_ENGINE,
+    fire_pots: defender.army.firePotsHeld ? 0 : (train.siege_towers + train.rams) * WALL_STORES.POTS_PER_ENGINE,
     // No more oil than it takes to reach the scald cap, and none without rams.
     boiling_oil: train.rams > 0 ? Math.ceil(COUNTER_DUEL.OIL_SCALD_CAP / COUNTER_DUEL.OIL_SCALD_PER_CAULDRON) : 0,
     forkpoles: train.ladders,
@@ -113,7 +111,7 @@ export function manParapet(
   };
   const out: Record<ParapetPiece, number> = { fire_pots: 0, boiling_oil: 0, forkpoles: 0, rocks: 0 };
   let left = Math.max(0, Math.floor(hands));
-  for (const t of PARAPET_ORDERS[defender.army.parapetOrder ?? "towers"].order) {
+  for (const t of ranked(defender.army.parapetOrder, PARAPET_ORDER)) {
     const n = Math.min(
       stock[t] ?? 0,
       PARAPET.PER_WALL_LEVEL[t] * wallLevel,
@@ -193,6 +191,25 @@ export interface DuelRound {
   gearBroken: Partial<Record<SiegeGearType, number>>;
   counterDamage: Partial<Record<CounterType, number>>;
   countersBroken: Partial<Record<CounterType, number>>;
+  /** What the trebuchets landed on the wall — aimed, plus `strayWall`: fire
+   *  that missed the Battlements and struck the stone beneath them. */
+  wallDamage: number;
+  strayWall: number;
+  /** A bombardment: fire still unspent when the wall gave, for the town. */
+  townFire: number;
+}
+
+/** How the besieger's trebuchets spend this battle's fire. */
+export interface Barrage {
+  /** The besieger's list — TREBUCHET_ORDER or BOMBARD_ORDER rearranged. */
+  order: readonly TrebuchetTarget[];
+  /** Health the trebuchets may take off the wall: all of it in a castle
+   *  attack, down to the breach in a bombardment, none where no wall stands. */
+  wallRoom: number;
+  /** A bombardment: what is left when the wall gives goes on to the town. */
+  town?: boolean;
+  /** The besieger's roll for the day. */
+  luck?: number;
 }
 
 /** `damagePark`, keeping count of what was dealt and what it broke. */
@@ -217,23 +234,15 @@ export interface DuelContext {
   atkPark: Park<SiegeGearType>;
   defPark: Park<CounterType>;
   war: boolean;
-  rng: Rng;
   /** Rolled once per battle — defenders shoot from a fixed emplacement at a
    *  known range, and that is worth something every round. */
   defenderEdge: number;
   /** How many volleys' worth this single resolution represents. Bombard passes
    *  BOMBARD_INTENSITY; a field battle leaves it at 1. */
   intensity?: number;
-  /**
-   * What share of the attacker's engine power is aimed at the battery at all.
-   *
-   * A field battle leaves this undefined and the engines fire at everything in
-   * parallel, as they always did. A BOMBARD sets it, because artillery can only
-   * spend its fire once and the siege stance is the choice of where — see
-   * SIEGE_STANCE. Their counters are unaffected either way: the defender never
-   * has anything else to shoot at.
-   */
-  returnShare?: number;
+  /** Where the trebuchets aim. Omitted, they follow TREBUCHET_ORDER and find
+   *  no wall to hit. */
+  barrage?: Barrage;
   /**
    * Restrict the duel to these engine types. Omitted, every paired type
    * resolves — an assault brings the whole park to the wall.
@@ -253,39 +262,6 @@ export interface DuelContext {
  *  and not yet beaten below the same floor that silences a Wall Engine. */
 const unbeaten = (park: Park<SiegeGearType>, t: SiegeGearType): boolean =>
   park.crewed[t] > 0 && park.integrity[t] >= COUNTER_DUEL.SILENCE_FLOOR;
-
-/**
- * What the besieger's trebuchets shoot at in the Battlements, in the order
- * they take it: Tower Catapults, then Springalds, then the Hoardings. A Wall
- * Engine beaten silent is no longer a target; a Wall Work is one until it is
- * gone. Null when there is nothing left to duel.
- */
-export function trebuchetTarget(defPark: Park<CounterType>): CounterType | null {
-  for (const t of ["counter_engine", "springalds"] as const) {
-    if (defPark.crewed[t] > 0 && !counterSilenced(defPark, t)) return t;
-  }
-  return defPark.crewed.hoardings > 0 ? "hoardings" : null;
-}
-
-/**
- * How a trebuchet barrage divides between the Battlements and the masonry, by
- * the besieger's standing order (TREBUCHET_ORDERS). A trebuchet can only throw
- * its stone at one thing.
- *
- *   balanced   the accuracy it has against engines goes at the Battlements,
- *              the rest at the wall
- *   duel       sharper at the Battlements by COUNTER_FOCUS_BONUS and nothing
- *              at the wall — until there is nothing left to duel
- *   wall       everything at the wall
- */
-export function trebuchetShares(attacker: Player, order: TrebuchetOrder, anythingToDuel: boolean) {
-  if (order === "wall" || !anythingToDuel) return { counterShare: 0, structureShare: 1 };
-  const base = siegeDelivery(attacker, "siege");
-  if (order === "duel") {
-    return { counterShare: Math.min(1, base * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS)), structureShare: 0 };
-  }
-  return { counterShare: base, structureShare: 1 - base };
-}
 
 /** Fire Pots are thrown at one engine type: every ten burn one, and what is
  *  left over scorches the rest. Returns how many were burnt outright. */
@@ -308,19 +284,22 @@ function burn(park: Park<SiegeGearType>, t: SiegeGearType, pots: number): number
  *                    by the garrison's standing order; a target that is beaten
  *                    or absent hands its share to the others.
  *   FIRE POTS        are thrown at siege towers and rams, and spent.
- *   TREBUCHETS       answer — at the Tower Catapults, then the Springalds,
- *                    then the Hoardings — with whatever share of their fire the
- *                    besieger's standing order allots to the duel.
+ *   TREBUCHETS       answer down the besieger's list (`Barrage`): each target
+ *                    takes fire until it is wrecked, and what is left
+ *                    spills to the next. Half of what misses the Battlements
+ *                    strikes the wall beneath them.
  *
- * Everything is read before anything lands. Boiling Oil, the Springalds, the
+ * The Tower Catapults shoot first, and the trebuchets answer with what is
+ * left standing (COUNTER_DUEL.FIRST_STRIKE). Boiling Oil, the Springalds, the
  * Hoardings, Rocks and Fork Poles act on the HOST and are resolved by the
  * battle, not here.
  */
 export function runDuelRound(ctx: DuelContext): DuelRound {
-  const { attacker, defender, atkPark, defPark, war, rng } = ctx;
+  const { attacker, defender, atkPark, defPark, war } = ctx;
   const intensity = ctx.intensity ?? 1;
   const out: DuelRound = {
     notes: [], pots: 0, burnt: {}, gearDamage: {}, gearBroken: {}, counterDamage: {}, countersBroken: {},
+    wallDamage: 0, strayWall: 0, townFire: 0,
   };
 
   const atkSiege = siegeBonusPool(attacker, war);
@@ -333,8 +312,6 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
   const catapultFire = counterSilenced(defPark, "counter_engine")
     ? 0
     : counterPower("counter_engine", defPark) * (defSiege + ctx.defenderEdge) * counterBatteryDelivery(defender) * intensity;
-  const target = trebuchetTarget(defPark);
-  const returnFire = trebPower * atkSiege * (ctx.returnShare ?? siegeDelivery(attacker, "siege")) * intensity;
 
   // ── Tower Catapults ───────────────────────────────────────────────────────
   if (catapultFire > 0) {
@@ -344,24 +321,32 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
     // The unbeaten share it out; once every one of them is beaten, the fire
     // goes on whatever is still standing and finishes it.
     const live = standing.some((t) => unbeaten(atkPark, t)) ? standing.filter((t) => unbeaten(atkPark, t)) : standing;
-    const weight = live.reduce((sum, t) => sum + order[t], 0);
-    for (const t of live) {
-      // A ballista is a light frame, and stone goes through it.
-      const keen = t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
-      const lost = shoot(
-        atkPark, t, ((catapultFire * order[t]) / weight) * keen, SIEGE_GEAR[t].health, out.gearDamage, out.gearBroken,
-      );
-      if (lost > 0) out.notes.push(`Their Tower Catapults answer stone for stone and smash ${lost} of our ${label(t)}.`);
+    // Each takes its share; what a wrecked target could not absorb spills to
+    // the ones still standing, in the same proportions.
+    let stone = catapultFire;
+    let standingYet = live;
+    while (stone > 1e-9 && standingYet.length > 0) {
+      const weight = standingYet.reduce((sum, t) => sum + order[t], 0);
+      let over = 0;
+      for (const t of standingYet) {
+        // A ballista is a light frame, and stone goes through it.
+        const keen = t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
+        const sent = (stone * order[t]) / weight;
+        const pool = atkPark.crewed[t] * atkPark.integrity[t] * SIEGE_GEAR[t].health;
+        const lost = shoot(atkPark, t, sent * keen, SIEGE_GEAR[t].health, out.gearDamage, out.gearBroken);
+        over += Math.max(0, sent - pool / keen);
+        if (lost > 0) out.notes.push(`Their Tower Catapults answer stone for stone and smash ${lost} of our ${label(t)}.`);
+      }
+      stone = over;
+      standingYet = standingYet.filter((t) => atkPark.crewed[t] > 0);
     }
   }
 
   // ── Fire Pots — thrown, and spent ─────────────────────────────────────────
-  const potOrder = defender.army.firePotOrder ?? "towers";
   const pots = Math.min(ctx.pots ?? 0, defPark.crewed.fire_pots);
-  if (potOrder !== "hold" && pots > 0) {
-    const first = potOrder === "towers" ? "siege_towers" : "rams";
+  if (!defender.army.firePotsHeld && pots > 0) {
     let thrownInAll = 0;
-    for (const t of [first, first === "rams" ? "siege_towers" : "rams"] as const) {
+    for (const t of ranked(defender.army.firePotOrder, FIRE_POT_ORDER)) {
       if (!here(t) || atkPark.crewed[t] <= 0) continue;
       const thrown = Math.min(pots - thrownInAll, atkPark.crewed[t] * WALL_STORES.POTS_PER_ENGINE);
       if (thrown <= 0) continue;
@@ -379,23 +364,58 @@ export function runDuelRound(ctx: DuelContext): DuelRound {
     defPark.destroyed.fire_pots = (defPark.destroyed.fire_pots ?? 0) + thrownInAll;
   }
 
-  // ── The trebuchets answer ─────────────────────────────────────────────────
-  if (returnFire > 0 && target) {
+  // ── The trebuchets' barrage ───────────────────────────────────────────────
+  // The tower shot first (COUNTER_DUEL.FIRST_STRIKE): the trebuchets answer
+  // with what the catapults left standing, not with what they wheeled up.
+  const standing = here("trebuchets") ? gearPower("trebuchets", atkPark) : 0;
+  const answering = trebPower + (standing - trebPower) * COUNTER_DUEL.FIRST_STRIKE;
+  // All the stone they throw this battle, before any of it is aimed.
+  let fire = answering * atkSiege * intensity * (ctx.barrage?.luck ?? 1);
+  // Down the besieger's list. `fire` is stone THROWN; what lands is that times
+  // the accuracy against the thing aimed at.
+  const vsBattlements = siegeDelivery(attacker, "siege");
+  const vsWall = siegeDelivery(attacker, "walls");
+  let wallRoom = Math.max(0, ctx.barrage?.wallRoom ?? 0);
+  let astray = 0;
+  for (const t of ctx.barrage?.order ?? TREBUCHET_ORDER) {
+    if (fire <= 0) break;
+    if (t === "wall") {
+      const thrown = Math.min(fire, wallRoom / vsWall);
+      out.wallDamage += thrown * vsWall;
+      wallRoom -= thrown * vsWall;
+      fire -= thrown;
+      // A bombardment does not stop at the breach: the rest burns the town.
+      if (ctx.barrage?.town) {
+        out.townFire = fire;
+        fire = 0;
+      }
+      continue;
+    }
+    if (defPark.crewed[t] <= 0) continue;
+    const health = SIEGE_COUNTERS[t].health;
     // …and so is a Springald.
-    const keen = target === "springalds" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
-    const lost = shoot(
-      defPark, target, returnFire * keen, SIEGE_COUNTERS[target].health, out.counterDamage, out.countersBroken,
-    );
+    const keen = t === "springalds" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1;
+    // Shot until it is WRECKED, not merely silent: a beaten engine left
+    // standing is mended by morning, so the crews finish it before they turn.
+    const need = defPark.crewed[t] * health * defPark.integrity[t];
+    const landed = Math.min(fire * vsBattlements * keen, need);
+    const thrown = landed / (vsBattlements * keen);
+    const lost = shoot(defPark, t, landed, health, out.counterDamage, out.countersBroken);
     if (lost > 0) {
       out.notes.push(
-        target === "hoardings"
-          ? `Our engines tear ${lost} ${COUNTER_PLURAL[target]} off the parapet.`
-          : `Our fire wrecks ${lost} ${COUNTER_PLURAL[target]}.`,
+        t === "hoardings"
+          ? `Our engines tear ${lost} ${COUNTER_PLURAL[t]} off the parapet.`
+          : `Our fire wrecks ${lost} ${COUNTER_PLURAL[t]}.`,
       );
     }
+    astray += thrown * (1 - vsBattlements) * SIEGE_FIRE.MISS_ONTO_WALL;
+    fire -= thrown;
   }
+  // Stones that flew wide of the Battlements and struck the wall they stand on.
+  out.strayWall = Math.min(wallRoom, astray * vsWall);
+  out.wallDamage += out.strayWall;
 
-  return out;
+    return out;
 }
 
 // ── Crews ───────────────────────────────────────────────────────────────────
@@ -448,12 +468,6 @@ export function crewsKilled<T extends string>(
 
 // ── Artillery strength & the give-up rule ───────────────────────────────────
 
-export const parkStrength = (park: Park<SiegeGearType>): number =>
-  GEAR_TYPES.reduce((s, t) => s + gearPower(t, park), 0);
-
-export const batteryStrength = (park: Park<CounterType>): number =>
-  COUNTER_TYPES.reduce((s, t) => s + counterPower(t, park), 0);
-
 /**
  * Has this counter type been beaten into silence?
  *
@@ -463,27 +477,6 @@ export const batteryStrength = (park: Park<CounterType>): number =>
  */
 export const counterSilenced = (park: Park<CounterType>, t: CounterType): boolean =>
   park.crewed[t] > 0 && park.integrity[t] < COUNTER_DUEL.SILENCE_FLOOR;
-
-/** Whether ANY of the battery still answers. */
-export const batteryAnswers = (park: Park<CounterType>): boolean =>
-  COUNTER_TYPES.some((t) => park.crewed[t] > 0 && !counterSilenced(park, t));
-
-/**
- * A battery falls silent only when BOTH conditions hold: seven-tenths of it is
- * wreckage AND what remains is at most half the attacker's strength.
- *
- * Requiring both is deliberate. With an OR, a defender who kept almost no
- * counters would qualify immediately and lose nothing — turtling by
- * under-investing would be free. Requiring 70% destroyed means you cannot
- * reach the give-up state without first being ground down to it, and paying
- * the engineers and engines on the way. Once silent, no more of either is
- * lost — but walls and buildings take fire freely.
- */
-export function batterySilenced(startStrength: number, now: number, attackerStrength: number): boolean {
-  if (startStrength <= 0) return true;
-  const lost = 1 - now / startStrength;
-  return lost >= ARTILLERY_DUEL.GIVE_UP_LOSS && now <= ARTILLERY_DUEL.GIVE_UP_STRENGTH * attackerStrength;
-}
 
 export function rollDefenderEdge(rng: Rng): number {
   return rollBand(rng, COUNTER_DUEL.DEFENDER_EDGE);

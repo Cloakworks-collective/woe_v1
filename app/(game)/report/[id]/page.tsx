@@ -1,9 +1,15 @@
 import Link from "next/link";
+import { Btn } from "@/components/Btn";
+import { CmdForm } from "@/components/CmdForm";
+import { ReqTip } from "@/components/CostTip";
+import { CovertDispatch } from "@/components/CovertDispatch";
+import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { timeAgo } from "@/components/timeAgo";
 import { COVERT_LOG_DAYS } from "@/lib/constants";
-import { covertHistory } from "@/lib/engine";
+import { shareable } from "@/lib/engine";
+import { findReport } from "@/lib/server/clanView";
 import { getGame } from "@/lib/server/session";
 
 export const metadata = { title: "Covert report" };
@@ -11,37 +17,44 @@ export const metadata = { title: "Covert report" };
 export const dynamic = "force-dynamic";
 
 /**
- * ONE covert report, on its own page.
+ * ONE scout or spy report, on its own page: a mission you sent, one that was
+ * sent against you, or one a clanmate or ally has shared. Your own missions
+ * can be shared with your clan from here.
  *
- * There is deliberately no index of these. The chronicle already is the list —
- * every operation you ran filed a tiding there, in order, paginated — so a
- * second scrollable list of the same events was one list too many, and the
- * question a player actually arrives with is never "show me all my reports"
- * but "what did THAT one say". So the tiding links straight here, and here is
- * the whole finding rather than a row you then have to find.
+ * There is no index of these. The chronicle is the list — every mission files
+ * a tiding there, in order — and each tiding links straight here.
  */
 export default async function CovertReportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ err?: string; ok?: string }>;
 }) {
   const { id } = await params;
+  const { err, ok } = await searchParams;
   const { world, player: p } = await getGame();
-  const tick = world.meta.tickNumber;
-  const r = covertHistory(p, tick).find((x) => x.id === id);
+  const found = findReport(world, p, id);
+  const r = found?.record;
+  const shared = found?.shared;
+  const sharing = found?.sharing;
+  const path = `/report/${id}`;
+  const guide = r?.arm === "scout" ? "/guide#scouting" : "/guide#shadows";
+  const learn = (
+    <LearnLink href={guide}>{r?.arm === "scout" ? "How scouting works" : "Spies, scouts & the shadow war"}</LearnLink>
+  );
 
   // Reports age out after COVERT_LOG_DAYS while the tiding that linked to one
-  // lives on in the chronicle forever, so this is a NORMAL outcome and not an
-  // error. Say which it is rather than showing a bare 404.
+  // stays in the chronicle, so this is a normal outcome and not an error.
   if (!r) {
     return (
       <>
-        <LearnLink href="/guide#shadows">Spies, scouts &amp; the shadow war</LearnLink>
+        {learn}
         <Panel title="🗂 No such report">
           <p className="rep-gone">
-            This report is no longer on file. Findings are kept for{" "}
-            <b>{COVERT_LOG_DAYS} days</b> and this one has aged out — the tiding that linked to it
-            outlives the report itself.
+            This report is no longer on file. Scout and spy reports are kept for{" "}
+            <b>{COVERT_LOG_DAYS} days</b> and this one has aged out, or whoever shared it has taken it
+            back. The tiding that linked to it outlives the report itself.
           </p>
           <p style={{ fontSize: 13.5, margin: 0 }}>
             <Link href="/chronicle">← back to the chronicle</Link>
@@ -51,84 +64,82 @@ export default async function CovertReportPage({
     );
   }
 
-  const returned = r.sent - r.intercepted;
+  const suffered = r.side === "suffered";
+  const title = suffered
+    ? `🛡 ${r.opName} — against you`
+    : `${r.arm === "spy" ? "🗡" : "👁"} ${r.opName} — ${r.targetName}`;
+  const info = shared
+    ? `Shared by ${shared.byName}${shared.fromAlly ? ` of ${shared.clanName}, your ally` : ""}. It reads as it was told to them, and says what was true when it was filed. Kept for ${COVERT_LOG_DAYS} days from then.`
+    : suffered
+    ? `What the captain of your watch found, filed as it was told. It names who sent the spies only if one was caught. Kept for ${COVERT_LOG_DAYS} days.`
+    : r.arm === "scout"
+      ? `Filed as your scouts told it. A report is what was true when they looked, and every line can be wrong by the margin printed beside it. Kept for ${COVERT_LOG_DAYS} days.`
+      : `Filed as your spies told it. Kept for ${COVERT_LOG_DAYS} days.`;
 
   return (
     <>
-      <LearnLink href="/guide#shadows">Spies, scouts &amp; the shadow war</LearnLink>
-      <Panel
-        title={`${r.arm === "spy" ? "🗡" : "👁"} ${r.opName} — ${r.targetName}`}
-        info={`Filed exactly as your agents reported it. A scout report is a snapshot of what was true when they looked, not what is true now, so an old report is history rather than intelligence. Kept for ${COVERT_LOG_DAYS} days.`}
-        guide="/guide#shadows"
-      >
-        <dl className="kv rep-head">
-          <dt>When</dt>
-          <dd>
-            {timeAgo({ tick: r.tick }, world.meta)}{" "}
-            <span style={{ color: "var(--ink-soft)" }}>· turn {r.tick.toLocaleString("en-US")}</span>
-          </dd>
-          <dt>Target</dt>
-          <dd>
-            <Link href={`/empire/${r.targetId}`}>{r.targetName}</Link>
-          </dd>
-          <dt>Agents</dt>
-          <dd>
-            {r.sent.toLocaleString("en-US")} sent ·{" "}
-            {r.intercepted > 0 ? (
-              <b style={{ color: "var(--warn)" }}>{r.intercepted.toLocaleString("en-US")} taken</b>
-            ) : (
-              "none lost"
-            )}{" "}
-            · {returned.toLocaleString("en-US")} came home
-          </dd>
-          <dt>Cost</dt>
-          <dd>{r.turnsSpent.toLocaleString("en-US")} spy turns</dd>
-          {(r.resourcesDestroyed ?? 0) > 0 && (
-            <>
-              <dt>Destroyed</dt>
-              <dd>{(r.resourcesDestroyed ?? 0).toLocaleString("en-US")} of goods</dd>
-            </>
-          )}
-          {(r.gearDestroyed ?? 0) > 0 && (
-            <>
-              <dt>Engines wrecked</dt>
-              <dd>{r.gearDestroyed}</dd>
-            </>
-          )}
-        </dl>
-
-        {r.exposed && (
-          <p className="rep-exposed-note">
-            🗡 <b>You were named.</b> Rangers took {r.intercepted} of your agents, so{" "}
-            {r.targetName} knows the hand behind it — and their revenge window opened.
+      <Flash err={err} ok={ok} />
+      {learn}
+      <Panel title={title} info={info} guide={guide}>
+        {shared && (
+          <p className="panel-lede">
+            🤝 Shared by <Link href={`/empire/${shared.byId}`}>{shared.byName}</Link>
+            {shared.fromAlly && <> of <b>{shared.clanName}</b>, your ally</>}. &ldquo;You&rdquo; in this report is
+            them, not you.
           </p>
         )}
-
-        <h4 className="rep-h">The finding</h4>
-        {/* Figures in COLUMNS when the operation returned figures; prose for the
-            ops whose result genuinely is a sentence ("Fires set — burned 4,000
-            wood"), and as the fallback for reports filed before the structured
-            form existed. */}
-        {r.facts && r.facts.length > 0 ? (
-          <table className="tbl rep-full-facts">
-            <tbody>
-              {r.facts.map((f, i) => (
-                <tr key={`${f.label}-${i}`}>
-                  <th scope="row">{f.label}</th>
-                  <td className="num">{f.value}</td>
-                  <td className="rep-fact-note">{f.note ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {r.story ? (
+          <CovertDispatch r={r} when={timeAgo({ tick: r.tick }, world.meta)} />
         ) : (
+          // A report filed before missions were told as letters.
           <p className="rep-prose">{r.detail}</p>
         )}
-
+        {/* Your own mission, and you are in a clan: put it before them. */}
+        {!shared && p.clanId && shareable(r) && (
+          <div className="rep-share">
+            {sharing ? (
+              <>
+                <span>
+                  🤝 Shared with <b>{sharing === "allies" ? "your clan and its allies" : "your clan"}</b>.{" "}
+                  <Link href="/clan/reports">See the clan&rsquo;s reports</Link>
+                </span>
+                <CmdForm name="clanUnshareReport" path={path}>
+                  <input type="hidden" name="reportId" value={r.id} />
+                  <Btn className="btn act-ghost">Unshare</Btn>
+                </CmdForm>
+              </>
+            ) : (
+              <span>Only you can read this.</span>
+            )}
+            {(["clan", "allies"] as const)
+              .filter((w) => w !== sharing)
+              .map((w) => (
+                <CmdForm key={w} name="clanShareReport" path={path}>
+                  <input type="hidden" name="reportId" value={r.id} />
+                  <input type="hidden" name="with" value={w} />
+                  <ReqTip
+                    heading={w === "allies" ? "Share with your clan and its allies" : "Share with your clan only"}
+                    body="A copy is put on the clan's Reports page for as long as the report is kept. It reads to them exactly as it reads to you."
+                    note="You can take it back at any time. If you leave the clan, it goes with you."
+                  >
+                    <Btn className="btn">{w === "allies" ? "Share with clan and allies" : sharing ? "Clan only" : "Share with clan"}</Btn>
+                  </ReqTip>
+                </CmdForm>
+              ))}
+          </div>
+        )}
         <p className="rep-back">
-          <Link href="/chronicle">← back to the chronicle</Link>
-          {" · "}
-          <Link href={`/empire/${r.targetId}`}>{r.targetName}&rsquo;s dossier</Link>
+          {shared ? (
+            <Link href="/clan/reports">← back to the clan&rsquo;s reports</Link>
+          ) : (
+            <Link href="/chronicle">← back to the chronicle</Link>
+          )}
+          {r.targetId && (
+            <>
+              {" · "}
+              <Link href={`/empire/${r.targetId}`}>{r.targetName}&rsquo;s dossier</Link>
+            </>
+          )}
         </p>
       </Panel>
     </>

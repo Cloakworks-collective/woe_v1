@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ResIcon } from "./ResIcon";
+import { ResIcon, type ResKind } from "./ResIcon";
 
 type CostKey = "wood" | "stone" | "ore" | "gold";
 
@@ -20,6 +20,22 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** One thing a click needs: an icon, a label, the amount, and what you hold. */
 export type Req = { icon: ReactNode; label: string; need: number; have: number };
+
+type GoodsCost = { gold: number; wood: number; stone: number; ore: number };
+
+/** One requirement row per resource a price actually asks for — wood, stone,
+ *  ore, then gold — each against what the buyer holds. */
+export function resReqs(cost: GoodsCost, have: GoodsCost): Req[] {
+  const order: [ResKind & keyof GoodsCost, string][] = [
+    ["wood", "Wood"],
+    ["stone", "Stone"],
+    ["ore", "Ore"],
+    ["gold", "Gold"],
+  ];
+  return order
+    .filter(([k]) => (cost[k] ?? 0) > 0)
+    .map(([k, label]) => ({ icon: <ResIcon kind={k} size={16} />, label, need: cost[k], have: have[k] }));
+}
 
 export function ReqTip({
   heading,

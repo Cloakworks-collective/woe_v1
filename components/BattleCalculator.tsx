@@ -186,8 +186,9 @@ function ArmyForm({
             tip="Lifts power AND health together, for regulars only — sellswords always fight at base."
             bullets={[
               `${EXPERIENCE.POINTS_FOR_DOUBLE.toLocaleString("en-US")} experience points is +100%, and nothing caps it above that.`,
-              `A ledger: +${EXPERIENCE.PER_CASUALTY} an enemy casualty, +${EXPERIENCE.ATTACKER_PER_REGULAR} more per REGULAR if you were the attacker.`,
-              `−${EXPERIENCE.PER_REGULAR_LOST} for every regular of your own who falls, and at most ${EXPERIENCE.MAX_PER_BATTLE.toLocaleString("en-US")} awarded in one battle.`,
+              `+${EXPERIENCE.PER_CASUALTY} an enemy casualty, +${EXPERIENCE.ATTACKER_PER_VETERAN} more per veteran regular if you were the attacker.`,
+              `You lose the share of your experience that matches the share of your veterans who fell. One battle pays at most ${Math.round(EXPERIENCE.CAP_SHARE * 100)}% of what you hold, and never less than ${EXPERIENCE.CAP_FLOOR.toLocaleString("en-US")}.`,
+              `Recruits (trained under ${EXPERIENCE.RECRUIT_HOURS} hours ago) get no bonus.`,
               "Punching up pays double or treble; massacring somebody far beneath you costs you points outright.",
             ]}
             guide="/guide#regulars"

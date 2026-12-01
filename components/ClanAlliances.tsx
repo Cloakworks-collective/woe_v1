@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { areAllied, type Clan } from "@/lib/engine";
+import { ALLIANCE, TICKS_PER_HOUR } from "@/lib/constants";
+import { allianceEndsAt, bond, type Clan } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 
 /**
@@ -9,12 +11,10 @@ import type { World } from "@/lib/server/store";
  *
  * It lives on the war page beside the enemies list on purpose: an alliance and a
  * war are the same decision pointed in opposite directions, and both are the
- * Leader's or the Vice's alone (never an officer's — see isHighLeadership).
+ * Leader's or the Vice's alone.
  *
- * The one thing to be honest about in the copy: an alliance does not stop your
- * members attacking theirs. It makes doing so treachery — the pact tears up on
- * both sides and the world chronicle records who did it. Players who expect a
- * pact to be a wall will otherwise discover the truth the expensive way.
+ * An alliance is a wall, not a promise: members of allied clans cannot strike
+ * each other at all, and ending one takes a day to stop binding.
  */
 export function ClanAlliances({
   world,
@@ -28,55 +28,67 @@ export function ClanAlliances({
   canLead: boolean;
   path: string;
 }) {
-  const allies = (clan.friendly ?? [])
+  const tick = world.meta.tickNumber;
+  const bonds = (clan.friendly ?? [])
     .map((id) => world.clans[id])
-    .filter((c): c is Clan => Boolean(c) && areAllied(clan, c));
+    .filter((c): c is Clan => Boolean(c))
+    .map((c) => ({ c, state: bond(clan, c, tick) }))
+    .filter((b) => b.state !== "none");
+  const full = bonds.length >= ALLIANCE.MAX;
 
   const offersIn = (clan.allianceOffers ?? [])
-    .map((o) => ({ offer: o, from: world.clans[o.fromClanId] }))
-    .filter((x): x is { offer: typeof x.offer; from: Clan } => Boolean(x.from));
+    .map((o) => world.clans[o.fromClanId])
+    .filter((c): c is Clan => Boolean(c));
 
-  // Clans we have already written to, so the button can say so rather than
+  // Clans we have already written to, so the form can say so rather than
   // bounce with "your offer already stands".
   const offeredOut = Object.values(world.clans).filter((c) =>
     (c.allianceOffers ?? []).some((o) => o.fromClanId === clan.id),
   );
 
-  const atWarWith = new Set(clan.wars.map((w) => w.clanId));
   const candidates = Object.values(world.clans).filter(
     (c) =>
       c.id !== clan.id &&
-      !atWarWith.has(c.id) &&
-      !allies.some((a) => a.id === c.id) &&
-      !offeredOut.some((o) => o.id === c.id),
+      !clan.wars.some((w) => w.clanId === c.id) &&
+      !bonds.some((b) => b.c.id === c.id) &&
+      !offeredOut.some((o) => o.id === c.id) &&
+      (clan.noAllianceUntilTick?.[c.id] ?? 0) <= tick,
   );
+  const hours = (untilTick: number) => Math.max(1, Math.ceil((untilTick - tick) / TICKS_PER_HOUR));
 
   return (
     <div className="ally-panel">
       <p className="ally-note">
-        An alliance is a <b>promise, not a wall</b>. Your members can still march on theirs — but
-        doing it <b>breaks the pact on both sides at once</b> and the treachery is written into the
-        world chronicle by name, for the rest of the age. Only the <b>Leader or the Vice</b> may
-        offer, accept or end one.
+        Members of allied clans <b>cannot attack or spy on each other</b>. They see each other&apos;s roster
+        as you see your own, can share scout and spy reports, and can send each other aid. A clan may hold{" "}
+        <b>{ALLIANCE.MAX}</b> alliances. Only the <b>Leader or the Vice</b> may offer, accept or end one.
       </p>
 
-      {allies.length > 0 ? (
+      {bonds.length > 0 ? (
         <ul className="ally-list">
-          {allies.map((a) => (
-            <li key={a.id}>
-              <span className="ally-name">🤝 {a.name}</span>
-              <span className="ally-meta">{a.members.length} members</span>
-              {canLead && (
-                <CmdForm name="clanAllyEnd" path={path}>
-                  <input type="hidden" name="clanId" value={a.id} />
-                  <ReqTip
-                    heading={`End the alliance with ${a.name}`}
-                    body="A clean parting: both banners drop the pact and nobody is branded a traitor. Do this BEFORE you fight them — attacking an ally is treachery and goes in the chronicle."
-                    note="Either side's Leader or Vice may end an alliance at any time, with no cooldown."
-                  >
-                    <Btn className="btn btn-no is-small">End alliance</Btn>
-                  </ReqTip>
-                </CmdForm>
+          {bonds.map(({ c, state }) => (
+            <li key={c.id}>
+              <span className="ally-name">
+                🤝 <Link href={`/clan/${c.id}`}>{c.name}</Link>
+              </span>
+              <span className="ally-meta">{c.members.length} members</span>
+              {state === "ending" ? (
+                <span className="ally-meta" style={{ color: "var(--warn)" }}>
+                  ending — binds for {hours(allianceEndsAt(clan, c)!)}h more, nothing is shared
+                </span>
+              ) : (
+                canLead && (
+                  <CmdForm name="clanAllyEnd" path={path}>
+                    <input type="hidden" name="clanId" value={c.id} />
+                    <ReqTip
+                      heading={`End the alliance with ${c.name}`}
+                      body={`Reports and aid stop at once. For ${ALLIANCE.ENDING_HOURS} more hours neither side may strike the other; after that nothing binds you.`}
+                      note="Either side's Leader or Vice may end an alliance at any time. It cannot be called back; it would have to be offered and accepted again."
+                    >
+                      <Btn className="btn btn-no is-small">End alliance</Btn>
+                    </ReqTip>
+                  </CmdForm>
+                )
               )}
             </li>
           ))}
@@ -89,7 +101,7 @@ export function ClanAlliances({
         <div className="ally-block">
           <h4>Offers awaiting your answer</h4>
           <ul className="ally-list">
-            {offersIn.map(({ offer, from }) => (
+            {offersIn.map((from) => (
               <li key={from.id}>
                 <span className="ally-name">✉ {from.name}</span>
                 <span className="ally-meta">{from.members.length} members</span>
@@ -97,7 +109,14 @@ export function ClanAlliances({
                   <>
                     <CmdForm name="clanAllyAccept" path={path}>
                       <input type="hidden" name="clanId" value={from.id} />
-                      <Btn className="btn is-small">Accept</Btn>
+                      <ReqTip
+                        heading={`Ally with ${from.name}`}
+                        body="From this moment your members and theirs cannot strike each other."
+                        note={`Refused if either clan already holds ${ALLIANCE.MAX} alliances, or while a revenge is owed between your members and theirs.`}
+                        disabledReason={full ? `Your clan already holds ${ALLIANCE.MAX} alliances.` : undefined}
+                      >
+                        <Btn className={full ? "btn btn-no is-small" : "btn is-small"} disabled={full}>Accept</Btn>
+                      </ReqTip>
                     </CmdForm>
                     <CmdForm name="clanAllyDecline" path={path}>
                       <input type="hidden" name="clanId" value={from.id} />
@@ -105,9 +124,8 @@ export function ClanAlliances({
                     </CmdForm>
                   </>
                 ) : (
-                  <span className="ally-meta">your leadership must answer this</span>
+                  <span className="ally-meta">your Leader or Vice must answer this</span>
                 )}
-                <span className="ally-meta">offered turn {offer.atTick.toLocaleString("en-US")}</span>
               </li>
             ))}
           </ul>
@@ -132,7 +150,7 @@ export function ClanAlliances({
         <div className="ally-block">
           <h4>Offer an alliance</h4>
           <CmdForm name="clanAllyOffer" path={path}>
-            <select name="clanId" aria-label="Clan to offer an alliance" className="calc-select">
+            <select name="clanId" aria-label="Clan to offer an alliance" className="calc-select" disabled={full}>
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.members.length})
@@ -142,9 +160,10 @@ export function ClanAlliances({
             <ReqTip
               heading="Offer an alliance"
               body="Their Leader or Vice must accept before it takes effect. If they have already offered YOU, this seals it on the spot."
-              note="You cannot ally with a clan you are at war with — make peace first."
+              note={`Not with a clan you are at war with, nor within ${ALLIANCE.AFTER_WAR_DAYS} days of a war between you, nor while a revenge is owed between your members and theirs.`}
+              disabledReason={full ? `Your clan already holds ${ALLIANCE.MAX} alliances. End one first.` : undefined}
             >
-              <Btn className="btn">Send offer</Btn>
+              <Btn className={full ? "btn btn-no" : "btn"} disabled={full}>Send offer</Btn>
             </ReqTip>
           </CmdForm>
         </div>

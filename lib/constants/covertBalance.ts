@@ -1,223 +1,268 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // THE COVERT BALANCE FILE — spies, scouts, and the shadow war.
 //
-// THE MODEL
-// ────────────────────────────────────────────────────────────────────────────
-// Espionage is not a separate system. It runs the SAME strength model as
-// combat — Power, Health, an additive bonus pool, multiplicative delivery:
-//
-//     spyPower   = spies  × basePower × (1 + Σ bonuses) × delivery
-//     scoutPower = scouts × basePower × (1 + Σ bonuses) × delivery
-//     intercepted = f(scoutPower vs spyPower)
-//     survivors  = sent − intercepted        ← survivors do the damage
-//
 // TWO ARMS, ONE BUDGET
-//   · SCOUTS are the whole intelligence arm, plus the ONLY defence against
-//     spies. They work in the open, are never intercepted, and never hunt —
-//     they simply stand between an incoming spy and your storehouses.
-//   · SPIES are the whole destruction arm. They go over the wall. They can be
-//     caught, and being caught names you.
+//   · SCOUTS read a rival from outside the walls. They are never caught. At
+//     home they are the realm's WATCH: the only thing that makes it harder to
+//     scout, and harder and bloodier to spy on.
+//   · SPIES go over the wall to burn, steal and break. They can be caught, and
+//     one caught spy names you.
 //
-// Both draw from ONE pool of spy turns, so every turn spent scouting is a turn
-// not spent sabotaging. And sizing a spy raid means knowing how many scouts
-// stand against it — which costs a scout mission first. The two arms feed and
-// starve each other.
+// Both draw from ONE pool of spy turns, and both work the same way: the ruler
+// picks a mission, how many to send and how many turns to give them.
 //
-// THE LOOP: spies Incite Unrest → a standing watch cuts it short, or turns it
-// back entirely. Spies Assassinate Scouts → which strips the very watch that
-// was doing the cutting. Neither arm is optional.
+//     how many are NEEDED   comes from the size of the realm and its watch;
+//     the TURNS each costs  come from the mission's level;
+//     falling short         costs scouts their certainty and spies their lives.
+//
+// One mission per level of the house that sends it: the Ranger's Lodge for
+// scouts, the Shadow Guild for spies. The rules live in lib/engine/scouting.ts
+// and lib/engine/spying.ts.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import type { Band } from "./battleBalance";
-
 // ─── 1 · THE SPY TURN ECONOMY ───────────────────────────────────────────────
-// A second, scarcer clock. Twice as hard to come by as action turns and capped
-// far lower, so a covert campaign is something you plan rather than spam.
+// A second, scarcer clock than the army's, spent by scouts and spies alike.
 
-/**
- * How long a filed covert report is kept, in days.
- *
- * Long enough that a campaign's worth of intelligence is still readable when
- * you come to act on it, short enough that the log is a working desk rather
- * than an archive — and short enough that it cannot grow without bound on a
- * player who scouts every rival every day for a whole era.
- */
-export const COVERT_LOG_DAYS = 5;
+/** How long a filed scout or spy report is kept, in days — for the ruler who
+ *  sent the mission and for the one it was sent against. */
+export const COVERT_LOG_DAYS = 3;
 
 export const SPY_TURNS = {
   /** Half the action-turn rate: 144/day against the army's 288. */
   PER_GAME_TURN: 1,
   START: 100,
-  /** About a day and a half of banking. A single deep operation can spend it
-   *  all — which is the point. */
+  /** About a day and a half of banking. */
   CAP: 200,
 };
 
-/** Cost is DERIVED from the size of the operation, never set by hand:
- *
- *      turnCost = spiesSent × TURNS_PER_SPY[op]
- *
- *  so an under-funded infiltration cannot happen — you either afford the
- *  agents you are sending or you send fewer. The interesting decision is how
- *  many to commit against the scouts you believe are waiting, not how much to
- *  gamble on shorting the budget. */
+// ─── 2 · THE MISSIONS ───────────────────────────────────────────────────────
+
 /**
- * `level` is the BUILDING level that unlocks the operation — Shadow Guild for
- * spies, Ranger's Lodge for scouts. `field` names the research that MULTIPLIES
- * it, and multiplies it only.
- *
- * It used to be the other way round: the research level was the gate, so a
- * realm that had paid for a Shadow Guild and filled it with knives could not
- * send one anywhere until it had also sunk levels into Tradecraft — an
- * UNRANKED field, bought at the progressive research price, purely to switch
- * on a building it already owned. Two currencies for one permission, and the
- * second of them invisible from the Guild's own page.
- *
- * Buildings gate. Research multiplies. That is the rule everywhere else in the
- * game — the Drill Yard decides whether you may raise a heavy footman and The
- * Art of War decides how hard he hits — and the shadow war is no longer the
- * exception to it.
+ * Twenty missions, ten for each arm, one per level of its house. `level` is
+ * the house level that unlocks the mission, and the multiplier on what each
+ * agent costs in turns (SCOUTING.TURNS_PER_LEVEL, SPYING.TURNS_PER_LEVEL).
  */
 export const COVERT_OPS = {
-  // ── SCOUT operations — overt, never intercepted, no risk of loss ──────────
-  survey_coffers: { arm: "scout", turnsPerAgent: 0.1, scouts: 4, detection: 0, field: "pathfinding", level: 1, name: "Survey the Coffers", desc: "Exact gold and resources, and what sits outside the storehouses" },
-  map_walls: { arm: "scout", turnsPerAgent: 0.15, scouts: 6, detection: 0, field: "pathfinding", level: 1, name: "Map the Walls", desc: "Wall level, integrity, and every defensive counter they have crewed" },
-  map_army: { arm: "scout", turnsPerAgent: 0.15, scouts: 8, detection: 0, field: "pathfinding", level: 2, name: "Map the Army", desc: "Army composition by arm and tier, mercenaries, stamina" },
-  map_siege: { arm: "scout", turnsPerAgent: 0.15, scouts: 10, detection: 0, field: "pathfinding", level: 3, name: "Map the Siege Train", desc: "Their offensive engines — the one thing the ladder never shows" },
-  map_research: { arm: "scout", turnsPerAgent: 0.25, scouts: 16, detection: 0, field: "pathfinding", level: 4, name: "Map the Collegium", desc: "Every research field and level they hold" },
+  // ── SCOUT operations — never caught, and the target is told nothing ───────
+  survey_resources: { arm: "scout", level: 1, name: "Survey Resources", desc: "Food, wood, stone and ore, and how much of each sits outside the storehouses" },
+  survey_gold: { arm: "scout", level: 2, name: "Survey Gold", desc: "Gold in hand and in the vault, and how much a raid could reach" },
+  map_buildings: { arm: "scout", level: 3, name: "Map Civilian Buildings", desc: "The level of every civilian building, and how many Hearthsteads stand" },
+  map_population: { arm: "scout", level: 4, name: "Map Civilian Population", desc: "How many people they have and what work each is put to" },
+  map_army: { arm: "scout", level: 5, name: "Map Army", desc: "Troops by arm and tier, sellswords, stamina, and the scouts on watch" },
+  map_veterancy: { arm: "scout", level: 6, name: "Map Veterancy", desc: "How seasoned their battle line and their engineers are" },
+  map_research: { arm: "scout", level: 7, name: "Map Research", desc: "Every research field and the level they hold" },
+  map_siege: { arm: "scout", level: 8, name: "Map Attacking Siege", desc: "Their offensive engines and the engineers who crew them" },
+  map_defences: { arm: "scout", level: 9, name: "Map Defences", desc: "Wall level and health, and everything on their Battlements" },
+  map_orders: { arm: "scout", level: 10, name: "Map Standing Orders", desc: "All eleven standing orders: four for when they attack, seven for when they are attacked" },
 
-  // ── SPY operations — covert, interceptable, named if caught ───────────────
-  torch_stores: { arm: "spy", turnsPerAgent: 0.28, detection: 1.0, field: "tradecraft", level: 1, name: "Torch the Stores", desc: "Burn what sits outside their storehouses" },
-  steal_resources: { arm: "spy", turnsPerAgent: 0.28, detection: 1.0, field: "tradecraft", level: 2, name: "Steal the Stores", desc: "Carry off what sits outside — less than fire destroys, but it is yours" },
-  sabotage_siege: { arm: "spy", turnsPerAgent: 0.35, detection: 1.2, field: "tradecraft", level: 2, name: "Sabotage the Engines", desc: "Wreck siege engines in the yard, offensive and defensive alike" },
-  sabotage_walls: { arm: "spy", turnsPerAgent: 0.35, detection: 1.2, field: "tradecraft", level: 3, name: "Undermine the Walls", desc: "Weaken the masonry — a scratch beside a bombard, but it costs no engines" },
-  incite_unrest: { arm: "spy", turnsPerAgent: 0.42, detection: 1.4, field: "tradecraft", level: 3, name: "Incite Unrest", desc: "Agitators in the streets: taxes, production and growth all suffer" },
-  sow_doubt: { arm: "spy", turnsPerAgent: 0.42, detection: 1.4, field: "tradecraft", level: 4, name: "Sow Research Doubt", desc: "Whisperers among the scholars — research slows to a crawl" },
-  assassinate_scouts: { arm: "spy", turnsPerAgent: 0.56, detection: 1.8, field: "tradecraft", level: 5, name: "Assassinate the Scouts", desc: "Kill their rangers and blind them to everything. Highly risky" },
-  steal_research: { arm: "spy", turnsPerAgent: 0.7, detection: 2.0, field: "tradecraft", level: 5, name: "Steal the Learning", desc: "Copy a research level for yourself — they lose nothing but the secret" },
+  // ── SPY operations — over the wall; a caught spy names you ────────────────
+  torch_stores: { arm: "spy", level: 1, name: "Torch the Stores", desc: "Burn their food, wood, stone and ore" },
+  steal_resources: { arm: "spy", level: 2, name: "Steal the Stores", desc: "Carry their goods home. Less than fire destroys, but it is yours" },
+  steal_gold: { arm: "spy", level: 3, name: "Steal Gold", desc: "Carry off their gold" },
+  sabotage_walls: { arm: "spy", level: 4, name: "Undermine the Walls", desc: "Weaken the wall, never below half its health" },
+  sabotage_siege: { arm: "spy", level: 5, name: "Sabotage the Siege Train", desc: "Wreck the engines they attack with, the lightest first" },
+  sabotage_battlements: { arm: "spy", level: 6, name: "Sabotage the Battlements", desc: "Wreck the Springalds, Tower Catapults and Hoardings on their wall" },
+  incite_unrest: { arm: "spy", level: 7, name: "Incite Unrest", desc: "Agitators in the streets: taxes and production fall and no settlers come" },
+  sow_doubt: { arm: "spy", level: 8, name: "Sow Research Doubt", desc: "Whisperers among the scholars: research slows to a crawl" },
+  assassinate_scouts: { arm: "spy", level: 9, name: "Assassinate the Scouts", desc: "Kill their scouts, which thins their watch against everything" },
+  steal_research: { arm: "spy", level: 10, name: "Steal the Learning", desc: "Copy one research level you lack. They keep theirs" },
 } as const;
 
 export type CovertOpId = keyof typeof COVERT_OPS;
 
-// ─── 2 · AGENT POWER & HEALTH ───────────────────────────────────────────────
-// Same shared scale as everything else in the game.
+// ─── 3 · SCOUTING ───────────────────────────────────────────────────────────
 
-export const AGENT_POWER = {
-  spy: { power: 10, health: 10 },
-  scout: { power: 10, health: 10 },
+/**
+ * SCOUTING — one rule for every mission.
+ *
+ *     scouts needed = SCOUTS_AT_MOST × population ÷ (population + POP_HALF)
+ *                     × their watch            (1 to 2)
+ *                     − LODGE_RELIEF per level of your Lodge
+ *                     − up to EXTRA_TURNS_RELIEF for turns above the minimum
+ *     minimum turns = scouts sent × TURNS_PER_LEVEL × mission level
+ *                     − RESEARCH_RELIEF per level of your Pathfinding
+ *     reliability   = scouts sent ÷ scouts needed, ± SWING
+ *
+ * The size of the realm sets the scouts, the level of the mission sets
+ * the turns each scout costs, and how much of the need you sent sets how far
+ * the report can be trusted. Scouts needed climbs fast for small realms and
+ * flattens for large ones; it never passes SCOUTS_AT_MOST before their watch.
+ *
+ * The player chooses scouts AND turns. Offer fewer turns than the minimum and
+ * the scouts refuse to go. Offer more and the surplus stands in for scouts.
+ * A report below MIN_RELIABILITY is no report. Refusal and failure cost the
+ * same: WASTED. Nobody is ever caught.
+ */
+export const SCOUTING = {
+  /** The most scouts any realm needs, before their watch. */
+  SCOUTS_AT_MOST: 25,
+  /** The population at which half of that is needed. */
+  POP_HALF: 1500,
+  /** No realm is read by fewer than this. */
+  SCOUTS_AT_LEAST: 2,
+  /** Turns each scout costs, per mission level (1 to 10). */
+  TURNS_PER_LEVEL: 0.25,
+  /** Your Pathfinding takes this off the turns, per level. */
+  RESEARCH_RELIEF: 0.08, // frac/level
+  /** Your Ranger's Lodge takes this off the scouts needed, per level. */
+  LODGE_RELIEF: 0.04, // frac/level
+  /** Lodge levels that count, for relief and for watch: all ten. */
+  LODGE_LEVELS_COUNTED: 10,
+  /** Turns at DOUBLE the minimum cut the scouts needed by this much; turns in
+   *  between cut in proportion, and turns beyond double are not taken. */
+  EXTRA_TURNS_RELIEF: 0.4, // frac
+  /** THEIR watch multiplies the scouts you need. Three parts, added to 1. */
+  WATCH: {
+    /** The most their scouts can add, approached as scouts ÷ (scouts + HALF). */
+    SCOUTS_MAX: 0.5,
+    SCOUTS_HALF: 50,
+    /** Per level of their Ranger's Lodge (LODGE_LEVELS_COUNTED of them). */
+    PER_LODGE_LEVEL: 0.025,
+    /** Per level of their Pathfinding. */
+    PER_RESEARCH_LEVEL: 0.05,
+  },
+  /** Luck: reliability moves up to this many points either way. */
+  SWING: 0.05,
+  /** Below this the scouts bring back nothing worth filing. */
+  MIN_RELIABILITY: 0.6,
+  /** What a refusal or a failed mission costs: this many turns or this share
+   *  of the turns offered, whichever is more. */
+  WASTED: { TURNS: 5, SHARE: 0.5 },
+};
+
+// ─── 4 · SPYING ─────────────────────────────────────────────────────────────
+
+/** One of YOUR OWN spies is worth this many hired ones, at the wall and at the
+ *  work. A party fills from the hired first, so your own go only when you send
+ *  more than you have hired — which is also when they start to be at risk. */
+export const REGULAR_SPY_POWER = 2;
+
+/**
+ * SPYING — one rule for every mission.
+ *
+ *     spies needed  = the realm's size (as for scouts) × their watch (1 to 5)
+ *     minimum turns = spies sent × TURNS_PER_LEVEL × mission level
+ *     power         = hired + REGULAR_SPY_POWER × your own, × patience
+ *     strength      = power ÷ spies needed
+ *
+ *     share caught  = DEATHS.PER_LEVEL × level + DEATHS.SHORTFALL × (1 − strength)
+ *                     ÷ Tradecraft, × patience, × war, × a hunting watch
+ *     work done     = what one spy does (WORK, by Guild level) × Tradecraft
+ *                     × power × strength (at most 1)
+ *
+ * There is no number that MUST be sent. A thin party does a small share of its
+ * work and loses most of its people; a fat one does all of its work for the
+ * mission's base share caught. Turns are the brake on size: every spy costs
+ * turns, and three times the minimum buys a raid in which nobody is caught.
+ */
+export const SPYING = {
+  /** Turns each spy costs, per mission level: double a scout's. */
+  TURNS_PER_LEVEL: 0.5,
+  /** A refusal costs this many turns or this share of the offer, whichever is
+   *  more. They refuse for too few turns, or when more than DEATHS.REFUSE_ABOVE
+   *  of them would be caught. */
+  WASTED: { TURNS: 10, SHARE: 0.5 },
+  /**
+   * PATIENCE — turns above the minimum. Each extra multiple of the minimum adds
+   * POWER to the party and takes DEATHS off the share caught, up to
+   * MAX_MULTIPLE, beyond which turns are not taken. At three times the
+   * minimum: twice the power, and nobody caught.
+   */
+  PATIENCE: { POWER: 0.5, DEATHS: 0.5, MAX_MULTIPLE: 3 },
+  /** Tradecraft adds this to what a spy does, per level, and divides the share
+   *  caught by the same factor: level 5 doubles the work and halves the dead. */
+  TRADECRAFT_PER_LEVEL: 0.2,
+  DEATHS: {
+    /** The share caught at full strength, per mission level. Sending more
+     *  than is needed never takes it lower. */
+    PER_LEVEL: 0.02,
+    /** Added for a party at no strength at all; in proportion in between. */
+    SHORTFALL: 0.8,
+    /** They will not go if more than this share would be caught. */
+    REFUSE_ABOVE: 0.5,
+    /** While a hired spy is in the party, a caught spy is hired this often;
+     *  otherwise one of your own. */
+    HIRED_SHARE: 0.9,
+    /** In a clan war spies are caught this much more often. */
+    WAR: 1.5,
+  },
+  /**
+   * THEIR WATCH multiplies the spies you need, from 1 to MAX. The scouts' part
+   * approaches SCOUTS_MAX as scouts ÷ (scouts + SCOUTS_HALF); the scouts'
+   * standing order (SCOUT_ORDERS) multiplies it by FOCUS on the missions it
+   * names and by OFF_FOCUS on the rest. A watch set to hunt catches HUNT times
+   * as many spies on every mission.
+   */
+  WATCH: {
+    SCOUTS_MAX: 1.75,
+    SCOUTS_HALF: 200,
+    FOCUS: 2,
+    OFF_FOCUS: 0.8,
+    HUNT: 2,
+    PER_LODGE_LEVEL: 0.025,
+    PER_RESEARCH_LEVEL: 0.05,
+    MAX: 5,
+  },
+  /**
+   * WHAT ONE SPY DOES at full strength, before Tradecraft.
+   *
+   * Goods and gold climb steeply with the Guild: FLOOR + STEEP × level². The
+   * rest climb in a straight line from half of TOP at level 0 to TOP at level
+   * 10 (LINE_START).
+   */
+  LINE_START: 0.5,
+  WORK: {
+    torch_stores: { floor: 1250, steep: 62.5 }, // goods burned
+    steal_resources: { floor: 750, steep: 37.5 }, // goods carried off
+    steal_gold: { floor: 2500, steep: 125 }, // gold carried off
+    sabotage_walls: { top: 500 }, // wall health
+    sabotage_siege: { top: 100 }, // engine health
+    sabotage_battlements: { top: 80 }, // engine health: a fifth harder to reach
+    incite_unrest: { top: 1 }, // hours
+    sow_doubt: { top: 1 }, // hours
+    assassinate_scouts: { spiesEach: 3 }, // spies per scout killed, at Guild 10 with full Tradecraft
+    steal_research: { top: 0.05 }, // chance of one level
+  },
+  /** Goods and gold inside a storehouse or the vault take this many times the
+   *  spies that goods outside do, and are touched only once nothing is left
+   *  outside. */
+  BANKED_SPIES: 3,
+  /** Spies cannot bring a wall below this share of its health. */
+  WALL_FLOOR: 0.5,
+  /** A clan war multiplies wall and engine damage by this, and nothing else. */
+  WAR_DAMAGE: 2,
+  /** The most Unrest or Doubt that can be outstanding. */
+  LINGER_HOURS_MAX: 24,
+  /** The most of their scouts one assassination can kill. */
+  ASSASSINATE_MAX: 0.5,
+  /** Stolen research may be at most this share of all the levels you hold. */
+  STOLEN_RESEARCH_MAX: 0.1,
 };
 
 /**
- * What one of YOUR OWN spies is worth against a hired knife — two of them.
- *
- * Note which way round this is written. The sellsword is the baseline and your
- * own people are the multiplier: this RAISES what a regular achieves rather
- * than lowering what a bought man does. That is the whole intent — it is a
- * temptation, not a tax. Nobody is punished for hiring; you are simply shown
- * what your own would have managed.
- *
- * And the temptation has teeth, because the party fills from the HIRED FIRST.
- * A small raid is all bought men whatever you own; putting your own people in
- * it means sending enough to exhaust the hire pool, which is also exactly how
- * you put them at risk. The reward and the danger arrive together.
- *
- * Applies against the watch AND at the work — being better has to mean both.
- * Spies only: rangers stand watch at home, on ground they all know.
+ * THE SCOUTS' STANDING ORDER — what the watch guards hardest. A focus counts
+ * the scouts SPYING.WATCH.FOCUS times over against the missions it names and
+ * SPYING.WATCH.OFF_FOCUS against every other. Hunting names no mission: it
+ * catches more spies on all of them.
  */
-export const REGULAR_SPY_POWER = 2; // × a hired knife's
+export const SCOUT_ORDERS = {
+  balanced: { name: "Balanced", does: "An even watch over everything.", guards: [] },
+  stores: { name: "The stores", does: "Twice the watch on goods and gold, a little less on everything else.", guards: ["torch_stores", "steal_resources", "steal_gold"] },
+  works: { name: "The works", does: "Twice the watch on the wall, the siege train and the Battlements, a little less on everything else.", guards: ["sabotage_walls", "sabotage_siege", "sabotage_battlements"] },
+  people: { name: "The people", does: "Twice the watch against unrest and against spies sent to kill your scouts, a little less on everything else.", guards: ["incite_unrest", "assassinate_scouts"] },
+  research: { name: "The research", does: "Twice the watch on the Collegium, a little less on everything else.", guards: ["sow_doubt", "steal_research"] },
+  hunt: { name: "Hunt spies", does: "Twice as many spies are caught on any mission. The watch itself is a little thinner everywhere.", guards: [] },
+} as const satisfies Record<string, { name: string; does: string; guards: readonly CovertOpId[] }>;
+export type ScoutOrder = keyof typeof SCOUT_ORDERS;
 
-/** Building levels feed the additive pool, like research does. */
-export const GUILD_BONUS_PER_LEVEL = 0.1; // frac/level — Shadow Guild, spies
-export const LODGE_BONUS_PER_LEVEL = 0.1; // frac/level — Rangers Lodge, scouts
+/** Incite Unrest — while it runs, taxes and production fall and no settlers
+ *  come. How long it runs is the spies' work (SPYING.WORK). */
+export const UNREST = { TAX_PENALTY: 0.25, PRODUCTION_PENALTY: 0.25 };
 
-/**
- * Delivery: ±this on covert resolution, rolled independently for each side of
- * every mission. THREE TIMES the battle swing (0.10), because the shadow war is
- * a far chancier business than a shield wall — and because it has to be.
- *
- * Both arms are capped at the same share of population, so worth is roughly
- * `population × (research + buildings)` and two comparable empires sit at
- * PARITY BY CONSTRUCTION. With a narrow swing that made the shield below a
- * deterministic wall between equals: spying would only ever work downhill.
- *
- * At ±30% the rolled ratio at nominal parity lands anywhere in 0.54 … 1.86, so
- * you need to outweigh the other side by about 1.86x before ANY roll is certain
- * — either to be immune or to be sure of landing. Everything between is a
- * gamble, which is where most of the game lives.
- */
-export const COVERT_LUCK_SWING = 0.3; // frac
+/** Sow Research Doubt — while it runs, research is cut by this much. */
+export const RESEARCH_DOUBT = { RESEARCH_PENALTY: 0.5 };
 
-// ─── 3 · INTERCEPTION ───────────────────────────────────────────────────────
-// Scouts do not hunt. They stand watch, and what they catch is decided by
-// weight of numbers on both sides. NO SCOUTS MEANS NO DEFENCE — a realm
-// without rangers is robbed at will.
-
-/**
- * PREPARATION — what buying your agents TIME is worth.
- *
- * The turn cost of an operation is its minimum, not its price. Spend more and
- * the extra buys reconnoitred routes, bribed gatemen and a night chosen rather
- * than taken: it multiplies what the knives are worth when they go over the
- * wall, which decides both whether the watch turns them back and how many come
- * home.
- *
- * Diminishing, and capped. Patience is worth a great deal and then it is worth
- * nothing more — at some point you are simply waiting where you could be
- * working, and the spy-turn budget is the same one the other arm draws from.
- *
- * SPIES ONLY. A scouting party already spends its turns on people, so for
- * rangers the two dials are the same dial.
- */
-export const PREPARATION = {
-  /** Worth gained per extra multiple of the minimum turn cost. */
-  PER_EXTRA_MULTIPLE: 0.5, // frac
-  /** Ceiling on that gain — three times the turns is as prepared as anyone gets. */
-  MAX: 1.0, // frac
-};
-
-/**
- * The nominal interception rate at which your guild master refuses the order.
- *
- * Agents are people. Told to walk into a realm so heavily watched that nine in
- * ten will not come back, they decline, and no turns are spent declining. It is
- * the covert twin of ATTACK_REFUSAL_RATIO, where captains refuse a target far
- * above their weight.
- *
- * Judged on NOMINAL worth with no luck rolled, so the same order always gets
- * the same answer — a refusal that came and went with the dice would be
- * unreadable. And it is the only signal in the game about the size of another
- * realm's watch, which no scout operation reports.
- */
-export const REFUSAL_RATE = 0.6; // frac of the party the watch would lay hands on
-
-/**
- * SLIPPING THROUGH — being laid hands on is not the same as being taken.
- *
- * The watch grabs at whoever it finds and half of them wriggle free. ONE NUMBER
- * FOR EVERYONE: a hand closing on a shoulder in the dark does not first ask who
- * was paying. Your own people are better spies than bought ones — that is what
- * REGULAR_SPY_POWER says — but being better at the work is not the same as
- * being harder to hold once caught, and splitting it gave regulars two separate
- * advantages for one decision.
- *
- * This is the covert twin of DAMAGE_TAKEN, and it is the single largest thing
- * standing between a spy corps and annihilation: without it a heavy watch
- * simply deleted an infiltration.
- */
-export const SLIP_THROUGH = 0.5; // frac, hired and raised alike
-
-export const INTERCEPTION = {
-  /** Fraction intercepted at parity of power, before the op's detection
-   *  multiplier. Scales with the strength ratio and is capped below 1 so a
-   *  determined infiltration always lands something. */
-  AT_PARITY: 0.4, // frac
-  MAX: 0.9, // frac
-  /** Any interception at all reveals the hand behind it and opens the revenge
-   *  window. A clean run stays anonymous — that is the whole prize. */
-  NAMES_ATTACKER: true,
-};
-
-// ─── 4 · RECRUITMENT CAPS ───────────────────────────────────────────────────
+// ─── 5 · RECRUITMENT CAPS ───────────────────────────────────────────────────
 
 /**
  * HOW MANY OF YOUR OWN PEOPLE MAY BE SOMETHING OTHER THAN A SOLDIER OR A FARMER.
@@ -273,117 +318,3 @@ export const ENGINEER_CAP = 0.05; // engineers per regular footman, archer or ho
  * repairs and losses.
  */
 export const SIEGE_STOCK_RATIO = 2; // × what your crews can man
-
-// ─── 5 · MISSION EFFECTS ────────────────────────────────────────────────────
-// All scale with the AGENTS WHO GOT THROUGH, never with the number sent.
-
-/**
- * CLAN WAR multiplies what a successful operation does — applied to the FINAL
- * magnitude, after each op's per-mission cap, so it bites even where the cap
- * already binds. Doubling agent counts instead would do nothing at the cap.
- *
- * Duration ops (Incite Unrest, Sow Doubt) double their duration rather than
- * their size, which is the only sensible reading of "twice the damage" for an
- * effect measured in days.
- *
- * It applies to SABOTAGE only. Intelligence-gathering is unaffected — a map of
- * their army is a map of their army whether or not a war is on.
- */
-export const COVERT_WAR_MULTIPLIER = 2;
-
-export const COVERT_EFFECTS = {
-  /** Siege engines wrecked per surviving spy. */
-  SABOTAGE_PER_SPY: 0.5,
-  /** Wall health destroyed per surviving spy, as a fraction of the wall's
-   *  full health. Deliberately tiny: undermining must never compete with a
-   *  trebuchet, or the entire siege economy is pointless. */
-  UNDERMINE_PER_SPY: 0.002, // frac of wall HP
-  UNDERMINE_CAP: 0.1, // frac per mission
-  /** Goods burned per surviving spy, and the cap per mission. */
-  TORCH_PCT_PER_SPY: 0.01,
-  TORCH_CAP: 0.25,
-  /** Theft takes less than fire destroys — it has to be carried out. */
-  STEAL_PCT_PER_SPY: 0.006,
-  STEAL_CAP: 0.15,
-  /** Regular scouts killed per surviving spy. Excess merc scouts are paid off
-   *  afterwards to restore the cap ratio, and the victim's scout veterancy
-   *  falls with the dead. */
-  ASSASSINATE_PER_SPY: 0.3,
-  /** Research theft COPIES a level — the victim keeps theirs and loses only
-   *  the secret. Capped per era so it can never replace doing the work. */
-  STEAL_RESEARCH_LEVELS_PER_ERA: 5,
-  /**
-   * Surviving spies that buy the FULL duration of a lingering effect — unrest
-   * or doubt. Below it the effect is proportionally shorter.
-   *
-   * It used to be flat: one spy through the wall and a hundred bought exactly
-   * the same day of ruin, which made sizing an infiltration pointless.
-   */
-  INFILTRATION_SCALE: 50, // survivors
-  /**
-   * …and the shortest an effect can run once it HAS landed, as a fraction of
-   * its base. Without a floor a defender who is only just outmatched takes
-   * fourteen minutes of unrest — an alarm in the inbox and nothing wrong by the
-   * time they look, which reads as a bug rather than a near-miss. With one
-   * there are only two outcomes and both are legible: it bounced, or you felt
-   * it.
-   */
-  MIN_DURATION_FRACTION: 0.1, // frac of base — 24h base gives ~2.4h
-};
-
-/** Incite Unrest — taxes, production and growth all suffer until it lapses.
- *  HOURS is the ceiling, not the answer: how long it actually runs is decided
- *  by how many knives got through and how heavy the watch was (lingerTicks). */
-export const UNREST = { HOURS: 24, TAX_PENALTY: 0.25, PRODUCTION_PENALTY: 0.25 };
-
-/** Sow Research Doubt — the scholars lose their thread. Same ceiling-not-answer
- *  rule as UNREST above, and rangers are why a research empire keeps a watch. */
-export const RESEARCH_DOUBT = { HOURS: 24, RESEARCH_PENALTY: 0.5 };
-
-/**
- * SCOUT MISSIONS — how many rangers a look actually takes.
- *
- *     needed = op.scouts × (1 + their population ÷ POP_SCALE) ÷ Pathfinding
- *     cost   = rangers sent × TURNS_PER_SCOUT
- *     fill   = rangers sent ÷ needed
- *
- * Scouting used to be flat: one ranger returned the identical exact report that
- * five hundred would, so sending more was strictly worse and there was no such
- * thing as sending too few. Now the size of the realm you are looking at
- * decides the price — mapping a giant is a real expedition, mapping a neighbour
- * is an afternoon — and how well you fund it decides how sharp the answer is.
- *
- * NOBODY IS EVER CAUGHT. Rangers work in the open; the cost of coming up short
- * is a vaguer answer, never a funeral. Below MIN_FILL they simply cannot finish
- * and come home with nothing but the bill.
- */
-export const SCOUT_MISSION = {
-  /** Turns each ranger costs, whatever the mission. The "extra turns" a deeper
-   *  look demands come from needing more people, not a second rate. */
-  TURNS_PER_SCOUT: 2,
-  /** Population that doubles a mission's requirement. */
-  POP_SCALE: 5000,
-  /** Pathfinding cuts the requirement by this much per level — the one thing
-   *  that makes the field honest on offence as well as defence. */
-  PATHFINDING_RELIEF: 0.1, // frac/level
-  /** Below this share of the requirement the mission cannot be completed. */
-  MIN_FILL: 0.25, // frac
-};
-
-/**
- * How wide a range gets when a mission is barely manned — the half-width at
- * fill 0, as a fraction of the true figure. Every number narrows toward the
- * truth as `fill` climbs, and reads exactly at fill 1.
- *
- * The range is NOT centred on the truth. A centred range would let anyone read
- * the midpoint and have perfect intelligence for half the rangers, which is the
- * whole thing this is meant to stop; the true figure sits somewhere inside at a
- * position you cannot know.
- */
-export const RECON_FUZZ = 0.5; // frac
-
-// ─── 6 · COVERT EXPERIENCE ──────────────────────────────────────────────────
-// Spies and scouts each keep their own veterancy, on the same terms as troops:
-// earned by working, lost with the REGULARS who die or are dismissed. Hired
-// agents neither earn it nor cost it.
-

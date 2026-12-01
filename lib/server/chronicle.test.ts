@@ -3,7 +3,7 @@ import { eraReset, seedWorld } from "./world";
 import { pushInbox } from "./store";
 
 describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
-  it("records only attacks, spy ops, and crown-clock tidings — nothing else", () => {
+  it("records only attacks, spy ops, crown-clock tidings and what stands between clans — nothing else", () => {
     const w = seedWorld();
     w.inbox = {};
     // Kept:
@@ -13,16 +13,17 @@ describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
     pushInbox(w, "p", { type: "spiesCaught", attackerName: "X", executed: 3, op: "torch_stores" });
     pushInbox(w, "p", { type: "sabotaged", detail: "…" });
     pushInbox(w, "p", { type: "crownClock", scope: "overlord", gained: true, who: "P" });
+    pushInbox(w, "p", { type: "clanWar", detail: "war declared" });
     // Dropped:
     pushInbox(w, "p", { type: "researchComplete", field: "masonry", level: 2 });
     pushInbox(w, "p", { type: "buildComplete", building: "granary", level: 3 });
     pushInbox(w, "p", { type: "marketSale", resource: "wood", amount: 100, goldNet: 500 });
     pushInbox(w, "p", { type: "dailyRecruitment", arrived: 10, turnedAway: 0 });
-    pushInbox(w, "p", { type: "clanEvent", detail: "war declared" });
+    pushInbox(w, "p", { type: "clanEvent", detail: "someone joined" });
 
     const kinds = (w.inbox["p"] ?? []).map((i) => i.event.type).sort();
     expect(kinds).toEqual(
-      ["attacked", "battleResult", "crownClock", "sabotaged", "spiesCaught", "spyReport"].sort(),
+      ["attacked", "battleResult", "clanWar", "crownClock", "sabotaged", "spiesCaught", "spyReport"].sort(),
     );
   });
 });

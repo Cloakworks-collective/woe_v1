@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARMY_FLOORS, WONDER_MAX_LEVEL } from "../constants";
+import { ARMY_FLOORS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "../constants";
 import { newClan, newEmpire } from "../engine";
 import { seedWorld, updateCrown } from "./world";
 import type { World } from "./store";
@@ -22,6 +22,7 @@ function worldWithClan(regulars: number, wonderLevel: number): World {
 }
 
 const accruing = (w: World) => {
+  updateCrown(w, 0);
   updateCrown(w, 1_000);
   return w.meta.clanAccruing?.id ?? null;
 };
@@ -37,6 +38,23 @@ describe("the clan victory clock", () => {
   it("starts once the Wonder is finished and the army floor is met", () => {
     const w = worldWithClan(ARMY_FLOORS.CLAN + 100, WONDER_MAX_LEVEL);
     expect(accruing(w)).toBe("c1");
+  });
+
+  it("stops when the Wonder is cracked below 70%, and resumes when it is mended", () => {
+    const w = worldWithClan(ARMY_FLOORS.CLAN + 100, WONDER_MAX_LEVEL);
+    expect(accruing(w)).toBe("c1");
+    w.clans.c1.buildings.integrity.wonder = WONDER_CLOCK_MIN_HEALTH - 0.05;
+    updateCrown(w, 2_000);
+    expect(w.meta.clanAccruing?.id ?? null).toBeNull();
+    // What was earned up to that moment is kept: the clock pauses, it does
+    // not reset.
+    expect(w.meta.clanClocksMs.c1).toBe(2_000);
+    updateCrown(w, 9_000);
+    expect(w.meta.clanClocksMs.c1).toBe(2_000); // nothing earned while cracked
+    w.clans.c1.buildings.integrity.wonder = WONDER_CLOCK_MIN_HEALTH;
+    updateCrown(w, 10_000);
+    expect(w.meta.clanAccruing?.id).toBe("c1");
+    expect(w.meta.clanClocksMs.c1).toBe(2_000);
   });
 
   it("still needs the army — a Wonder alone is not enough", () => {

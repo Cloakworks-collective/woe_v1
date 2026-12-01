@@ -380,32 +380,6 @@ h3 {
   box-shadow: 0 1px 2px rgba(40, 24, 6, 0.18);
 }
 
-/* Clan banner beside a combatant's name in the World News feed. */
-.clan-tag {
-  font: italic 12.5px Georgia, serif;
-  color: var(--ink-soft);
-}
-
-/* "clan war" flag on a battle row. */
-.chron-badge {
-  display: inline-block;
-  margin-left: 6px;
-  font: 700 11px Verdana, sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  background: #b3441f;
-  color: #fff;
-  padding: 1px 6px;
-  border-radius: 3px;
-  vertical-align: middle;
-}
-
-/* Muted losses/damage summary trailing a battle line. */
-.chron-sub {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
 .chron-row.tone-war {
   border-left-color: #b3441f;
   background: color-mix(in srgb, #b3441f 12%, var(--panel-alt));
@@ -491,50 +465,14 @@ h3 {
   font-style: italic;
 }
 
-.elder-victor {
-  margin-left: auto;
-  font: 700 14px var(--font-heading, Georgia), Georgia, serif;
-  color: var(--green-dark);
-}
-
 .elder-lore {
   font: italic 14.5px/1.6 Georgia, serif;
   margin: 0 0 8px;
 }
 
-.elder-crown,
-.elder-banners {
+.elder-crown {
   font-size: 14px;
   margin: 0 0 4px;
-}
-
-.elder-block {
-  margin-top: 8px;
-}
-
-.elder-block-head {
-  font: 700 13.5px var(--font-heading, Georgia), Georgia, serif;
-  color: var(--heading);
-  border-bottom: 1px solid var(--border-light);
-  padding-bottom: 2px;
-  margin-bottom: 4px;
-}
-
-.elder-champs,
-.elder-deeds {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.elder-champs li,
-.elder-deeds li {
-  margin-bottom: 2px;
-}
-
-.elder-champs b {
-  color: var(--heading);
 }
 
 /* Elder-age era groupings. */
@@ -573,12 +511,6 @@ h3 {
   font: italic 14px Georgia, serif;
   color: var(--ink-soft);
   padding: 4px 0 8px;
-}
-
-.elder-tomes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* Full leaderboard tables inside a tome. */
@@ -699,18 +631,6 @@ h3 {
   margin: 14px auto;
   padding: 0 12px;
   align-items: flex-start;
-}
-
-.nav a .nav-desc {
-  display: block;
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--ink-soft);
-  margin-top: 1px;
-}
-
-.nav a.active .nav-desc {
-  color: var(--wood);
 }
 
 /* Link-tabs (buildings, forum) */
@@ -924,8 +844,7 @@ select:focus-visible {
    (PixelLab woe-panel-frame button plate), 9-sliced to whatever size it needs. */
 .bcard-art,
 .corps-art,
-.guide-illo,
-.portrait-frame {
+.guide-illo {
   border-style: solid;
   border-width: 6px;
   border-image: url("/art/ui/slot.png") 6 fill / 6px round;
@@ -1007,18 +926,6 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-/* Train / discharge / hire forms — a labelled block per action. */
-.troop-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-}
-.troop-form-block {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
 .troop-form-label {
   font-size: 12px;
   font-weight: 700;
@@ -1093,12 +1000,6 @@ select:focus-visible {
   margin-top: 6px;
   font-size: 12.5px;
   color: var(--neg);
-}
-
-.bcard-zenith {
-  font: italic 14px Georgia, serif;
-  color: var(--ink-soft);
-  align-self: center;
 }
 
 /* A gold "ZENITH" badge for a fully-built (max-level) building. */
@@ -1513,18 +1414,6 @@ select:focus-visible {
   text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.stub {
-  text-align: center;
-  padding: 48px 20px;
-  font: italic 17.5px Georgia, serif;
-  color: var(--ink-soft);
-}
-
-.stub .sigil {
-  font-size: 43px;
-  margin-bottom: 10px;
 }
 
 .footer {
@@ -2436,15 +2325,7 @@ a.repair-hint:hover {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 40%, transparent); }
   50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 0%, transparent), 0 0 6px 1px color-mix(in srgb, var(--warn) 35%, transparent); }
 }
-.bare-line {
-  font-size: 13.5px;
-  color: var(--warn);
-  font-weight: 700;
-  margin: 0 0 8px;
-}
-.bare-line .bare-badge {
-  margin-left: 0;
-}
+
 /* Census rows are tight — keep the badge from stretching them. */
 .census-label .bare-badge {
   margin-left: 5px;
@@ -2969,31 +2850,6 @@ a.repair-hint:hover {
   gap: 10px;
   margin-bottom: 10px;
 }
-.council-card {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  padding: 8px;
-  background: var(--panel-alt);
-  border: 1px solid var(--border-light);
-  border-radius: 5px;
-}
-.council-card .portrait-frame {
-  margin: 0;
-  flex: none;
-}
-
-/* Clan crest header. */
-.crest-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.crest-head .portrait-frame {
-  margin: 0;
-  flex: none;
-}
 
 /* ── Theme toggle (top bar) ───────────────────────────────── */
 
@@ -3366,26 +3222,6 @@ a.repair-hint:hover {
   color: var(--ink-soft);
 }
 
-/* ── Portrait / image framing ─────────────────────────────── */
-
-/* A framed pixel-art portrait that floats beside body text with breathing room. */
-.portrait-frame {
-  float: right;
-  padding: 4px;
-  margin: 2px 2px 14px 18px;
-  line-height: 0;
-}
-
-.portrait-frame .cap {
-  display: block;
-  text-align: center;
-  font: 700 12px Verdana, sans-serif;
-  color: var(--ink-soft);
-  letter-spacing: 0.4px;
-  margin-top: 5px;
-  line-height: 1.2;
-}
-
 /* ── The Throne header (dashboard ruler panel) ────────────── */
 
 .throne {
@@ -3713,12 +3549,6 @@ a.repair-hint:hover {
   text-transform: none;
 }
 
-.vt-intro {
-  font-size: 14px;
-  color: var(--ink-soft);
-  margin-bottom: 10px;
-}
-
 .vt-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3927,39 +3757,6 @@ a.repair-hint:hover {
   line-height: 1.5;
 }
 
-.rtier-ladder {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.rtier {
-  flex: 1;
-  min-width: 96px;
-  border: 1px solid var(--border-light);
-  padding: 5px 8px;
-  text-align: center;
-}
-
-.rtier.on {
-  background: var(--panel-alt);
-  border-color: var(--green);
-}
-
-.rtier.off {
-  opacity: 0.6;
-}
-
-.rtier-lvl {
-  font: 700 13.5px Verdana, sans-serif;
-  color: var(--heading);
-}
-
-.rtier-need {
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
 /* Branches. */
 .rtree {
   position: relative;
@@ -3989,8 +3786,6 @@ a.repair-hint:hover {
    inset ~15% from each edge runs cleanly under the outer branch drop-lines. */
 /* The horizontal rail is gone with the three-column layout — a rail joining
    stacked full-width sections joins nothing. */
-
-
 
 .rtree-branch {
   position: relative;
@@ -4147,11 +3942,6 @@ a.repair-hint:hover {
   margin-top: 2px;
 }
 
-.rnode-gate {
-  color: var(--warn);
-  font-weight: 700;
-}
-
 .rnode-eta {
   font-size: 12.5px;
   font-weight: 700;
@@ -4170,54 +3960,6 @@ a.repair-hint:hover {
 .rnode-laboring {
   font-size: 13px;
   color: var(--green-dark);
-}
-
-/* ── Loading skeleton (app/(game)/loading.tsx) ─────────────── */
-
-.skel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.skel-panel {
-  background: var(--panel);
-  border: 2px solid var(--border);
-  box-shadow:
-    inset 0 0 0 1px var(--panel-inset),
-    0 2px 5px rgba(20, 12, 4, 0.35);
-}
-
-.skel-head {
-  height: 28px;
-  background: var(--panelhead-grad);
-  border-bottom: 2px solid var(--border);
-}
-
-.skel-body {
-  padding: 14px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.skel-line {
-  height: 13px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--border-light) 25%, var(--panel-inset) 45%, var(--border-light) 65%);
-  background-size: 220% 100%;
-  animation: skel-shimmer 1.1s ease-in-out infinite;
-}
-
-.skel-line.w60 { width: 60%; }
-.skel-line.w75 { width: 75%; }
-.skel-line.w80 { width: 80%; }
-.skel-line.w85 { width: 85%; }
-.skel-line.w90 { width: 90%; }
-
-@keyframes skel-shimmer {
-  from { background-position: 120% 0; }
-  to { background-position: -100% 0; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -4764,70 +4506,6 @@ a.repair-hint:hover {
   opacity: 0.6;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
-   New-regent onboarding — the Welcome proclamation, the Regent's Charges
-   checklist, and the spotlight Tour. In the council/parchment voice; text is
-   dark ink on parchment throughout for full legibility.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/* ── The welcome proclamation ─────────────────────────────────────────────*/
-.welcome-scroll {
-  position: relative;
-  text-align: center;
-  padding: 22px 26px 20px;
-  background: linear-gradient(#f9efd6, #efdfb4);
-  border: 2px solid var(--border);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 250, 230, 0.55),
-    inset 0 0 44px rgba(180, 140, 70, 0.16),
-    0 6px 20px rgba(30, 18, 4, 0.3);
-}
-.welcome-seal {
-  font-size: 34.5px;
-  line-height: 1;
-  color: #b9832b;
-}
-.welcome-hail {
-  margin: 4px 0 6px;
-  font: 700 clamp(21.5px, 3vw, 27px) var(--font-heading, Georgia), Georgia, serif;
-  color: #5a3b1c;
-  letter-spacing: 0.02em;
-}
-.welcome-lead {
-  max-width: 640px;
-  margin: 0 auto 6px;
-  font-size: 16px;
-  line-height: 1.55;
-  color: #3d2b12;
-}
-.welcome-body {
-  max-width: 620px;
-  margin: 0 auto 14px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: #6b5636;
-}
-.welcome-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.welcome-waive {
-  background: none;
-  border: 1px solid var(--border);
-  color: #6b5636;
-  font: 700 13px Verdana, sans-serif;
-  padding: 7px 15px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-.welcome-waive:hover {
-  background: var(--panel-alt);
-  color: var(--heading);
-}
-
 /* ── The Regent's Charges ─────────────────────────────────────────────────*/
 .charges > h3 {
   display: flex;
@@ -5039,12 +4717,6 @@ a.repair-hint:hover {
 .md th, .md td { border: 1px solid var(--flat-line); padding: 4px 9px; text-align: left; }
 .md th { background: rgba(0, 0, 0, 0.14); }
 .md hr { border: 0; border-top: 1px solid var(--flat-line); margin: 14px 0; }
-.md-help code {
-  font-size: 0.95em;
-  background: rgba(0, 0, 0, 0.14);
-  padding: 0 4px;
-  border-radius: 3px;
-}
 
 /* The Collegium's standing offer, under the Charges on the Command View. */
 .collegium-lede {
@@ -5437,9 +5109,6 @@ a.repair-hint:hover {
 .census-foot b {
   color: var(--heading);
   font-variant-numeric: tabular-nums;
-}
-.census-foot-note {
-  font-style: italic;
 }
 
 /* ── Online presence on ladders & rosters (rankings, clan views) ──────────*/
@@ -5951,9 +5620,8 @@ a.repair-hint:hover {
    `.btn-no` paints the red plaque to mean "you can't" — but the army's live
    Strike button is red too, so inside a war writ the two states were the same
    object and a blocked strike looked ready to send.
-   Keyed on [disabled] alone, NOT on `.btn-no`: the treachery button in
-   AllyStrikeDialog wears `.btn-no` while being perfectly live, and it is
-   supposed to look like a warning. */
+   Keyed on [disabled] alone, NOT on `.btn-no`: a live button that carries a
+   warning (breaking a truce) wears `.btn-no` and is supposed to look like one. */
 .act-menu .btn.act-go[disabled] {
   border-image-source: url("/art/ui/btn-grey.png");
   color: #f4efe4;
@@ -6134,32 +5802,6 @@ summary.btn.act-ghost {
   text-align: center;
   line-height: 1.15;
   color: var(--ink-soft);
-}
-
-/* ── The isometric village scene on the Command dashboard ────────────────*/
-
-.vill {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  min-height: 320px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  /* Grass tuned to the sprites' own base tiles so each building's footprint
-     blends into the meadow instead of reading as a floating tile. */
-  background:
-    radial-gradient(65% 50% at 50% 44%, rgba(236, 222, 150, 0.28), transparent 62%),
-    radial-gradient(130% 100% at 50% 22%, #aecb5e, #9cbd50 55%, #85a742 100%);
-  box-shadow: inset 0 0 60px rgba(40, 55, 16, 0.22);
-}
-.vill-b {
-  position: absolute;
-  transform: translate(-50%, -55%);
-  line-height: 0;
-}
-.vill-b img {
-  filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.32));
 }
 
 /* ── The (legacy) flat settlement view ───────────────────────────────────*/
@@ -6574,9 +6216,7 @@ summary.btn.act-ghost {
   color: var(--ink-soft);
   font-weight: 400;
 }
-.clanwork-info {
-  flex: 0 0 auto;
-}
+
 .clanwork-effect {
   margin: 0;
   font-size: 13px;
@@ -6594,6 +6234,36 @@ summary.btn.act-ghost {
 }
 .clanchat-line {
   margin-bottom: 6px;
+}
+/* The pin control sits at the end of a message's byline and stays quiet until
+   the line is hovered or the control itself is focused. */
+.clanchat-pin-form {
+  margin-left: 8px;
+  opacity: 0.45;
+}
+.clanchat-line:hover .clanchat-pin-form,
+.clanchat-pin-form:focus-within {
+  opacity: 1;
+}
+/* Pinned notices: above the talk, and plainly not part of it. */
+.clanchat-pins {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.clanchat-pin {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--coin);
+  background: var(--panel-alt, var(--input-bg));
+  padding: 7px 9px;
+  font-size: 14.5px;
+}
+.clanchat-pin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
 }
 .clanwork-topup {
   font-size: 12.5px;
@@ -7075,14 +6745,6 @@ summary.btn.act-ghost {
 }
 .rstat-chip-rate { color: var(--pos); }
 
-/* Idle — scholars ready, a gentle glow + a bobbing "look below" arrow */
-.rstat-glow {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(120, 170, 220, 0.4), transparent 70%);
-  animation: rstat-aura 3s ease-in-out infinite;
-}
 .rstat-hint { font-size: 13.5px; color: var(--ink-soft); margin-top: 3px; }
 .rstat-arrow {
   display: inline-block;
@@ -7129,9 +6791,9 @@ summary.btn.act-ghost {
   .rstat-side { flex-direction: row; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rstat-aura, .rstat-spark, .rstat-glow, .rstat-arrow, .rstat-z, .rstat-bar i::after { animation: none; }
+  .rstat-aura, .rstat-spark, .rstat-arrow, .rstat-z, .rstat-bar i::after { animation: none; }
   .rstat-spark, .rstat-z { display: none; }
-  .rstat-aura, .rstat-glow { opacity: 0.6; }
+  .rstat-aura { opacity: 0.6; }
 }
 
 /* Clan tab strip — the Rankings tabs plus a small count badge. The badge is
@@ -7199,8 +6861,7 @@ summary.btn.act-ghost {
 }
 :root[data-theme="dark"] .bcard-art,
 :root[data-theme="dark"] .corps-art,
-:root[data-theme="dark"] .guide-illo,
-:root[data-theme="dark"] .portrait-frame {
+:root[data-theme="dark"] .guide-illo {
   border-image-source: url("/art/ui/slot-dark.png");
 }
 :root[data-theme="dark"] .race-avatar,
@@ -7215,38 +6876,6 @@ summary.btn.act-ghost {
 }
 :root[data-theme="dark"] .rule {
   border-image-source: url("/art/ui/rule-dark.png");
-}
-
-/* ── Crown Chamber: the ledger's filter bar ───────────────────────────────── */
-.admin-filter {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-.admin-filter input {
-  font: 14px Verdana, sans-serif;
-  padding: 5px 8px;
-  min-width: 240px;
-}
-.admin-filter-chips {
-  display: inline-flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-.admin-filter-chips .chip {
-  text-decoration: none;
-}
-/* The chosen filter wears the green enamel the picked pills use. */
-.admin-filter-chips .chip-on {
-  border-image-source: url("/art/ui/btn-green.png");
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-:root[data-theme="dark"] .admin-filter-chips .chip-on {
-  border-image-source: url("/art/ui/btn-green.png");
 }
 
 /* The Chamber's room tabs — the same carved plaques the game's tabs use. */
@@ -8363,21 +7992,6 @@ body {
 .magic-key[open] > summary::before {
   content: "▾ ";
 }
-.magic-key.is-fresh {
-  border-color: var(--coin);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--coin) 35%, transparent);
-}
-.magic-key-box {
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px 10px;
-  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  border: 1px solid var(--flat-line);
-  border-radius: 6px;
-  background: var(--parchment);
-  color: inherit;
-  overflow-x: auto;
-}
 
 .flat-card > h2,
 .flat-card > h3 {
@@ -9060,14 +8674,7 @@ tr:target > td {
 .comms-line { margin-bottom: 8px; }
 .comms-line:last-child { margin-bottom: 0; }
 .comms-when { color: var(--border); font-size: 12.5px; }
-.comms-pick {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-.comms-pick-label { font-size: 13.5px; font-weight: 700; }
+
 .comms-with { font-size: 14px; margin: 0 0 6px; }
 .comms-empty { font-size: 14px; font-style: italic; color: var(--ink-soft); margin: 0; }
 /* People write letters in paragraphs — the newlines they typed have to survive
@@ -9596,34 +9203,11 @@ tr:target > td {
   margin-bottom: 7px;
 }
 
-/* Ordering a blow against an ALLY. The pact never blocks the strike, so the
-   control must carry the weight the rule does not: this is the one attack in the
-   game that writes your name into the world chronicle. */
-.ally-strike {
-  display: grid;
-  gap: 7px;
-}
-.ally-strike-warn {
-  font-size: 12.5px;
-  line-height: 1.45;
+/* A blow that would break a truce: the hint, in the colour of a warning. */
+.act-truce {
   color: var(--neg);
-  background: color-mix(in srgb, var(--red) 12%, transparent);
   border-left: 3px solid var(--red);
-  padding: 6px 8px;
-}
-.ally-strike-pick {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-/* `.act-select` is width:100% for the writ's stacked forms; beside a label in
-   a flex row it has to take the slack instead, or it resolves 100% against
-   the row and pushes past the sheet. */
-.ally-strike-pick .act-select {
-  flex: 1;
-  width: auto;
-  min-width: 0;
+  padding-left: 7px;
 }
 
 /* Alliances, on the clan war page beside the enemies list. */
@@ -9722,6 +9306,80 @@ tr:target > td {
 .order-choice-name { font-weight: 700; font-size: 14px; color: var(--heading); }
 .order-choice.on .order-choice-name { color: var(--pos); }
 .order-choice-does { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+
+/* A standing order that is a LIST the ruler arranges (RankedOrder): rows that
+   drag, with arrows for touch and keyboard. Held, the whole list greys out. */
+.rank-hold {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.rank-hold input { width: 18px; height: 18px; flex: none; accent-color: var(--heading); }
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rank-item {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px 6px 10px;
+  background: var(--parchment);
+  border: 1px solid var(--border);
+  cursor: grab;
+}
+.rank-item:hover { border-color: var(--heading); }
+.rank-item.is-dragging { opacity: 0.45; border-style: dashed; }
+.rank-grip { color: var(--ink-soft); font-size: 15px; }
+.rank-place {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--heading);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.rank-text { display: grid; gap: 1px; min-width: 0; }
+.rank-name { font-weight: 700; font-size: 14px; color: var(--heading); }
+.rank-does { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.rank-arrows { display: flex; gap: 4px; }
+.rank-arrows button {
+  width: 36px;
+  height: 36px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.rank-arrows button:hover:not(:disabled) { border-color: var(--heading); }
+.rank-arrows button:disabled { opacity: 0.35; cursor: default; }
+.rank-list.is-held,
+.order-choices.is-held { opacity: 0.45; filter: grayscale(1); pointer-events: none; }
+.rank-list.is-held .rank-item { cursor: default; }
+.rank-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+.rank-reset {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--heading);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 /* The Battlements: three kinds of thing on one wall, each under its own head. */
 .battlement-group { margin-top: 14px; }
@@ -9894,27 +9552,8 @@ tr:target > td {
   .rstat-emblem.rstat-warn { animation: none; }
 }
 
-/* ── The intelligence desk ────────────────────────────────────────────────
-   Scout and spy reports, in one table because they share one budget of spy
-   turns. Every row carries what it cost, so the trade between watching and
-   sabotaging is visible in the same place you read the results. */
-/* A run where you were caught. The whole point of the shadow war is going
-   unseen, so the rows where you did not are the ones worth spotting. */
-.rep-named {
-  color: var(--warn);
-  font-weight: 700;
-}
-
-/* The report body proper: figures in columns. A survey of the coffers is nine
-   numbers, and as a sentence it is a 200-character run of parenthesised asides
-   that nobody reads twice. */
-.rep-fact-note {
-  color: var(--ink-soft);
-  font-size: 11.5px;
-  padding-left: 8px !important;
-}
-/* The row a chronicle link named. Marks it without moving anything. */
-/* A chronicle link to a report that has since aged out of the window. */
+/* ── Scout, spy and battle report pages ───────────────────────────────────
+   A chronicle link to a report that has since aged out of the window. */
 .rep-gone {
   font-size: 13px;
   margin: 0 0 8px;
@@ -9924,63 +9563,215 @@ tr:target > td {
   border-left: 3px solid var(--warn);
 }
 
-/* ── A single report, on its own page ─────────────────────────────────────
-   There is no index of these: the chronicle is the list, and this is the
-   document. So it can afford to be laid out as a document rather than as a
-   row that has to fit a table cell. */
-.rep-head {
-  margin-bottom: 10px;
-}
-.rep-h {
-  margin: 14px 0 6px;
-  font-size: 14px;
-  color: var(--heading);
-}
 .rep-prose {
   font-size: 14px;
   line-height: 1.55;
   margin: 0;
 }
-/* The finding, in columns — a survey of the coffers is nine numbers, and as a
-   sentence it is a run of parenthesised asides nobody reads twice. */
-.rep-full-facts {
-  max-width: 520px;
-}
-.rep-full-facts th {
-  text-align: left;
-  font-weight: 400;
-  color: var(--ink-soft);
-  white-space: nowrap;
-}
-.rep-full-facts td.num {
-  text-align: right;
-  font-weight: 700;
-  color: var(--heading);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.rep-fact-note {
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-.rep-exposed-note {
+
+/* Sharing a report with the clan: a quiet strip under the letter. */
+.rep-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
   font-size: 13.5px;
-  margin: 0 0 4px;
-  padding: 8px 11px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  border-left: 3px solid var(--warn);
-}
-/* Whose fight this was, when the report is not told from your side. */
-.rep-side {
-  font-size: 13px;
-  color: var(--ink-soft);
-  margin: 0 0 8px;
 }
 .rep-back {
   font-size: 13.5px;
   margin: 12px 0 0;
   padding-top: 9px;
   border-top: 1px dashed var(--border-light);
+}
+
+/* ── A covert dispatch ─────────────────────────────────────────────────────
+   One scout or spy mission as a letter: the telling, a seal, a line of
+   judgement, then the figures. The colour of the seal and the left rule
+   follows how it went. */
+.dsp {
+  --dsp-tone: var(--green);
+  max-width: 640px;
+  padding: 16px 18px 12px;
+  background:
+    linear-gradient(var(--panel-inset), var(--panel-inset)),
+    var(--panel-alt);
+  border: 1px solid var(--border-light);
+  border-left: 5px solid var(--dsp-tone);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 2px 6px rgba(60, 37, 14, 0.12);
+}
+.dsp-good { --dsp-tone: var(--steel); }
+.dsp-rough { --dsp-tone: var(--coin); }
+.dsp-poor, .dsp-failed, .dsp-refused { --dsp-tone: var(--red); }
+.dsp-top {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.dsp-words { flex: 1; min-width: 0; }
+.dsp-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dsp-tone);
+  font-weight: 700;
+}
+.dsp-story {
+  margin: 0;
+  font-family: var(--font-heading, Georgia), Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--heading);
+}
+.dsp-story::first-letter {
+  font-size: 1.7em;
+  line-height: 0.9;
+  color: var(--dsp-tone);
+}
+.dsp-seal {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #fff8e4;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--dsp-tone) 78%, #fff), var(--dsp-tone) 62%);
+  box-shadow: 0 0 0 3px var(--panel-alt), 0 0 0 4px var(--dsp-tone), 0 3px 6px rgba(0, 0, 0, 0.25);
+  transform: rotate(-6deg);
+}
+.dsp-seal b {
+  font-family: var(--font-heading, Georgia), Georgia, serif;
+  font-size: 23px;
+  line-height: 1;
+}
+.dsp-seal span {
+  max-width: 72px;
+  font-size: 9.5px;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+/* How many spies were caught, ahead of the line of judgement. */
+.dsp-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 10px;
+  color: #fff8e4;
+  white-space: nowrap;
+}
+.dsp-tag.is-bad { background: var(--red); }
+.dsp-tag.is-good { background: var(--green); }
+.dsp-trust {
+  margin: 14px 0 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-light);
+}
+.dsp-trust p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.dsp-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar-track);
+  overflow: hidden;
+}
+.dsp-meter i {
+  display: block;
+  height: 100%;
+  background: var(--dsp-tone);
+}
+.dsp-h {
+  margin: 14px 0 2px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--border-light);
+  padding-bottom: 3px;
+}
+.dsp-facts {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dsp-facts tr + tr { border-top: 1px dotted var(--border-light); }
+.dsp-facts th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  padding: 6px 10px 6px 0;
+  vertical-align: top;
+  width: 34%;
+}
+.dsp-val {
+  padding: 6px 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+.dsp-val small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.dsp-margin {
+  padding: 6px 0 6px 10px;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.dsp-margin span {
+  display: inline-block;
+  padding: 1px 7px;
+  font-size: 11.5px;
+  border-radius: 9px;
+  color: var(--dsp-tone);
+  border: 1px solid color-mix(in srgb, var(--dsp-tone) 55%, transparent);
+  background: color-mix(in srgb, var(--dsp-tone) 9%, transparent);
+}
+.dsp-margin .is-sure {
+  color: var(--ink-soft);
+  border-color: var(--border-light);
+  background: none;
+}
+.dsp-lesson {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.dsp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 14px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+@media (max-width: 520px) {
+  .dsp { padding: 13px 12px 10px; }
+  .dsp-seal { width: 68px; height: 68px; }
+  .dsp-seal b { font-size: 19px; }
+  .dsp-story { font-size: 15.5px; }
+  .dsp-facts th { width: 40%; }
 }
 
 /* ── The battle report ────────────────────────────────────────────────────
@@ -10057,35 +9848,6 @@ tr:target > td {
 .br-merc-row td { color: var(--ink-soft); }
 .br-reg { color: var(--warn); font-weight: 700; }
 
-/* The telling, grouped by phase, each phase saying what it IS — the log used
-   to be a flat run of italics with no structure and no explanation. */
-.br-log {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.br-phase {
-  border-left: 3px solid var(--border-light);
-  padding-left: 11px;
-}
-.br-phase-head {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-  color: var(--heading);
-}
-.br-phase-icon { line-height: 1; }
-.br-beat.tone-good { color: var(--green-dark, #4a7c2f); }
-.br-beat.tone-bad { color: var(--bad, #9c3b2e); }
-.br-beat-reg {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--warn);
-}
-
 /* ── The report, in the game's own hand ───────────────────────────────────
    Pixel plates from /art/ui/icons instead of emoji, parchment under the
    verdict and the telling, and a carved rule between the two. Everything here
@@ -10122,31 +9884,6 @@ html.dark .br-verdict {
   gap: 2px;
 }
 
-/* Each phase hangs off a carved rail rather than a flat 3px border. */
-.br-phase {
-  border-left: 0;
-  padding-left: 13px;
-  background: url("/art/ui/wood-rail.png") left top / 5px 100% repeat-y;
-}
-.br-phase-head {
-  align-items: center;
-}
-/* The beat list sits on parchment so the telling reads as a scribe's account. */
-.br-log {
-  padding: 9px 11px;
-  background:
-    linear-gradient(rgba(255, 246, 224, 0.34), rgba(255, 246, 224, 0.34)),
-    url("/art/ui/parchment-tile.png");
-  background-size: auto, 64px 64px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-:root[data-theme="dark"] .br-log,
-html.dark .br-log {
-  background:
-    linear-gradient(rgba(28, 22, 18, 0.5), rgba(28, 22, 18, 0.5)),
-    url("/art/ui/parchment-tile-dark.png");
-  background-size: auto, 64px 64px;
-}
 .br-sub {
   font-weight: 400;
   color: var(--ink-soft);
@@ -10195,98 +9932,8 @@ html.dark .br-log {
 }
 .br-note b { color: var(--heading); }
 
-/* The figures at a glance — four numbers before any prose. */
-.br-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
-  margin: 14px 0 4px;
-}
-.br-tile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--panel-alt);
-  border-style: solid;
-  border-width: 10px;
-  border-image: url("/art/ui/card-frame.png") 10 / 10px round;
-}
-.br-tile.is-good { box-shadow: inset 3px 0 0 var(--pos, #6a8f3c); }
-.br-tile.is-bad { box-shadow: inset 3px 0 0 var(--warn); }
-.br-tile-body { min-width: 0; }
-.br-tile-label {
-  font: 700 11.5px Verdana, sans-serif;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.br-tile-value {
-  font: 700 23px Verdana, sans-serif;
-  color: var(--heading);
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-.br-tile-sub {
-  font-size: 11.5px;
-  color: var(--ink-soft);
-  line-height: 1.35;
-}
-
-/* Every statement gets a plate. No bullets — the plate IS the bullet. */
-.br-facts {
-  list-style: none;
-  margin: 0 0 6px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.br-fact {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-size: 14.5px;
-  line-height: 1.6;
-  padding: 7px 10px;
-  background: var(--panel-alt);
-  border-left: 3px solid var(--border-light);
-}
-.br-fact b { color: var(--heading); }
-.br-fact .br-ico { margin-top: 2px; margin-right: 0; vertical-align: 0; }
-
 .br-losses { font-size: 14.5px; }
 .br-losses td .br-ico { vertical-align: -4px; }
-
-/* The telling — bigger beats, and the phase blurb on its own line so a long
-   one stops shoving the phase name around. */
-.br-phase-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 15.5px;
-  color: var(--heading);
-}
-.br-phase-blurb {
-  flex-basis: 100%;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink-soft);
-  line-height: 1.5;
-}
-.br-beats {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  list-style: square;
-  font-size: 14.5px;
-  line-height: 1.6;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.br-beat-reg { font-size: 12.5px; }
-.br-phase + .br-phase { margin-top: 11px; }
 
 /* The muster roll — who marched, before any of the dead are counted. */
 .br-forces { font-size: 14px; }

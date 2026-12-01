@@ -38,7 +38,7 @@ level scales each unit's effect: every Collegium level lifts a scholar's RP/turn
 (50 × level — research is **not** a resource and kept the pre-2026-08 rate, see
 `RESEARCH_OUTPUT_CURVE`); every Market Square level adds 1,000 to each caravan's
 capacity **and shortens its road to the Bazaar**; Shadow Guild and
-Ranger's Lodge levels deepen each spy/scout's bite (`espionage.md`).
+Ranger's Lodge levels unlock one mission each and set what a spy does and how hard your realm is to read (`espionage.md`).
 
 | Tax rate | Gold / civilian / turn | Gold / civilian / DAY |
 |----------|------------------------|------------------------|
@@ -283,7 +283,7 @@ accumulation.
 > lumberjacks make `5 × level`/turn and researchers `50 × level`/turn (empire.md);
 > each Market Square level adds 1,000 to every caravan's capacity AND shortens the
 > road to the Bazaar (100 turns to arrive at L1 → 10 at L10) (empire.md);
-> each Shadow Guild / Ranger's Lodge level makes every spy / scout more effective
+> each Shadow Guild / Ranger's Lodge level unlocks one spy / scout mission
 > (espionage.md). Housing (Hearthstead) and barracks (Muster Hall) beds are the
 > only real caps — population and standing-army size.
 
@@ -359,8 +359,8 @@ scales the per-unit effect.
 | Lumberjack   | Sawyer's Mill      | Wood/lumberjack: 5 × level/turn                  |
 | Merchant     | Market Square      | Caravan capacity 1,000 × level; delivery `max(10,110−10×level)` turns |
 | Researcher   | The Collegium      | Research/scholar: 50 × level/turn                |
-| Spy          | Shadow Guild       | Spy-mission effect (`espionage.md`)              |
-| Scout        | Ranger's Lodge     | Recon sharpness & spy-catch level (`espionage.md`) |
+| Spy          | Shadow Guild       | One mission per level; what each spy does (`espionage.md`) |
+| Scout        | Ranger's Lodge     | One mission per level; fewer scouts needed; a stronger watch (`espionage.md`) |
 | Troop        | Muster Hall: 10 per hall             | Combat                          |
 
 ---
@@ -400,8 +400,8 @@ by cost.
 | 9 | **Counting House** | 1–10   | +20,000 protected gold capacity | Bank — protects gold from sieges           |
 | 10| **Market Square**  | 1–10   | +1,000 caravan capacity & −10 turns delivery time per merchant | Grand Bazaar access; merchants unlimited; caravan reaches market in 100 turns @L1 → 10 @L10 |
 | 11| **The Collegium**  | 1–10   | +50 research/turn per scholar   | Research / technologies (scholars unlimited) |
-| 12| **Shadow Guild**   | 1–10   | +10% spy-mission effect         | Train & run spies (spies unlimited)        |
-| 13| **Ranger's Lodge** | 1–10   | sharper recon & higher spy-catch | Train & run scouts (scouts unlimited)     |
+| 12| **Shadow Guild**   | 1–10   | one spy mission; stronger spies | Train & run spies (capped at 5% of your people) |
+| 13| **Ranger's Lodge** | 1–10   | one scout mission; a stronger watch | Train & run scouts (capped at 5% of your people) |
 | — | **Hearthstead**    | counted| houses 10 people each           | Population cap; growth stops when full     |
 
 All 13 levelled buildings contribute equally to pop/day (≈ +0.76 per level);

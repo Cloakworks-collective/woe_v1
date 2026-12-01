@@ -223,7 +223,7 @@ export default function CostsPage() {
       key: "sellswords",
       title: "The Sellswords — hire price by arm and tier",
       group: "",
-      desc: "Gold only, no peasants — then multiplied by your race's mercenary factor and any Clan Wonder discount. They fight as their type and tier, die before your matching regulars, and count as neither population nor ranking.",
+      desc: "Gold only, no peasants — then multiplied by your race's mercenary factor and any Clan Wonder discount. They fight as their type and tier, die before your matching regulars, and are not population. On the ladder they score half what a regular does.",
       headers: ["Arm", "Light", "Medium", "Heavy"],
       rows: [
         ...ARMS.map(([id, label]) => [
@@ -336,7 +336,7 @@ export default function CostsPage() {
 
         <h2 className="ledger-head">🏰 Engines of War</h2>
         <p className="almanac-cat-blurb">
-          Every engine has exactly one job, and exactly one answer.
+          Most engines have one job. The trebuchet has three — walls, buildings and the Battlements — and each engine&apos;s answers are listed beside it.
         </p>
         <RefTables tables={siegeTables} />
       </section>

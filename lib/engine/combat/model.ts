@@ -11,7 +11,6 @@
 // Pure — no I/O, no clock, RNG injected by the caller.
 
 import {
-  COMBAT_TEMPO,
   DAMAGE_TAKEN,
   CASUALTY_SPLIT,
   HEARTHSWORN,
@@ -26,7 +25,6 @@ import {
   REVENGE_BLOODLUST,
   SIEGE_ACCURACY,
   MAX_FIELD_LEVEL,
-  SORTIE,
   STAMINA,
   UNIT_STATS,
   WAR,
@@ -46,6 +44,7 @@ import {
   type Tier,
   type TroopType,
 } from "../types";
+import { settleLedger, veteranShare } from "../experience";
 
 // ── Groups and sides ────────────────────────────────────────────────────────
 
@@ -54,7 +53,7 @@ export type Arm = "footman" | "archer" | "cavalry";
 /** One homogeneous block of soldiers: an arm, a tier, and whether they are
  *  yours or hired. Health is a POOL — damage eats it, and whole units fall out
  *  as it drains. */
-export interface Group {
+interface Group {
   arm: Arm;
   tier: Tier;
   count: number;
@@ -102,7 +101,7 @@ export interface MercFallen {
   regularEngineers: number;
 }
 
-export const noMercFallen = (): MercFallen => ({
+const noMercFallen = (): MercFallen => ({
   line: {},
   engineers: 0,
   regularLine: {},
@@ -135,7 +134,7 @@ export const deathCost = (war: boolean): number => (war ? 1 : 1 / (1 - PEACE_MER
  *  multiplier. Absent means 1 everywhere. */
 export type Lethality = (target: Arm) => number;
 
-export const emptyLosses = (): SideLosses => ({
+const emptyLosses = (): SideLosses => ({
   footmen: 0,
   archers: 0,
   cavalry: 0,
@@ -177,7 +176,8 @@ export function bonusPool(p: Player, ctx: BonusContext): number {
   if (ctx.arm) sum += race.units[ctx.arm as TroopType] - 1;
 
   // ── Veterancy. +100% at POINTS_FOR_DOUBLE, and no ceiling above it ────────
-  sum += veterancyBonus(p.army.experiencePoints);
+  // It reaches only the veterans of an arm: recruits fight as they were drilled.
+  sum += veterancyBonus(p.army.experiencePoints) * veteranShare(p.army, ctx.arm as TroopType | undefined);
 
   // ── Situational: the ground and the cause ─────────────────────────────────
   if (ctx.wallEdge) sum += ctx.wallEdge;
@@ -205,27 +205,23 @@ export function siegeBonusPool(p: Player, war: boolean): number {
 }
 
 /**
- * The ENGINEERS' ledger, run on the same rules as the battle line's.
- *
- * Credited for the crews you killed, debited for the crews you lost, scaled by
- * how the matchup sat and whether you carried the day. Engineers are a small
- * corps, so the numbers here are small — a siege is seasoning won a handful of
- * men at a time, over a campaign.
+ * The ENGINEERS' ledger after a fight, run on the same rules as the battle
+ * line's: paid for the crews you killed, scaled by how the matchup sat and
+ * whether you carried the day, and docked the share of your own corps that
+ * fell. There are no recruits among engineers; the corps is too small.
  *
  * Shared by resolveBattle and resolveBombard so a siege trains a corps the same
  * way whichever end of it you were on.
  */
 export function siegeLedger(
+  points: number,
+  crewsOwned: number,
   crewsKilled: number,
   crewsLost: number,
   matchup: number,
   outcome: number,
 ): number {
-  const gained = Math.min(
-    EXPERIENCE.MAX_PER_BATTLE,
-    crewsKilled * EXPERIENCE.PER_CASUALTY * matchup * outcome,
-  );
-  return gained - crewsLost * EXPERIENCE.PER_REGULAR_LOST;
+  return settleLedger(points, crewsKilled * EXPERIENCE.PER_CASUALTY * matchup * outcome, crewsLost, crewsOwned);
 }
 
 // ── Delivery ────────────────────────────────────────────────────────────────
@@ -233,7 +229,7 @@ export function siegeLedger(
 /** How much of an army's power it can actually bring. A spent army fights at
  *  half strength no matter how well researched — which is why this is a gate
  *  and not a bonus. */
-export function staminaDelivery(p: Player): number {
+function staminaDelivery(p: Player): number {
   return STAMINA.MOD_BASE + STAMINA.MOD_PER_POINT * p.army.stamina;
 }
 
@@ -270,6 +266,12 @@ export function siegeDelivery(p: Player, target: TargetKind): number {
  *  sharpens the engines you push forward and the ones on your own wall. */
 export function counterBatteryDelivery(p: Player): number {
   const b = SIEGE_ACCURACY.counterBattery;
+  return b.from + (b.to - b.from) * (researchLevel(p, "siegecraft") / MAX_FIELD_LEVEL);
+}
+
+/** Ballistae and Springalds: how much of a bolt-thrower's power finds troops. */
+export function boltDelivery(p: Player): number {
+  const b = SIEGE_ACCURACY.bolts;
   return b.from + (b.to - b.from) * (researchLevel(p, "siegecraft") / MAX_FIELD_LEVEL);
 }
 
@@ -771,13 +773,6 @@ export function fieldHospital(
 /** How many more sellswords of this arm the CAP_RATIO leaves room for. */
 function mercRoom(p: Player, arm: MercArm): number {
   return Math.max(0, Math.floor(regularsOfArm(p, arm) * MERCENARIES.CAP_RATIO) - mercsOfArm(p, arm));
-}
-
-/** Veterancy dies with the veterans. Discharging costs half as much per head —
- *  you keep some of what they knew. */
-export function decayExperience(current: number, lost: number, before: number, factor: number): number {
-  if (before <= 0 || lost <= 0) return current;
-  return Math.max(0, current * (1 - factor * Math.min(1, lost / before)));
 }
 
 /** Regulars of the battle line, for veterancy decay. */

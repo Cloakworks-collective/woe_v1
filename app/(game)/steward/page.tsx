@@ -18,10 +18,10 @@ import {
   researchLevel,
   type OrderAction,
   type OrderCondition,
-  type Player,
 } from "@/lib/engine";
 import { buildingCost } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Steward" };
 
@@ -35,7 +35,6 @@ const ALL_BUILDINGS: BuildingMeta[] = [
 
 const buildingName = (id: string) => ALL_BUILDINGS.find((b) => b.id === id)?.name ?? id;
 const fieldName = (id: string) => RESEARCH_FIELDS.find((f) => f.id === id)?.name ?? id;
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 function describeCondition(c: OrderCondition): string {
   switch (c.kind) {

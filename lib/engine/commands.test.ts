@@ -22,7 +22,7 @@ import {
 import { CIVILIAN_LEVELLED_IDS, COLLEGIUM_COST, GUILD_COST, LODGE_COST, FOUNDRY_COST, MARKET_COST, PRODUCER_COST, WARWORKS_COST, RESEARCH_FIELDS, STORAGE_COST, TURNS_PER_DAY, WALLS_COST, goldShelterAtLevel, maxLevel, shelterAtLevel, workerOutputAtLevel, ENGINEER_CAP } from "../constants";
 import { buildingCost } from "./costs";
 import { newEmpire } from "./newEmpire";
-import { level, mercTotal, normalizePlayer, shelterCapacity, troopTotal, type Player, type TroopType } from "./types";
+import { level, normalizePlayer, shelterCapacity, troopTotal, type Player, type TroopType } from "./types";
 import { musterVacancy } from "./commands";
 import { trainingCost } from "./commands";
 import { MERCENARIES, MERC_PRICE_BY_ARM, STAMINA, UNIT_STATS } from "../constants";

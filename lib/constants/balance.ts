@@ -703,8 +703,8 @@ export const SCHOLARSHIP = {
  *
  * The footman is the cheapest power in the game by design (10 gold a point at
  * light) — the line every realm can afford. The archer is dearer per point and
- * hungrier for timber, and pays for it with the lowest health of the three and
- * a wall that halves their fire; the horseman is dearest of all and buys the
+ * hungrier for timber, and pays for it with the lowest health of the three;
+ * the horseman is dearest of all and buys the
  * health and the sortie.
  */
 export const TRAINING_COSTS = {
@@ -1051,30 +1051,98 @@ export const BLACK_MARKET = {
 
 // ─── 12 · CLANS ─────────────────────────────────────────────────────────────
 
-export const LEADERSHIP = { LEADERS: 1, VICE_LEADERS: 1, OFFICERS: 3 };
-
-export const STORAGE_CAP_PER_LEVEL = 250000; // units per resource type
+/**
+ * What Clan Storage holds, per resource, by level. Deeper from DEEP_FROM_LEVEL
+ * on, and gold always holds GOLD_MULTIPLE times a resource, so the dearest
+ * works (Hall 4, Wonder 3) fit in the pool they are paid from.
+ */
+export const CLAN_STORAGE = {
+  MAX_LEVEL: 10,
+  PER_LEVEL: 250000, // units per resource, per level
+  DEEP_FROM_LEVEL: 6,
+  DEEP_MULTIPLE: 2, // × from DEEP_FROM_LEVEL up
+  GOLD_MULTIPLE: 2, // × for gold, at every level
+};
 export const WITHDRAW_MULTIPLE = 3; // withdrawable = this × lifetime deposits − withdrawn
 
-/** Clan Hall (levels 1–4): member cap + tax-penalty shelter. */
+/** Clan Hall (levels 1–4): member cap, officer seats, tax-penalty shelter. */
 export const HALL = [
-  { level: 1, memberCap: 5, taxPenaltyFelt: 1.0 },
-  { level: 2, memberCap: 10, taxPenaltyFelt: 0.83 },
-  { level: 3, memberCap: 15, taxPenaltyFelt: 0.66 },
-  { level: 4, memberCap: 20, taxPenaltyFelt: 0.5 },
+  { level: 1, memberCap: 4, officers: 0, taxPenaltyFelt: 1.0 },
+  { level: 2, memberCap: 8, officers: 1, taxPenaltyFelt: 0.83 },
+  { level: 3, memberCap: 12, officers: 2, taxPenaltyFelt: 0.66 },
+  { level: 4, memberCap: 16, officers: 3, taxPenaltyFelt: 0.5 },
 ];
 
+/** The Wonder: every benefit scales with its health. */
 export const WONDER_DISCOUNT_PER_LEVEL = 0.1; // frac/level off merc/troop/siege costs
+export const WONDER_RESEARCH_DISCOUNT_PER_LEVEL = 0.02; // frac/level off research costs
 export const WONDER_REQUIRES_STORAGE = { 1: 4, 2: 7, 3: 10 } as const;
-/** The Wonder's zenith — and the clan victory clock's price of entry. It was
- *  written as a bare 3 in the build check and again in the victory check; one
- *  constant so raising it can never move only half the game. */
+/** The Wonder's zenith, and the clan victory clock's price of entry. */
 export const WONDER_MAX_LEVEL = 3;
+/** Below this health the Wonder no longer holds the clan clock. It pauses. */
+export const WONDER_CLOCK_MIN_HEALTH = 0.7;
+
+/**
+ * What it costs to move goods. All of it is burned.
+ *   WITHDRAW      from Clan Storage, less WITHDRAW_OFF_PER_WONDER a Wonder level
+ *   GIFT_BY_WONDER  member to member, by Wonder level (0 to 3)
+ *   OUTSIDE_GIFT  to a member of an allied clan; no Wonder helps
+ */
+export const CLAN_TAX = {
+  WITHDRAW: 0.2,
+  WITHDRAW_OFF_PER_WONDER: 0.02,
+  GIFT_BY_WONDER: [0.5, 0.35, 0.2, 0.05],
+  OUTSIDE_GIFT: 0.5,
+};
+
+/**
+ * Breaking a truce is remembered. Each break marks the clan and, harder, the
+ * member who struck; every point is tax on what the marked RECEIVE. Personal
+ * points follow a ruler to any banner; both reset with the era.
+ */
+export const TRUST = {
+  CLAN_POINTS_PER_BREAK: 1,
+  MEMBER_POINTS_PER_BREAK: 2,
+  TAX_PER_POINT: 0.01,
+  TAX_CAP: 0.3,
+};
+
+/** Aid to a member of an allied clan. The daily limit grows with the era. */
+export const OUTSIDE_AID = {
+  PER_ERA_DAY: 5000, // sender's daily limit per resource = this × days since the era began
+  GOLD_MULTIPLE: 2, // × for gold, on both limits
+  ERA_TOTAL: 2000000, // most one ruler may be sent from outside their clan, per resource
+};
+
+export const ALLIANCE = {
+  MAX: 2,
+  ENDING_HOURS: 24, // notice before an ended alliance stops binding
+  AFTER_WAR_DAYS: 7, // two clans that fought cannot ally this soon
+};
+
+/** A truce between two clans at war (see clanPolitics.ts). */
+export const TRUCE = {
+  HARD_HOURS: 24, // no blow can land
+  TOTAL_HOURS: 72, // unbroken this long, the war is over
+  QUEUE_HOURS: 72, // a truce that cannot start in this time lapses
+  AFTER_BREAK_DAYS: 7, // no new truce between the two
+};
 
 /** Mending a bombarded clan work costs this fraction of its current-level build
  *  cost, scaled by the damage taken (1 − integrity). Mirrors the empire wall
- *  repair factor. Paid from the clan pool. */
+ *  repair factor. */
 export const CLAN_REPAIR_COST_FACTOR = 0.5;
+
+/** A clan work has this many times the health of a ruler's building of the same
+ *  level, so no one siege train can crack it alone. */
+export const CLAN_BUILDING_HEALTH_MULTIPLE = 20;
+/** Revenges a bombardment of a clan work hands the clan, and the most it holds. */
+export const CLAN_REVENGES_PER_BOMBARD = 2;
+
+/** Shared scout and spy reports a clan keeps, newest first. */
+export const CLAN_REPORTS_KEPT = 50;
+/** Chat messages a clan may pin; a new pin pushes out the oldest. */
+export const CLAN_PINS = 2;
 
 /** Clan build costs — pure data (`each` = wood AND stone AND ore, per level).
  *  hall[1].gold is the solo founding fee. Derived accessors in clans.ts. */
@@ -1104,6 +1172,9 @@ export const CLAN_BEACON = {
   GRACE_HOURS_PER_LEVEL: 6,
   /** Hard ceiling, so raising MAX_LEVEL alone cannot make wars unfightable. */
   MAX_GRACE_HOURS: 24,
+  /** Every member's watch against scouts and spies, per level. Not capped by
+   *  the watch's own ceiling. */
+  WATCH_PER_LEVEL: 0.1,
 };
 
 export const CLAN_BUILD_COSTS = {
@@ -1131,19 +1202,31 @@ export const CLAN_BUILD_COSTS = {
   ],
 };
 
-export const FOUNDING_MEMBERS = 5; // legacy member-cap fallback (Hall L1 cap)
+/** What founding a clan costs: the price of Hall 1. */
+export const CLAN_FOUNDING_GOLD = 50000;
 
 export const WAR = {
   DAMAGE_BONUS: 1.0, // frac — +100% damage DEALT by both sides; nobody's health moves
-  NET_REGULAR_KILLS_TO_WIN: 200,
-  XP_TRANSFER: 0.05, // frac — losers −5% army XP, winners +5% (cap 100)
-  TRIBUTE_RATE: 0.2, // frac of production per turn…
-  TRIBUTE_TURNS: 144, // …for one day…
-  TRIBUTE_CAP_GOLD_EQ: 1000000, // …or until this gold-equivalent
-  TRUCE_HOURS: 48, // loser can't be re-declared on; victory clocks frozen
-  /** A war with no blows struck between the two clans for this long lapses.
-   *  Whoever is ahead on net regular kills takes the record; a war that never
-   *  drew blood (or is dead even) ends with no winner and no loser at all. */
+  /** A clan's score is the enemy regulars its members killed in their OWN
+   *  attacks. The first clan this far ahead wins. */
+  NET_REGULAR_KILLS_TO_WIN: 2000,
+  /** This share of every loser's experience is pooled and split equally
+   *  among the winners. */
+  XP_TRANSFER: 0.05, // frac
+  /** Reparations: this share of what each loser's realm makes each turn… */
+  TRIBUTE_RATE: 0.2, // frac
+  /** …for one day, into the winner's Clan Storage. No ceiling. */
+  TRIBUTE_TURNS: 144,
+  /** Whoever was a member of the losing clan within this long before the
+   *  defeat pays with it, wherever they are now. */
+  LOSER_LOOKBACK_HOURS: 24,
+  /** Wars won and lost that a clan keeps on show. */
+  HISTORY_KEPT: 10,
+  /** After any war ends, neither clan may declare on the other this long; a
+   *  beaten clan's victory clocks are frozen for it too. */
+  NO_REDECLARE_HOURS: 48,
+  /** A war with no blows struck between the two clans for this long ends in
+   *  peace, with no winner, no loser and nothing on either record. */
   STALE_HOURS: 72,
 };
 
@@ -1181,15 +1264,6 @@ export const CHAT_LIMITS = {
 export const CLAN_MUTE_DAYS = [1, 3] as const;
 
 /**
- * The cut taken from a direct gift between clan members, and burned.
- *
- * Member-to-member aid deliberately bypasses the vault's 3× withdrawal rule, so
- * it needs its own friction or it becomes the frictionless funnel the 3× rule
- * exists to prevent. A flat rate rather than the sender's tax dial: a dial you
- * can set to zero for one turn is not a cost, and taxing the giver MORE for
- * running a high-tax economy makes no sense.
- */
-/**
  * MEDICINE — the field hospital, and the only research that gives you back
  * something you have already lost.
  *
@@ -1200,16 +1274,9 @@ export const CLAN_MUTE_DAYS = [1, 3] as const;
  * your regulars during the next one. Medicine does not save a single regular
  * directly — it makes the thing that saves them last longer.
  *
- * WHY MERCENARIES AND NOT REGULARS. Regular dead are the one permanent,
- * unrecoverable loss in the game: they cost population, they carry veterancy
- * that dies with them (XP.LOSS_ON_DEATH), and killing them is meant to be the
- * worst thing an enemy can do to you. A field hospital that undid that would
- * take the teeth out of every attack in the game. Sellswords are contracts, not
- * subjects — giving one back costs the attacker nothing they were promised.
- *
- * WHY ONLY ON DEFENCE. It is a hospital, not a baggage train: it works where
- * your own surgeons, stores and roofs are. Attacking abroad heals nobody, which
- * also stops the field being a flat damage discount on aggression.
+ * WHO IT SAVES. Both your own dead and the hired dead, each from its own
+ * budget, and for both armies — see "TWO BUDGETS, AND BOTH ARMIES" below. (It
+ * began as sellswords only, and on defence only; neither limit survives.)
  *
  * THE FLOOR MATTERS AS MUCH AS THE RATE. 4% of a small skirmish rounds to
  * nothing, and a research that visibly does nothing in the fights a new player
@@ -1247,8 +1314,6 @@ export const MEDICINE = {
    *  use beyond not starving. */
   FOOD_PER_RECOVERY: 50,
 };
-
-export const CLAN_GIFT_TAX = 0.1; // frac, burned
 
 /**
  * DIRECT AID between clanmates — the two rules that stop it being a funnel.
@@ -1330,18 +1395,19 @@ export const ARMY_FLOORS = {
  * number. A turtle behind a Citadel and a hammer with a huge field army can
  * rank identically while needing opposite answers — so rank tells you WHETHER
  * a target is worth your turns, and only a scout tells you HOW to attack.
- * That is deliberate: it is what keeps Map the Army and Map the Siege Train
+ * That is deliberate: it is what keeps Map Army and Map Attacking Siege
  * worth paying for.
  *
  * COUNTED: troops (regulars AND mercenaries), engineers, defensive counters,
- * walls, scouts (at a discount), army veterancy, population, research.
+ * walls, spies and scouts (by head), army veterancy, population, research.
  *
  * NOT COUNTED — and this is the load-bearing part:
  *   · OFFENSIVE siege gear. Your siege train is the single most valuable thing
  *     a rival could know about you, so it never appears. Engineers DO count
  *     (they are dual-use — they crew your counters when you are not attacking),
  *     which means the investment shows without the composition showing.
- *   · Spies. Covert is covert.
+ *   · What the spies and scouts are DOING. They are counted by head — 60 each,
+ *     30 for the hired (PER_AGENT, PER_MERC_AGENT) — and nothing more is shown.
  *   · Civilian buildings, housing, and liquid wealth.
  *
  * BALANCE CONDITION: these weights must stay roughly gold-equivalent per point.

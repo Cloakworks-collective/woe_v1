@@ -5,7 +5,7 @@
 // shout the room down, come back a minute after a silence expires.
 
 import { describe, expect, it } from "vitest";
-import { CHAT_LIMITS, CLAN_GIFT_TAX, CLAN_MUTE_DAYS, TICKS_PER_HOUR } from "../constants";
+import { CHAT_LIMITS, CLAN_MUTE_DAYS, CLAN_TAX, OUTSIDE_AID, TICKS_PER_HOUR, TURNS_PER_DAY } from "../constants";
 import {
   chatLimitProblem,
   clanMuted,
@@ -14,7 +14,21 @@ import {
   recordChat,
   unmuteClanMember,
 } from "./chatLimits";
-import { giftToMember, giftableNow, newClan, receivableNow, withinAidBand } from "./clanOps";
+import {
+  eraDay,
+  giftTax,
+  giftToAlly,
+  giftToMember,
+  giftableNow,
+  newClan,
+  outsideDailyLimit,
+  outsideEraLimit,
+  outsideGiftTax,
+  outsideReceivableNow,
+  outsideSendableNow,
+  receivableNow,
+  withinAidBand,
+} from "./clanOps";
 import { AID_SCORE_BAND, AID_SEED_ALLOWANCE } from "../constants";
 import { newEmpire } from "./newEmpire";
 import type { Player } from "./types";
@@ -39,8 +53,9 @@ describe("clan aid — member to member", () => {
 
     const r = giftToMember(a, b, clan, "gold", 101);
 
-    // Ceil on the burn: 10.1 becomes 11, so the giver never profits by a coin.
-    expect(r.taxed).toBe(Math.ceil(101 * CLAN_GIFT_TAX));
+    // Ceil on the burn: 50.5 becomes 51, so the giver never profits by a coin.
+    expect(giftTax(clan)).toBe(CLAN_TAX.GIFT_BY_WONDER[0]);
+    expect(r.taxed).toBe(51);
     expect(r.sent).toBe(101 - r.taxed);
     expect(r.sender.gold).toBe(1000 - 101);
     expect(r.recipient.gold).toBe(b.gold + r.sent);
@@ -60,8 +75,8 @@ describe("clan aid — member to member", () => {
       moved = r.sent;
       [sender, recipient] = [recipient, sender];
     }
-    expect(moved).toBeLessThan(10_000 * 0.9 ** 10 + 1);
-    expect(moved).toBeLessThan(3_500); // over a third of it gone
+    expect(moved).toBeLessThan(10_000 * 0.5 ** 10 + 1);
+    expect(moved).toBeLessThan(15); // all but gone
   });
 
   it("refuses outsiders, self-gifts, fractions and money you do not have", () => {
@@ -90,7 +105,124 @@ describe("clan aid — member to member", () => {
     a.resources.wood = 200;
     const r = giftToMember(a, b, clan, "wood", 200);
     expect(r.sender.resources.wood).toBe(0);
-    expect(r.recipient.resources.wood).toBe(b.resources.wood + 180);
+    expect(r.recipient.resources.wood).toBe(b.resources.wood + 100);
+  });
+
+  it("loses less with each Wonder level: 50%, 35%, 20%, 5%", () => {
+    const lands = [0, 1, 2, 3].map((level) => {
+      const { a, b, clan } = pair();
+      a.gold = 1000;
+      clan.buildings.wonderLevel = level;
+      return giftToMember(a, b, clan, "gold", 1000).sent;
+    });
+    expect(lands).toEqual([500, 650, 800, 950]);
+  });
+
+  it("loses more when the RECEIVER carries untrustworthy marks, never the giver", () => {
+    const { a, b, clan } = pair();
+    a.gold = 1000;
+    clan.buildings.wonderLevel = 3;
+    a.trustPoints = 10; // the giver's marks are nobody's loss here
+    expect(giftToMember(a, b, clan, "gold", 1000).sent).toBe(950);
+    b.trustPoints = 10;
+    expect(giftToMember(a, b, clan, "gold", 1000).sent).toBe(850);
+    b.trustPoints = 500; // capped at 30 points on top
+    expect(giftToMember(a, b, clan, "gold", 1000).sent).toBe(650);
+  });
+});
+
+// ── Aid that crosses between allied clans ───────────────────────────────────
+
+describe("aid to a member of an allied clan", () => {
+  function allies() {
+    const a = empire("giver");
+    const b = empire("taker");
+    const theirs = newClan("c2", "Friends", b);
+    a.gold = 5_000_000;
+    a.resources.wood = 5_000_000;
+    return { a, b, theirs };
+  }
+
+  it("counts the era's days from one", () => {
+    expect(eraDay(0, 0)).toBe(1);
+    expect(eraDay(TURNS_PER_DAY * 10, 0)).toBe(10);
+    expect(eraDay(1000 + TURNS_PER_DAY * 30 + 5, 1000)).toBe(30);
+  });
+
+  it("the daily limit grows with the era, and gold's is double", () => {
+    expect(outsideDailyLimit("wood", 10)).toBe(50_000);
+    expect(outsideDailyLimit("wood", 30)).toBe(150_000);
+    expect(outsideDailyLimit("gold", 10)).toBe(100_000);
+    expect(outsideEraLimit("wood")).toBe(OUTSIDE_AID.ERA_TOTAL);
+    expect(outsideEraLimit("gold")).toBe(2 * OUTSIDE_AID.ERA_TOTAL);
+  });
+
+  it("loses half on the way, whatever Wonder either clan has", () => {
+    const { a, b, theirs } = allies();
+    theirs.buildings.wonderLevel = 3;
+    const r = giftToAlly(a, b, theirs, "gold", 1000, 10);
+    expect(r.taxed).toBe(500);
+    expect(r.sent).toBe(500);
+    expect(r.sender.gold).toBe(a.gold - 1000);
+    expect(r.recipient.gold).toBe(b.gold + 500);
+  });
+
+  it("the receiver's marks AND their clan's both add to the loss, up to the cap", () => {
+    const { b, theirs } = allies();
+    expect(outsideGiftTax(b, theirs)).toBeCloseTo(0.5);
+    b.trustPoints = 4;
+    theirs.trustPoints = 3;
+    expect(outsideGiftTax(b, theirs)).toBeCloseTo(0.57);
+    theirs.trustPoints = 100;
+    expect(outsideGiftTax(b, theirs)).toBeCloseTo(0.8);
+  });
+
+  it("one sender cannot pass the day's limit, to one ruler or to many", () => {
+    const { a, b, theirs } = allies();
+    const day = 10;
+    const first = giftToAlly(a, b, theirs, "wood", 30_000, day);
+    expect(outsideSendableNow(first.sender, "wood", day)).toBe(20_000);
+    const other = empire("another");
+    expect(() => giftToAlly(first.sender, other, theirs, "wood", 20_001, day)).toThrow(/today/);
+    const second = giftToAlly(first.sender, other, theirs, "wood", 20_000, day);
+    expect(outsideSendableNow(second.sender, "wood", day)).toBe(0);
+    // Gold is a separate budget, and tomorrow is a new one.
+    expect(outsideSendableNow(second.sender, "gold", day)).toBe(100_000);
+    expect(outsideSendableNow(second.sender, "wood", day + 1)).toBe(55_000);
+  });
+
+  it("nobody may be sent more than the era total from outside, whoever sends it", () => {
+    const { a, b, theirs } = allies();
+    b.outsideAid = { received: { wood: OUTSIDE_AID.ERA_TOTAL - 1000 }, sentDay: 0, sent: {} };
+    expect(outsideReceivableNow(b, "wood")).toBe(1000);
+    expect(() => giftToAlly(a, b, theirs, "wood", 1001, 90)).toThrow(/this era/);
+    // The limit counts what was SENT, before the tax.
+    const r = giftToAlly(a, b, theirs, "wood", 1000, 90);
+    expect(r.sent).toBe(500);
+    expect(outsideReceivableNow(r.recipient, "wood")).toBe(0);
+    // A second helper finds the same door shut.
+    const helper = empire("second-helper");
+    helper.resources.wood = 10_000;
+    expect(() => giftToAlly(helper, r.recipient, theirs, "wood", 1, 90)).toThrow(/this era/);
+  });
+
+  it("still needs loose goods, whole amounts and empires of like size", () => {
+    const { a, b, theirs } = allies();
+    expect(() => giftToAlly(a, b, theirs, "gold", 10.5, 10)).toThrow();
+    expect(() => giftToAlly(a, b, theirs, "gold", 0, 10)).toThrow();
+    a.resources.food = 5;
+    expect(() => giftToAlly(a, b, theirs, "food", 6, 10)).toThrow(/loose food/);
+    a.army.footmen.light = 5000;
+    expect(() => giftToAlly(a, b, theirs, "gold", 100, 10)).toThrow(/ranking score/);
+  });
+
+  it("does not mutate the players handed to it", () => {
+    const { a, b, theirs } = allies();
+    const gold = a.gold;
+    giftToAlly(a, b, theirs, "gold", 1000, 10);
+    expect(a.gold).toBe(gold);
+    expect(a.outsideAid).toBeUndefined();
+    expect(b.outsideAid).toBeUndefined();
   });
 });
 
@@ -261,7 +393,9 @@ describe("clan aid — the 3× ledger, both directions", () => {
     };
     const room = receivableNow(clan, b.id, "gold");
     expect(room).toBe(AID_SEED_ALLOWANCE);
-    expect(() => giftToMember(a, b, clan, "gold", room * 2)).toThrow(/3×/);
+    // Half of a gift is burned on the way, so three times the room lands as
+    // one and a half times it: more than they may be given.
+    expect(() => giftToMember(a, b, clan, "gold", room * 3)).toThrow(/3×/);
   });
 
   it("writes both sides to the SAME book the vault uses", () => {
@@ -277,7 +411,7 @@ describe("clan aid — the 3× ledger, both directions", () => {
     const { a, b, clan } = pair();
     a.gold = 5_000;
     const r = giftToMember(a, b, clan, "gold", 1_000);
-    expect(r.taxed).toBe(Math.ceil(1_000 * CLAN_GIFT_TAX));
+    expect(r.taxed).toBe(500);
     expect(r.clan.memberLedger[b.id].withdrawn.gold).toBe(1_000 - r.taxed);
   });
 

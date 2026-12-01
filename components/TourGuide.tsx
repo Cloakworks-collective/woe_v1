@@ -22,7 +22,6 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { finishTour } from "@/app/actions";
-import { EXAM_LENGTH, EXAM_PASS_MARK, EXAM_REWARD } from "@/lib/constants";
 
 type Step = { path: string; sel: string | null; title: string; text: string };
 
@@ -103,7 +102,7 @@ const STEPS: Step[] = [
     path: "/",
     sel: null,
     title: "One more thing — the Collegium pays",
-    text: `Under Guides above sits The Examination: ${EXAM_LENGTH} questions on how the realm actually works. Every answer is explained the moment you give it, so a wrong one teaches you as much as a right one — and reaching ${EXAM_PASS_MARK} of ${EXAM_LENGTH} endows your treasury with ${EXAM_REWARD.gold.toLocaleString("en-US")} gold and ${EXAM_REWARD.resources.toLocaleString("en-US")} of every resource. Miss the mark and you may sit it again as often as you like. It is offered once an age.`,
+    text: "Under Guides above sits The Examination: {questions} questions on how the realm actually works. Every answer is explained the moment you give it, so a wrong one teaches you as much as a right one — and reaching {pass} of {questions} endows your treasury with {gold} gold and {goods} of every resource. Miss the mark and you may sit it again as often as you like. It is offered once an age.",
   },
   {
     // The finale, and the only step with something to DO. Back at the seat of
@@ -124,8 +123,12 @@ type Box = { top: number; left: number; width: number; height: number } | null;
 export function TourGuide({
   active,
   nextCharge,
+  exam,
 }: {
   active: boolean;
+  /** The Examination's figures, for the one step that quotes them. Passed in
+   *  by the server so the question bank is not bundled into every page. */
+  exam: { questions: number; pass: number; gold: number; goods: number };
   /** The first unsealed charge, so the last click of the tour is the first move
    *  of the game rather than "close this and work out what to do". */
   nextCharge?: { title: string; href: string; cta: string };
@@ -253,7 +256,9 @@ export function TourGuide({
           <span className="tour-crest" aria-hidden>⚜</span> Step {i + 1} of {STEPS.length}
         </div>
         <div className="tour-title">{step.title}</div>
-        <p className="tour-text">{step.text}</p>
+        <p className="tour-text">
+          {step.text.replace(/\{(\w+)\}/g, (_, k: keyof typeof exam) => exam[k].toLocaleString("en-US"))}
+        </p>
         <div className="tour-controls">
           <button type="button" className="tour-skip" onClick={end}>
             {last ? "I'll find my own way" : "Skip the tour"}

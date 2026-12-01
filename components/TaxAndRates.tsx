@@ -17,8 +17,7 @@ import {
   type Player,
   type Resource,
 } from "@/lib/engine";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+import { fmt } from "@/lib/format";
 
 const RES: { key: Resource; label: string; icon: string }[] = [
   { key: "wood", label: "Wood", icon: "🪵" },

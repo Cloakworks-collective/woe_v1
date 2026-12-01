@@ -1,13 +1,12 @@
 // Leadership roster controls (spec/clans.md): the Leader appoints a Vice and
-// up to three Officers, may pass the mantle, and any leadership seat may remove
+// as many Officers as the Hall seats, may pass the mantle, and any leadership seat may remove
 // members ranked below them. Rendered on /clan only, for leadership viewers.
 
 import Link from "next/link";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { LEADERSHIP } from "@/lib/constants";
-import { clanRank, clanRoleOf, type Clan } from "@/lib/engine";
+import { clanRank, clanRoleOf, officerSeats, type Clan } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 
 const ROLE_LABEL: Record<string, string> = { leader: "👑 Leader", vice: "🗡 Vice", officer: "⚜ Officer", member: "Member" };
@@ -26,6 +25,8 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
   const isLeader = clan.leaderId === viewerId;
   const myRank = clanRank(clan, viewerId);
   const hasVice = Boolean(clan.viceLeaderId);
+  const seats = officerSeats(clan);
+  const seatFree = clan.officerIds.length < seats;
 
   // Leadership seats first, then the rank-and-file, each resolvable to a player.
   const members = clan.members
@@ -37,7 +38,7 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
     <div className="clanmanage">
       <p className="clanmanage-hint">
         {isLeader
-          ? `You lead. Appoint one Vice and up to ${LEADERSHIP.OFFICERS} Officers, pass the mantle, or remove members below you.`
+          ? `You lead. Appoint one Vice and ${seats === 0 ? "no Officers yet (this Hall seats none; raise it to seat one)" : `up to ${seats} Officer${seats === 1 ? "" : "s"} (${clan.officerIds.length} named; the Hall sets the seats)`}, pass the mantle, or remove members below you.`
           : "As leadership you may remove members ranked below you. Only the Leader appoints roles."}
       </p>
       <table className="tbl clanmanage-tbl">
@@ -66,10 +67,10 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
                     {/* Appointments — leader only, never on the leader's own seat */}
                     {isLeader && !self && role !== "leader" && (
                       <>
-                        {role === "member" && (
+                        {role === "member" && seatFree && (
                           <RoleBtn path={path} targetId={m.id} role="officer" title="Promote to Officer">▲ Officer</RoleBtn>
                         )}
-                        {role === "officer" && !hasVice && (
+                        {role !== "vice" && !hasVice && (
                           <RoleBtn path={path} targetId={m.id} role="vice" title="Promote to Vice-Leader">▲ Vice</RoleBtn>
                         )}
                         {role === "officer" && (
@@ -77,7 +78,9 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
                         )}
                         {role === "vice" && (
                           <>
-                            <RoleBtn path={path} targetId={m.id} role="officer" title="Demote to Officer">▼ Officer</RoleBtn>
+                            {seatFree && (
+                              <RoleBtn path={path} targetId={m.id} role="officer" title="Demote to Officer">▼ Officer</RoleBtn>
+                            )}
                             <RoleBtn path={path} targetId={m.id} role="member" title="Demote to member">▼ Ranks</RoleBtn>
                           </>
                         )}
@@ -100,7 +103,7 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
                         <ReqTip
                           heading={`Remove ${m.name}`}
                           body={`Cast ${m.name} out of ${clan.name}. Their deposited resources are forfeit (they stay in the pool).`}
-                          note="Counts toward their per-era departure limit and starts their 48-hour rejoin cooldown."
+                          note="Counts toward their per-era departure limit and starts their 48-hour rejoin cooldown. While the clan is paying war reparations the removal waits until they end."
                         >
                           <Btn className="btn btn-mini btn-kick" title="Remove from clan">✕ Kick</Btn>
                         </ReqTip>

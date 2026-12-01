@@ -10,12 +10,12 @@ import { ResIcon } from "@/components/ResIcon";
 import { BLACK_MARKET, MARKET_FEE, MARKET_PRICE_MAX, MARKET_PRICE_MIN, MARKET_RECALL_LOSS } from "@/lib/constants";
 import { caravanArrived, caravanCapacity, caravanDeliveryTurnsFor, freeMerchants, level, marketPrice, recallReturn, type Resource } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Market" };
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 /** Turns → "16h 40m" style, at 10 real minutes per turn. */
 function turnsToTime(turns: number): string {
   const mins = turns * 10;

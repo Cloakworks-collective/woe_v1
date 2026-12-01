@@ -22,7 +22,7 @@
 import { CIVILIAN_BUILDINGS, MILITARY_BUILDINGS, WALL_NAMES } from "../constants/buildings";
 import type { BattleForces, BattleReport, BattleStep, StepDead, TroopCounts } from "./types";
 
-export interface ChronicleSection {
+interface ChronicleSection {
   heading: string;
   paragraphs: string[];
 }
@@ -202,7 +202,6 @@ function tell(r: BattleReport, s: BattleStep, script: number): ChronicleSection 
             : `${A}'s trebuchets and ${D}'s Tower Catapults traded stone, and neither did the other any harm.`,
         );
       }
-      if (n.focused) p.push(`Every stone was aimed at the Battlements; none was spared for the wall.`);
       if (r.batterySilenced && n.bombard) p.push(`${D}'s Tower Catapults were beaten silent, and will not answer again until they are mended.`);
       {
       if (n.pots > 0) {
@@ -281,6 +280,9 @@ function tell(r: BattleReport, s: BattleStep, script: number): ChronicleSection 
           `All the while ${A}'s engines beat upon the stone: ${num(n.damage)} damage in all${split}. `,
           `The masonry took ${num(n.damage)} damage from ${A}'s engines${split}. `,
         ]) +
+          (n.byStrays > 0
+            ? `${num(n.byStrays)} of it came from stones that flew wide of the Battlements and struck the wall beneath them. `
+            : "") +
           (n.standing <= 0
             ? `**${D}'s wall is rubble.**`
             : n.breached
@@ -303,6 +305,8 @@ function tell(r: BattleReport, s: BattleStep, script: number): ChronicleSection 
             ])
           : `The barrage fell on rubble: there was nothing left standing in ${D}'s town to break.`,
       );
+      if (hit.length && n.aim === 1) p.push(`${A}'s crews had orders to look for the storehouses.`);
+      if (hit.length && n.aim === 2) p.push(`${A}'s crews had orders to look for the farms, mills, quarries and mines.`);
       return { heading: "The town", paragraphs: p };
     }
 
@@ -395,9 +399,13 @@ function tell(r: BattleReport, s: BattleStep, script: number): ChronicleSection 
           `${D} did not wait behind the wall: the garrison sallied against ${A}'s siege lines. `,
         ]) +
           (n.broke
-            ? `They broke through to the engines` +
-              (n.enginesWrecked > 0 ? ` and wrecked ${plural(n.enginesWrecked, "engine")}.` : `, battering them but wrecking none.`)
+            ? n.aim === 2
+              ? `They broke through and fell upon ${A}'s archers` +
+                (n.enginesWrecked > 0 ? `, and wrecked ${plural(n.enginesWrecked, "engine")} besides.` : `.`)
+              : `They broke through to the engines${n.aim === 1 ? " and the crews that served them" : ""}` +
+                (n.enginesWrecked > 0 ? ` and wrecked ${plural(n.enginesWrecked, "engine")}.` : `, battering them but wrecking none.`)
             : `${A}'s line held them short of the engines.`) +
+          (n.broke && n.fellBack ? ` ${A}'s archers fell back before them and left the crews to face the riders.` : "") +
           ` ${clash(A, D, s)} ${regularsBoth(A, D, s)}`,
       );
       return { heading: "The sally", paragraphs: p };

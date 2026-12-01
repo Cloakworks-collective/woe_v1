@@ -18,12 +18,12 @@ import {
 } from "@/lib/constants";
 import { blackMarketAffordable, type Resource } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Black Market" };
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 /** The build cost the salvage rate is applied to. */
 type Spec = { gold: number; wood: number; stone: number; ore: number };
 

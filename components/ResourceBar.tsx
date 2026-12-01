@@ -20,8 +20,8 @@ import {
 } from "@/lib/engine";
 import type { WorldMeta } from "@/lib/server/store";
 import { leaveSession, toggleTheme } from "@/app/actions";
+import { fmt } from "@/lib/format";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const hrs = (turns: number) => (turns / 6).toFixed(turns < 6 ? 1 : 0); // 6 turns/hour
 const signed = (n: number) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
 

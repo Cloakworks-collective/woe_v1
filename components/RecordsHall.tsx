@@ -7,13 +7,12 @@ import Link from "next/link";
 import { Art } from "./Art";
 import { LeaderTable } from "./ElderAges";
 import type { ElderCell, ElderTable } from "@/lib/lore/elderAges";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+import { fmt } from "@/lib/format";
 
 /* ── Hand-drawn marks (one house style: 1.6 stroke, round caps, 24-grid) ── */
 
 /** A laurel wreath — two mirrored branches cupping the champion. */
-export function LaurelSVG({ className }: { className?: string }) {
+function LaurelSVG({ className }: { className?: string }) {
   const leaves = [0, 1, 2, 3, 4].map((i) => {
     const t = i / 4;
     const angle = -150 + t * 115; // sweep up the left branch
@@ -94,7 +93,7 @@ export interface DaisEntry {
   score: number;
 }
 
-export function VictorsDais({ top, eraName }: { top: DaisEntry[]; eraName: string }) {
+function VictorsDais({ top, eraName }: { top: DaisEntry[]; eraName: string }) {
   if (top.length === 0) return null;
   const order: { entry?: DaisEntry; place: 1 | 2 | 3 }[] = [
     { entry: top[1], place: 2 },
@@ -141,7 +140,7 @@ export function VictorsDais({ top, eraName }: { top: DaisEntry[]; eraName: strin
 
 /* ── Pennant chapter banner ─────────────────────────────────────────────── */
 
-export function ChapterHead({
+function ChapterHead({
   mark,
   title,
   note,
@@ -251,7 +250,7 @@ function HolderName({ clan, name }: { name: string; clan: ElderCell }) {
   );
 }
 
-export function CharterCards({ table }: { table: ElderTable }) {
+function CharterCards({ table }: { table: ElderTable }) {
   const charters = groupCharters(table.rows);
   const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   return (

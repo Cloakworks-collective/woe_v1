@@ -37,11 +37,11 @@ export const RESEARCH_FIELDS: ResearchFieldMeta[] = [
   { id: "forestry", name: "Forestry", desc: "Lumberjack output, up to +100%", ranked: true },
   { id: "masonry", name: "Masonry", desc: "Quarryman output, up to +100%", ranked: true },
   { id: "deep_smelting", name: "Deep Smelting", desc: "Miner output, up to +100%", ranked: true },
-  { id: "tradecraft", name: "Tradecraft", desc: "+20%/lvl to every spy mission. The Shadow Guild unlocks the ops; this makes them bite", ranked: false },
+  { id: "tradecraft", name: "Tradecraft", desc: "Every spy does 20% more per level, and fewer of them are caught. The Shadow Guild unlocks the missions", ranked: false },
   // Neither covert field unlocks anything any more — the Shadow Guild and the
   // Ranger's Lodge do, level for level. These two are pure multipliers, and the
   // description says so rather than implying a gate that no longer exists.
-  { id: "pathfinding", name: "Pathfinding", desc: "+20%/lvl to recon and to your catch chance. The Ranger's Lodge unlocks the ops; this sharpens them", ranked: false },
+  { id: "pathfinding", name: "Pathfinding", desc: "Your scouting missions cost fewer turns, and your realm is harder to scout and to spy on. The Ranger's Lodge unlocks the missions", ranked: false },
   { id: "art_of_war", name: "The Art of War", desc: "Attack multiplier, all troops, up to +100%", ranked: true },
   { id: "shieldcraft", name: "Shieldcraft", desc: "Defence multiplier, all troops, up to +100%", ranked: true },
   // ONE siege field, not two. Siegecraft and Siege Accuracy were split because
@@ -50,8 +50,8 @@ export const RESEARCH_FIELDS: ResearchFieldMeta[] = [
   // detail, not a decision a player was ever making. Nobody built engines and
   // then chose NOT to aim them: the two were always bought together, so they
   // were two prices for one idea. Merged, Siegecraft does both.
-  { id: "siegecraft", name: "Siegecraft", desc: "Siege engine power up to +100%, AND trebuchet accuracy: 30%→60% against walls, 20%→50% against buildings, sharper counter-battery", ranked: true },
-  { id: "medicine", name: "Medicine", desc: "Field surgeons: a share of the sellswords who fall defending you are pulled off the field alive, so the screen in front of your regulars lasts longer", ranked: true },
+  { id: "siegecraft", name: "Siegecraft", desc: "Siege engine power up to +100%, AND accuracy for every thrower: trebuchets 30%→60% against walls, 20%→50% against buildings and 20%→40% against the Battlements; Tower Catapults, ballistae and Springalds 30%→60%", ranked: true },
+  { id: "medicine", name: "Medicine", desc: "Field surgeons: 4%/lvl of your fallen are carried off the field alive, up to 20% — attacking or defending, your own and the hired counted apart", ranked: true },
   { id: "free_companies", name: "Free Companies", desc: "Sellsword contracts, up to −50% on the price of hiring", ranked: false },
   { id: "statecraft", name: "Statecraft", desc: "Multiplies your tax income, ×2 at level 5 — the treasury, not the workshops", ranked: true },
   // Deliberately UNRANKED. It publishes nothing about your army and everything
@@ -122,6 +122,12 @@ export {
 
 /** RP to complete your `order`-th research level overall (1-based) —
  *  RESEARCH_COST_CURVE evaluated at x = order, rounded to whole points. */
+/** The price of the Nth level to a ruler whose clan Wonder takes `discount`
+ *  off it. Rounded up: a discount never rounds the price below what it is. */
+export function researchCost(order: number, discount = 0): number {
+  return Math.ceil(researchOrdinalCost(order) * (1 - discount) - 1e-9);
+}
+
 export function researchOrdinalCost(order: number): number {
   return Math.round(evalCurve(RESEARCH_COST_CURVE, Math.max(1, order)));
 }

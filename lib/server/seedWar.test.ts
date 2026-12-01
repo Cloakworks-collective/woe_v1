@@ -25,12 +25,11 @@ function readyWorld(): World {
     p.turnsAvailable = 400;
     p.spyTurnsAvailable = 200;
     p.army.stamina = 100;
-    // Enough knives that a raid clears REFUSAL_RATE against a 60-ranger
-    // watch — the guild declines anything hopeless, and 6 against 60 is.
+    // Enough spies for a party at full strength against a 60-scout watch.
     p.army.spies = Math.max(p.army.spies, 200);
     p.army.scouts = Math.max(p.army.scouts, 60);
-    p.buildings.shadow_guild = 5;
-    p.buildings.rangers_lodge = 5;
+    p.buildings.shadow_guild = 10;
+    p.buildings.rangers_lodge = 10;
   }
   return world;
 }
@@ -65,32 +64,61 @@ describe("the war seeder's preparation", () => {
     const world = readyWorld();
     const r = applyOneCommand(world, A, "covert", {
       targetId: B,
-      op: "survey_coffers",
+      op: "survey_gold",
       agents: 8,
+      turns: 8,
     });
     expect(r.result.ok, r.result.message).toBe(true);
     const log = world.players[A].covertLog ?? [];
     expect(log).toHaveLength(1);
-    expect(log[0].opId).toBe("survey_coffers");
+    expect(log[0].opId).toBe("survey_gold");
     expect(log[0].targetName).toBe(world.players[B].name);
     expect(log[0].detail.length).toBeGreaterThan(0);
   });
 
   it("both arms file, newest first", () => {
     const world = readyWorld();
-    applyOneCommand(world, A, "covert", { targetId: B, op: "survey_coffers", agents: 8 });
-    applyOneCommand(world, A, "covert", { targetId: B, op: "torch_stores", agents: 60 });
+    applyOneCommand(world, A, "covert", { targetId: B, op: "survey_gold", agents: 8, turns: 8 });
+    applyOneCommand(world, A, "covert", { targetId: B, op: "torch_stores", agents: 60, turns: 30 });
     const log = world.players[A].covertLog ?? [];
     expect(log).toHaveLength(2);
     expect(log[0].arm).toBe("spy"); // newest first
     expect(log[1].arm).toBe("scout");
+    expect(log.every((r) => r.side === "sent")).toBe(true);
+  });
+
+  it("a spy mission files a second report, on the realm that suffered it", () => {
+    const world = readyWorld();
+    world.players[B].resources.food = 500_000;
+    applyOneCommand(world, A, "covert", { targetId: B, op: "torch_stores", agents: 60, turns: 30 });
+    const [mine] = world.players[A].covertLog ?? [];
+    const [theirs] = world.players[B].covertLog ?? [];
+    expect(theirs.side).toBe("suffered");
+    expect(theirs.opId).toBe("torch_stores");
+    expect(theirs.sent).toBe(0); // never how many came
+    expect(theirs.id).not.toBe(mine.id);
+    // The sender is named there only if a spy was caught.
+    expect(theirs.targetName).toBe(mine.exposed ? world.players[A].name : "");
+    expect(theirs.resourcesDestroyed).toBe(mine.resourcesDestroyed);
+    // A scouting mission tells the target nothing at all.
+    applyOneCommand(world, A, "covert", { targetId: B, op: "survey_gold", agents: 8, turns: 8 });
+    expect(world.players[B].covertLog).toHaveLength(1);
+  });
+
+  it("a refusal files a report for the sender only", () => {
+    const world = readyWorld();
+    const r = applyOneCommand(world, A, "covert", { targetId: B, op: "torch_stores", agents: 60, turns: 4 });
+    expect(r.result.ok).toBe(true);
+    expect(r.result.message).toMatch(/\b30 turns\b/);
+    expect(world.players[A].covertLog![0].outcome).toBe("refused");
+    expect(world.players[B].covertLog ?? []).toHaveLength(0);
   });
 
   it("the era peace WOULD refuse everything — which is why the seeder opens it", () => {
     const world = readyWorld();
     world.meta.eraStartedAtTick = world.meta.tickNumber; // slam the peace shut
     const atk = applyOneCommand(world, A, "attack", { targetId: B, mode: "raid" });
-    const spy = applyOneCommand(world, A, "covert", { targetId: B, op: "survey_coffers", agents: 8 });
+    const spy = applyOneCommand(world, A, "covert", { targetId: B, op: "survey_gold", agents: 8, turns: 8 });
     expect(atk.result.ok).toBe(false);
     expect(spy.result.ok).toBe(false);
     expect(world.battles).toHaveLength(0);
@@ -99,20 +127,14 @@ describe("the war seeder's preparation", () => {
 });
 
 describe("the covert command carries a turn offer", () => {
-  it("passes extra turns through, clamped to the last USEFUL one", () => {
+  it("passes extra turns through, and takes no more than three times the least", () => {
     const world = readyWorld();
     const before = world.players[A].spyTurnsAvailable;
     applyOneCommand(world, A, "covert", {
-      targetId: B, op: "torch_stores", agents: 60, turns: 100,
+      targetId: B, op: "torch_stores", agents: 60, turns: 200,
     });
-    const spent = before - world.players[A].spyTurnsAvailable;
-    // Preparation caps at 3x the minimum (PREPARATION.MAX / PER_EXTRA_MULTIPLE
-    // = 2 extra multiples), so of the 100 offered only 3 x ceil(60 x 0.28) = 51
-    // are worth anything — and only that much is taken. Patience past the cap
-    // used to be pocketed for no bonus.
-    const minimum = Math.ceil(60 * 0.28);
-    expect(spent).toBeGreaterThan(minimum);
-    expect(spent).toBe(minimum * 3);
+    // 60 spies on a level 1 mission want 30 turns; patience stops at 90.
+    expect(before - world.players[A].spyTurnsAvailable).toBe(90);
   });
 
   it("refuses garbage in the turns field rather than corrupting the ledger", () => {
@@ -131,12 +153,14 @@ describe("the covert command carries a turn offer", () => {
     expect(Number.isFinite(world.players[A].spyTurnsAvailable)).toBe(true);
   });
 
-  it("and pays the minimum when none is offered", () => {
+  it("and must be named: the ruler says how long they may take", () => {
     const world = readyWorld();
     const before = world.players[A].spyTurnsAvailable;
-    applyOneCommand(world, A, "covert", { targetId: B, op: "torch_stores", agents: 60 });
-    const spent = before - world.players[A].spyTurnsAvailable;
-    expect(spent).toBeGreaterThan(0);
-    expect(spent).toBeLessThan(100);
+    for (const op of ["torch_stores", "survey_gold"]) {
+      const { result } = applyOneCommand(world, A, "covert", { targetId: B, op, agents: 60 });
+      expect(result.ok, op).toBe(false);
+      expect(result.message, op).toMatch(/how many spy turns/i);
+    }
+    expect(world.players[A].spyTurnsAvailable).toBe(before);
   });
 });

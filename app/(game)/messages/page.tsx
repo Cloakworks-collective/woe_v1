@@ -87,7 +87,7 @@ export default async function LettersPage({
       <CommsTabs />
       <Panel
         title="Letters"
-        info="Private and permanent — a letter is between the two of you, and it is not wiped when the age ends."
+        info="Private — a letter is between the two of you. Letters are cleared when the age ends."
       >
         <div className="dm-room">
           <Correspondents entries={entries} activeId={partner?.id} />

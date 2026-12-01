@@ -105,7 +105,7 @@ const usingSupabase = () => getSupabaseClient() !== null;
  * deployment can easily not have run yet. That must not be a 500 on a public
  * page: it is a setup step, so it gets a setup message.
  */
-export class ForumSchemaMissing extends Error {
+class ForumSchemaMissing extends Error {
   constructor() {
     super("The forum tables have not been created yet.");
     this.name = "ForumSchemaMissing";

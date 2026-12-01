@@ -1,5 +1,5 @@
 // World lifecycle: seeding, the 10-minute tick (with catch-up), the daily
-// reset, tribute siphons, and the era victory clocks (spec/overview.md).
+// reset, war reparations, and the era victory clocks (spec/overview.md).
 
 import {
   CLAN_BUILDING_POINTS,
@@ -7,7 +7,6 @@ import {
   EXPERIENCE,
   HOLD_CLOCKS,
   ARMY_FLOORS,
-  WONDER_MAX_LEVEL,
   VACATION_TICKS_PER_ERA,
   TICKS_PER_HOUR,
   TURNS_PER_DAY,
@@ -16,12 +15,12 @@ import {
 } from "../constants";
 import type { Race } from "../constants/races";
 import {
-  civilians,
   hallPenaltyFactor,
   departOnVacation,
-  lapseStaleWar,
+  clanRevengeAgainst,
+  researchDiscount,
+  wonderHoldsClock,
   marketPrice,
-  military,
   newClan,
   newEmpire,
   normalizeClan,
@@ -30,7 +29,6 @@ import {
   processSteward,
   processTurnTick,
   rankingScore,
-  totalPopulation,
   type Clan,
   type Player,
   regularTroops,
@@ -50,6 +48,7 @@ import {
 } from "./store";
 import { fetchServiceWorld, worldServiceEnabled } from "./worldClient";
 import { buildEraTables } from "./eraTables";
+import { collectReparations, heldByReparations, reparationRoll, settleClanPolitics } from "./clanWorld";
 
 export const ERA_PEACE_TICKS = ERA_PEACE_DAYS * TURNS_PER_DAY;
 export const REVENGE_WINDOW_TICKS = 18 * TICKS_PER_HOUR;
@@ -60,7 +59,7 @@ export const REVENGE_WINDOW_TICKS = 18 * TICKS_PER_HOUR;
 /** World objects already swept by normalizePlayer/normalizeClan — see getWorld. */
 const normalizedWorlds = new WeakSet<World>();
 
-export const ONLINE_WINDOW_MS = 15 * 60 * 1000;
+const ONLINE_WINDOW_MS = 15 * 60 * 1000;
 
 export function isOnline(p: Player, now = Date.now()): boolean {
   return !!p.lastSeenAtMs && now - p.lastSeenAtMs < ONLINE_WINDOW_MS;
@@ -86,8 +85,7 @@ export function revengePendingOn(world: World, playerId: string, tick: number): 
   const clanId = world.players[playerId]?.clanId;
   if (clanId) {
     for (const c of Object.values(world.clans)) {
-      const r = c.pendingRevenge;
-      if (r && r.againstClanId === clanId && tick <= r.expiresAtTick) return true;
+      if (clanRevengeAgainst(c, clanId, tick)) return true;
     }
   }
   return false;
@@ -290,10 +288,14 @@ export async function getWorld(opts: { forceReload?: boolean } = {}): Promise<Wo
     }
   }
   // Bring legacy saves into the current shape (typed mercenaries; no warrior
-  // pool; §14.3 ms hold clocks). Idempotent, so it's safe to run on every load.
-  for (const p of Object.values(world.players)) normalizePlayer(p);
-  for (const c of Object.values(world.clans)) normalizeClan(c);
-  normalizeMeta(world.meta);
+  // pool; §14.3 ms hold clocks). Once per world OBJECT, as above: the store
+  // hands the same cached snapshot back until something is saved.
+  if (!normalizedWorlds.has(world)) {
+    for (const p of Object.values(world.players)) normalizePlayer(p);
+    for (const c of Object.values(world.clans)) normalizeClan(c);
+    normalizeMeta(world.meta);
+    normalizedWorlds.add(world);
+  }
   return world;
 }
 
@@ -402,12 +404,14 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
   world.meta.tickNumber += 1;
   const tick = world.meta.tickNumber;
 
+  const paying = reparationRoll(world, tick);
   for (const p of Object.values(world.players)) {
     const clan = p.clanId ? world.clans[p.clanId] : undefined;
     const before = { gold: p.gold, ...p.resources };
     const { player: next, events } = processTurnTick(p, {
       currentTick: tick,
       hallPenaltyFactor: hallPenaltyFactor(clan),
+      researchDiscount: researchDiscount(clan),
       // p is replaced two lines down and never read again — see the waiver
       // note in processTurnTick for why this one call site may skip the clone.
       unsafeInPlace: true,
@@ -415,28 +419,22 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
     world.players[p.id] = next;
     for (const e of events) pushInbox(world, p.id, e);
 
-    // War tribute: 20% of this tick's gains siphon to the victor's storage.
-    if (clan?.tribute && clan.tribute.endsAtTick > tick) {
-      const winner = world.clans[clan.tribute.toClanId];
-      if (winner && clan.tribute.collectedGoldEq < WAR.TRIBUTE_CAP_GOLD_EQ) {
-        const take = (kind: "gold" | Resource, gained: number) => {
-          const cut = Math.max(0, Math.floor(gained * WAR.TRIBUTE_RATE));
-          if (cut === 0) return;
-          if (kind === "gold") next.gold -= cut;
-          else next.resources[kind] -= cut;
-          winner.storage[kind] += cut;
-          clan.tribute!.collectedGoldEq += cut; // resources valued 1:1 for the cap
-        };
-        take("gold", next.gold - before.gold);
-        for (const r of ["food", "wood", "stone", "ore"] as Resource[]) {
-          take(r, next.resources[r] - before[r]);
-        }
-      }
+    // War reparations: a share of what the realm made this turn, or of what it
+    // was held to when the war began, goes to each clan it lost to.
+    const owed = paying.get(p.id);
+    if (owed) {
+      collectReparations(next, owed, {
+        gold: next.gold - before.gold,
+        food: next.resources.food - before.food,
+        wood: next.resources.wood - before.wood,
+        stone: next.resources.stone - before.stone,
+        ore: next.resources.ore - before.ore,
+      });
     }
 
     // The Steward (premium): build/research queues + standing orders.
     if (next.premium) {
-      const s = processSteward(world.players[p.id]);
+      const s = processSteward(world.players[p.id], tick);
       world.players[p.id] = s.player;
       for (const e of s.events) pushInbox(world, p.id, e);
     }
@@ -453,7 +451,7 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
         type: "info",
         detail: "Your queued vacation is void — your vacation days for this age are spent.",
       });
-    } else if (!revengePendingOn(world, p.id, tick)) {
+    } else if (!revengePendingOn(world, p.id, tick) && !heldByReparations(world, p.id, tick)) {
       // Stamped HERE, not when the queue was joined — the absence starts when
       // you actually leave, and the return shield is measured from it.
       departOnVacation(p, tick);
@@ -464,9 +462,10 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
     }
   }
 
-  // Wars nobody is fighting lapse (checked hourly — the clock is 72h, so this
-  // is plenty fine-grained and keeps it off the per-tick hot path).
-  if (tick % TICKS_PER_HOUR === 0) lapseQuietWars(world, tick);
+  // Clan politics turn with the hour: alliances run out, truces begin or
+  // become peace, and wars nobody is fighting lapse. Every clock involved is
+  // measured in hours, so this is fine-grained enough and off the hot path.
+  if (tick % TICKS_PER_HOUR === 0) settleClanPolitics(world, tick);
 
   // Market price history — one sample per hour, ~2 weeks kept.
   if (tick % TICKS_PER_HOUR === 0) {
@@ -498,39 +497,6 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
   }
 
   updateCrown(world, nowMs);
-}
-
-/**
- * End every war that has gone quiet for WAR.STALE_HOURS. Each pair is judged
- * once: whoever led on net kills takes the record, and a war that never drew
- * blood simply lapses with no winner and no loser.
- */
-function lapseQuietWars(world: World, tick: number): void {
-  const seen = new Set<string>();
-  for (const clan of Object.values(world.clans)) {
-    for (const w of [...clan.wars]) {
-      const other = world.clans[w.clanId];
-      if (!other) continue;
-      const pair = [clan.id, other.id].sort().join(":");
-      if (seen.has(pair)) continue;
-      seen.add(pair);
-
-      const r = lapseStaleWar(clan, other, tick);
-      if (!r.lapsed) continue;
-      world.clans[clan.id] = r.a;
-      world.clans[other.id] = r.b;
-
-      const line = r.winner
-        ? `⚔ The war between ${clan.name} and ${other.name} lapses after ${WAR.STALE_HOURS}h of quiet — ${
-            world.clans[r.winner]?.name ?? "the leader"
-          } held the field and takes the win. No tribute is paid.`
-        : `⚔ The war between ${clan.name} and ${other.name} lapses after ${WAR.STALE_HOURS}h of quiet — no blood was drawn, so neither banner claims it.`;
-      pushChronicle(world, "war", line);
-      for (const m of [...r.a.members, ...r.b.members]) {
-        pushInbox(world, m, { type: "clanEvent", detail: line.replace(/^⚔ /, "") });
-      }
-    }
-  }
 }
 
 /** Process all wall-clock-due ticks (10 minutes each). Idempotent catch-up. */
@@ -613,9 +579,11 @@ export function runDueTicks(world: World, now = new Date(), cap?: number): numbe
 
 // ── Victory clocks (spec/overview.md) ────────────────────────────────────────
 
-export function clanScore(world: World, clan: Clan): number {
+/** A clan's score: its members' plus its works'. Pass `scores` when the
+ *  members have already been scored, so nobody is scored twice. */
+export function clanScore(world: World, clan: Clan, scores?: Map<string, number>): number {
   let s = clan.members.reduce(
-    (sum, id) => sum + (world.players[id] ? rankingScore(world.players[id]) : 0),
+    (sum, id) => sum + (world.players[id] ? (scores?.get(id) ?? rankingScore(world.players[id])) : 0),
     0,
   );
   const b = clan.buildings;
@@ -749,7 +717,7 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   // Same rule as the player reduce above: clanScore sums rankingScore over
   // every member, so calling it inside the comparator was quadratic twice
   // over. Once per clan, then compare numbers.
-  const clanScores = new Map(clans.map((c) => [c.id, clanScore(world, c)]));
+  const clanScores = new Map(clans.map((c) => [c.id, clanScore(world, c, scores)]));
   const topClan = clans.reduce((a, b) => ((clanScores.get(b.id) ?? 0) > (clanScores.get(a.id) ?? 0) ? b : a));
   const clanRegulars = topClan.members.reduce(
     (sum, id) => sum + (world.players[id] ? regularTroops(world.players[id]) : 0),
@@ -763,7 +731,9 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   // could take the age purely by mustering troops, and the whole clan economy
   // (the pool, the 3× rule, the deep Storage the Wonder needs) would be
   // optional decoration.
-  const wonderDone = (topClan.buildings.wonderLevel ?? 0) >= WONDER_MAX_LEVEL;
+  // It must also STAND: cracked below WONDER_CLOCK_MIN_HEALTH it holds no
+  // clock, and the clock waits (it does not reset) until it is mended.
+  const wonderDone = wonderHoldsClock(topClan);
   const clanEligible =
     clanRegulars >= ARMY_FLOORS.CLAN && wonderDone && !frozen ? topClan.id : undefined;
   // Tell every member of the affected clan when the Clan Victory clock starts/stops.

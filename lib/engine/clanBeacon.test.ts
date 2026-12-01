@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CLAN_BEACON, TICKS_PER_HOUR } from "../constants";
 import { beaconGraceHours } from "../constants/clans";
-import { atWar, declareWar, newClan, normalizeClan, warIsHot, worksLevel } from "./clanOps";
+import { newClan, normalizeClan, worksLevel } from "./clanOps";
+import { atWar, declareWar, warHotAtTick, warIsHot } from "./clanPolitics";
+import { scoutWatch, scoutsNeeded } from "./scouting";
+import { spiesNeeded, spyWatch } from "./spying";
+import { covertOp } from "../constants/espionage";
+import { SPYING } from "../constants";
 import { newEmpire } from "./newEmpire";
 import type { Clan } from "./types";
 
@@ -23,6 +28,18 @@ describe("the Clan Beacon — grace before the war turns lethal", () => {
 
   it("caps at 24h even if the level ladder is later extended", () => {
     expect(beaconGraceHours(99)).toBe(CLAN_BEACON.MAX_GRACE_HOURS);
+  });
+
+  it("a cracked Beacon adds fewer hours, and never loses the free six", () => {
+    expect(beaconGraceHours(3, 0.5)).toBe(15);
+    expect(beaconGraceHours(3, 0)).toBe(6);
+    const a = clanOf("a");
+    const b = clanOf("b", 3);
+    b.buildings.integrity.beacon = 0.5;
+    const { clan: A, target: B } = declareWar(a, b, 1000);
+    expect(warHotAtTick(A, B)).toBe(1000 + 15 * H);
+    expect(warIsHot(A, B, 1000 + 14 * H)).toBe(false);
+    expect(warIsHot(A, B, 1000 + 15 * H)).toBe(true);
   });
 
   it("holds war rules off until the DEFENDER's grace expires", () => {
@@ -79,14 +96,52 @@ describe("declaring war arms BOTH banners", () => {
     expect(A.wars[0].declaredAtTick).toBe(B.wars[0].declaredAtTick);
   });
 
-  it("clears both friendly lists", () => {
+  it("cannot be declared on yourself or twice", () => {
+    const a = clanOf("a");
+    expect(() => declareWar(a, a, 1)).toThrow(/yourself/);
+    const { clan: A, target: B } = declareWar(a, clanOf("b"), 1);
+    expect(() => declareWar(A, B, 2)).toThrow(/Already at war/);
+    expect(() => declareWar(B, A, 2)).toThrow(/Already at war/);
+  });
+
+  it("drops any offer of alliance standing between the two", () => {
     const a = clanOf("a");
     const b = clanOf("b");
-    a.friendly.push(b.id);
-    b.friendly.push(a.id);
-    const { clan: A, target: B } = declareWar(a, b, 1);
-    expect(A.friendly).not.toContain(B.id);
-    expect(B.friendly).not.toContain(A.id);
+    b.allianceOffers = [{ fromClanId: a.id, byId: "a-leader", atTick: 0 }];
+    expect(declareWar(a, b, 1).target.allianceOffers).toEqual([]);
+  });
+});
+
+describe("the Clan Beacon — a wider watch for every member", () => {
+  const realm = () => {
+    const p = newEmpire({ id: "t", name: "t", race: "human" });
+    p.idlePeasants = 3000;
+    return p;
+  };
+  const scout = () => newEmpire({ id: "s", name: "s", race: "human" });
+  const torch = covertOp("torch_stores")!;
+
+  it("multiplies the watch against scouts and against spies", () => {
+    const t = realm();
+    expect(scoutWatch(t, 0.3)).toBeCloseTo(scoutWatch(t) * 1.3);
+    expect(spyWatch(t, torch.id, 0.3)).toBeCloseTo(spyWatch(t, torch.id) * 1.3);
+    expect(scoutWatch(t, 0)).toBe(scoutWatch(t));
+  });
+
+  it("means more scouts and more spies are needed", () => {
+    const t = realm();
+    expect(scoutsNeeded(t, scout(), 0, 0.3)).toBeGreaterThan(scoutsNeeded(t, scout()));
+    expect(spiesNeeded(torch, t, 0.3)).toBeGreaterThan(spiesNeeded(torch, t));
+  });
+
+  it("goes past the ceiling a realm's own watch stops at", () => {
+    const t = realm();
+    t.army.scouts = 1_000_000;
+    t.buildings.rangers_lodge = 10;
+    t.research.levels.pathfinding = 10;
+    t.army.scoutOrder = "stores";
+    expect(spyWatch(t, torch.id)).toBe(SPYING.WATCH.MAX);
+    expect(spyWatch(t, torch.id, 0.3)).toBeCloseTo(SPYING.WATCH.MAX * 1.3);
   });
 });
 

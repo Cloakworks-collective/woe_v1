@@ -27,6 +27,7 @@ function player(id: string): Player {
 function clanOf(leader: Player): Clan {
   const c = newClan("c1", "Iron Pact", leader);
   leader.clanId = c.id;
+  c.buildings.hallLevel = 2; // seats an Officer, and holds eight
   return c;
 }
 

@@ -24,20 +24,29 @@ export interface TargetState {
    *  orders against yourself. */
   isSelf?: boolean;
   /**
-   * Their clan is ALLIED with yours.
-   *
-   * Deliberately NOT a blocker: the pact never stops a blow, it only makes one
-   * treachery (see AllyStrikeDialog and the treachery path in doAttack). It
-   * lives here so the console knows to route the order through the confirmation
-   * that carries `breakAlliance=1`, which the pipeline demands.
+   * Why their clan and yours may not strike each other right now, in the
+   * pipeline's own words: an alliance, or the closed first day of a truce.
+   * It stops attacks and spies. Scouts only look, and may still ride.
    */
-  allied?: boolean;
+  clanBar?: string;
+  /**
+   * The clan your own is at truce with, when a blow against this ruler would
+   * BREAK that truce. Not a blocker: the blow lands. The consoles put the
+   * price in front of the ruler and send `breakTruce=1`, which the pipeline
+   * demands.
+   */
+  truceWith?: string;
 }
+
+/** What a ruler is told before a blow that would break a truce. */
+export const truceBreakWarning = (clanName: string): string =>
+  `A truce stands between your clan and ${clanName}. Striking now breaks it: the war resumes, your clan is marked untrustworthy and loses its Beacon grace, and you are marked twice over.`;
 
 /** Why this mode cannot be launched right now, or null if it can. */
 export function modeBlocked(mode: AttackMode, t: TargetState): string | null {
   if (t.isSelf) return "That is your own empire.";
   if (t.sameClan) return "They march under your own banner.";
+  if (t.clanBar) return t.clanBar;
   if (t.shielded) return "Under a shield — nothing may touch them yet.";
   // Vacation is checked BEFORE the revenge branch, because it stops revenge
   // too — `validateAttack` has always refused one against a departed ruler
@@ -59,6 +68,7 @@ export function allModesBlocked(t: TargetState): string | null {
   if (reasons.some((r) => r === null)) return null;
   if (t.isSelf) return "— your own seat —";
   if (t.sameClan) return "🤝 Your own banner — no attacks, scouting or spying.";
+  if (t.clanBar) return `🤝 ${t.clanBar}`;
   if (t.shielded) return "🛡 Shielded — no attacks or spying.";
   if (t.onVacation) return "🏖 On vacation — no attacks, scouting or spying.";
   return reasons[0];
@@ -67,9 +77,11 @@ export function allModesBlocked(t: TargetState): string | null {
 /** Covert work is barred by the shield AND by their vacation. Rangers and spies
  *  used to get through an absence; they no longer do — an empty town cannot
  *  catch anybody, so leaving the door open made vacation a free reading. */
-export function covertBlocked(t: TargetState): string | null {
+export function covertBlocked(t: TargetState, arm: "scout" | "spy" = "scout"): string | null {
   if (t.isSelf) return "— your own seat —";
   if (t.sameClan) return "🤝 Your own banner — no attacks, scouting or spying.";
+  // An alliance or a truce stops spies, who strike. Scouts only look.
+  if (arm === "spy" && t.clanBar) return `🤝 ${t.clanBar}`;
   if (t.shielded) return "🛡 Shielded — no attacks or spying.";
   if (t.onVacation) return "🏖 On vacation — no attacks, scouting or spying.";
   return null;

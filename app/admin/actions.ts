@@ -9,7 +9,6 @@ import {
   checkPassword,
   clearAdminSession,
   clearImpersonation,
-  impersonatedPlayerId,
   isAdmin,
   setAdminSession,
   setImpersonation,
@@ -23,6 +22,8 @@ import {
   TICKS_PER_HOUR,
   TURNS_PER_DAY,
   type BuildingId,
+  SCOUT_OPS,
+  SPY_OPS,
 } from "@/lib/constants";
 import type { Race } from "@/lib/constants/races";
 import type { MarketOrder, Player, Resource } from "@/lib/engine";
@@ -495,12 +496,13 @@ export async function adminSeedWar(formData: FormData): Promise<void> {
       p.shieldUntilTick = 0;
       p.onVacation = false;
       p.turnsAvailable = 400;
-      p.spyTurnsAvailable = 200;
+      p.spyTurnsAvailable = 2000; // a seeded campaign, not a day's budget
       p.army.stamina = 100;
       p.army.spies = Math.max(p.army.spies, 60);
       p.army.scouts = Math.max(p.army.scouts, 60);
-      p.buildings.shadow_guild = Math.max(p.buildings.shadow_guild ?? 0, 5);
-      p.buildings.rangers_lodge = Math.max(p.buildings.rangers_lodge ?? 0, 5);
+      // Every mission, so the reports show the full range.
+      p.buildings.shadow_guild = 10;
+      p.buildings.rangers_lodge = 10;
       p.buildings.war_foundry = Math.max(p.buildings.war_foundry ?? 0, 6);
       p.army.siegeEngineers = Math.max(p.army.siegeEngineers, 40);
       p.army.siegeGear = { ...p.army.siegeGear, rams: 6, ballistae: 4, trebuchets: 8, ladders: 6 };
@@ -549,25 +551,22 @@ export async function adminSeedWar(formData: FormData): Promise<void> {
     // ── 4 · The shadow war ────────────────────────────────────────────────
     // Every scout op and every spy op at least once, so the desk shows the
     // full range: clean runs, caught runs, intel and sabotage alike.
-    const SCOUT_RUN = ["survey_coffers", "map_walls", "map_army", "map_siege", "map_research"];
-    const SPY_RUN = [
-      "torch_stores", "steal_resources", "sabotage_siege",
-      "sabotage_walls", "incite_unrest", "sow_doubt", "steal_research",
-    ];
+    const SCOUT_RUN = SCOUT_OPS.map((o) => o.id);
+    const SPY_RUN = SPY_OPS.map((o) => o.id);
     SCOUT_RUN.forEach((op, i) =>
-      run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 8 + i * 2 }),
+      run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 12 + i * 2, turns: 10 + i * 8 }),
     );
     SPY_RUN.forEach((op, i) =>
-      run(viewer.id, "covert", { targetId: pick(i + 1).id, op, agents: 6 + i }),
+      run(viewer.id, "covert", { targetId: pick(i + 1).id, op, agents: 30 + i * 2, turns: (30 + i * 2) * (i + 1) }),
     );
     // A second pass on two rivals, so the "only this target" filter has
     // something to gather.
-    ["survey_coffers", "map_walls", "map_army"].forEach((op) =>
-      run(viewer.id, "covert", { targetId: others[0].id, op, agents: 12 }),
+    ["survey_gold", "map_defences", "map_army"].forEach((op) =>
+      run(viewer.id, "covert", { targetId: others[0].id, op, agents: 12, turns: 30 }),
     );
-    // And shadows sent AT the viewer, so their rangers have work to show.
+    // And spies sent AT the viewer, so the watch has reports of its own.
     for (let i = 0; i < 4; i++) {
-      run(pick(i).id, "covert", { targetId: viewer.id, op: "torch_stores", agents: 10 });
+      run(pick(i).id, "covert", { targetId: viewer.id, op: SPY_RUN[i * 2], agents: 40, turns: 40 * (i * 2 + 1) });
     }
 
     // ── 5 · Spread the timestamps ─────────────────────────────────────────

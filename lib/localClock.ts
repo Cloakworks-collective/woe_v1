@@ -9,7 +9,7 @@
 // they can be tested. The component owns the React; this owns the arithmetic.
 
 /** Minutes past midnight, in a zone `zoneMins` east of UTC. */
-export function minutesOfDay(atMs: number, zoneMins: number): number {
+function minutesOfDay(atMs: number, zoneMins: number): number {
   const shifted = new Date(atMs + zoneMins * 60_000);
   return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }

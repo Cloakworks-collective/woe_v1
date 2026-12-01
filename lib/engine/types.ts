@@ -5,8 +5,9 @@
 import type { Race } from "../constants/races";
 import type { BuildingId, CounterType } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
-import type { CatapultOrder, FirePotOrder,
-  ParapetOrder, TrebuchetOrder } from "../constants/battleBalance";
+import type { ArcherOrder, CatapultOrder, FirePotTarget,
+  ParapetPiece, SallyOrder, TownAim, TrebuchetTarget } from "../constants/battleBalance";
+import type { ScoutOrder } from "../constants/covertBalance";
 import { EFFECT_PER_LEVEL, EXPERIENCE, MAX_FIELD_LEVEL, RESEARCH_EFFECT_PER_LEVEL, shelterAtLevel } from "../constants";
 
 export type Resource = "food" | "wood" | "stone" | "ore";
@@ -22,9 +23,6 @@ export type SiegeGearType =
   | "trebuchets";
 /** The arms that can be hired as well as raised. */
 export type MercArm = "footman" | "archer" | "cavalry" | "engineer" | "spy" | "scout";
-/** Every arm you can hire, in the order the troops page offers them. Exported
- *  so a UI listing prices per arm cannot fall out of step with the type. */
-export const MERC_ARMS: MercArm[] = ["footman", "archer", "cavalry", "engineer", "spy", "scout"];
 export type WorkerRole =
   | "farmers"
   | "quarrymen"
@@ -56,7 +54,7 @@ export interface MercForce {
   scouts: number;
 }
 
-export interface ArmyState {
+interface ArmyState {
   footmen: TroopCounts;
   archers: TroopCounts;
   cavalry: TroopCounts;
@@ -80,8 +78,8 @@ export interface ArmyState {
   stamina: number; // 0–100
   /**
    * The battle line's veterancy, in EXPERIENCE POINTS — a running ledger with
-   * no ceiling, not a 0–100 pool. Credited for the men you kill, debited for the
-   * men you lose or discharge. `veterancyBonus()` turns it into the multiplier.
+   * no ceiling, not a 0–100 pool. Paid for the men you kill; the share that
+   * falls with your veterans is lost. `veterancyBonus()` turns it into the multiplier.
    *
    * Points, not percent: 100,000 is +2%, 5,000,000 is +100%, and there is
    * nothing stopping an empire going past that. See the EXPERIENCE block in
@@ -95,27 +93,54 @@ export interface ArmyState {
    * the wall; `veterancyBonus()` turns it into the multiplier.
    */
   siegeExperiencePoints: number;
+  /**
+   * Regulars of the battle line trained less than EXPERIENCE.RECRUIT_HOURS
+   * ago, in groups that come of age together. They are INCLUDED in the counts
+   * above; this only says how many of each are still green. Recruits get no
+   * veterancy and carry no experience (lib/engine/experience.ts).
+   */
+  recruits?: RecruitGroup[];
   /** Standing order: ride out at the besieger, or hold the wall? Cavalry are
    *  wasted behind stone and murderous in the open, so this is a real choice
    *  and not merely a toggle. */
   sortieEnabled?: boolean;
+  /** What your scouts guard hardest against spies — see SCOUT_ORDERS. */
+  scoutOrder?: ScoutOrder;
+  /** What the sally goes for once it is through — see SALLY_ORDERS. */
+  sallyOrder?: SallyOrder;
+  /** When you besiege and they sally: do your archers stand or fall back — see ARCHER_ORDERS. */
+  archerOrder?: ArcherOrder;
   /**
-   * Standing order for your TREBUCHETS: their Battlements, the wall, or both?
-   * See TREBUCHET_ORDERS. Defaults to "balanced" when unset.
+   * Standing orders for your TREBUCHETS: the list of targets they work down in
+   * a castle attack or a revenge, the list for a bombardment, and where a
+   * bombardment leans once it is in the town. See TREBUCHET_ORDER,
+   * BOMBARD_ORDER and TOWN_AIMS for the defaults.
    */
-  siegeStance?: TrebuchetOrder;
-  /** Standing orders for the Battlements — see CATAPULT_ORDERS and
-   *  FIRE_POT_ORDERS. Each defaults to the first when unset. */
+  trebuchetOrder?: TrebuchetTarget[];
+  bombardOrder?: TrebuchetTarget[];
+  townAim?: TownAim;
+  /** Standing orders for the Battlements. The catapults take one of
+   *  CATAPULT_ORDERS; the Fire Pots and the parapet each take a ranked list
+   *  (FIRE_POT_ORDER, PARAPET_ORDER are the defaults), first served first. */
   catapultOrder?: CatapultOrder;
-  firePotOrder?: FirePotOrder;
-  /** Which job on the parapet the garrison mans first — see PARAPET_ORDERS. */
-  parapetOrder?: ParapetOrder;
+  firePotOrder?: FirePotTarget[];
+  /** Hold fire: no pot is thrown, whatever the list says, until this is lifted. */
+  firePotsHeld?: boolean;
+  parapetOrder?: ParapetPiece[];
+}
+
+/** Regulars of one arm and rank who come of age at the same tick. */
+export interface RecruitGroup {
+  type: TroopType;
+  tier: Tier;
+  count: number;
+  readyAtTick: number;
 }
 
 // ── Premium — the Royal Charter (spec/clans.md) ───────────────────────────
 
 /** One research-queue entry = one level of one field. */
-export interface ResearchQueueEntry {
+interface ResearchQueueEntry {
   field: ResearchField;
   toLevel: number;
 }
@@ -158,6 +183,17 @@ export interface CovertFact {
   value: string;
   /** The qualifier that matters — "13,870,450 unvaulted", "150,845 exposed". */
   note?: string;
+  /** Scout reports: the heading this line sits under. */
+  group?: string;
+  /** Scout reports: how far this line can be wrong — "±10%" for a number,
+   *  "90% sure" for a level or an order. Absent when it is certain. */
+  margin?: string;
+}
+
+/** The figure a spy report leads with, and what it counts: "407K" "goods burned". */
+export interface CovertSeal {
+  big: string;
+  small: string;
 }
 
 /**
@@ -179,13 +215,29 @@ export interface CovertRecord {
   targetId: string;
   targetName: string;
   sent: number;
+  /** Spies caught. Always 0 for scouts. */
   intercepted: number;
-  /** Were you named? Only ever true for spies; scouts work in the open. */
+  /** Was the sender named? True when any spy was caught. */
   exposed: boolean;
   detail: string;
   /** The report proper, when the operation returned figures rather than a
    *  sentence. Rendered as a table on the intelligence desk. */
   facts?: CovertFact[];
+  /** Whose report this is: the ruler who SENT the mission (the default), or
+   *  the one who SUFFERED it. A suffered report names the sender in
+   *  `targetId`/`targetName` only if a spy was caught. */
+  side?: "sent" | "suffered";
+  /** What became of it. Scouts report, refuse to ride or fail; spies do the
+   *  work or refuse to go. */
+  outcome?: "report" | "refused" | "failed" | "done";
+  /** The telling, one of three, filed as it was told. */
+  story?: string;
+  /** Scout reports: 0.6 to 1 — how far every line can be trusted. */
+  reliability?: number;
+  /** Spy missions: the party's strength against the watch, 1 = full. */
+  strength?: number;
+  /** Spy missions: the result at a glance, shown in the report's seal. */
+  seal?: CovertSeal;
   turnsSpent: number;
   resourcesDestroyed?: number;
   /** Carried off rather than burned — see CovertResult. */
@@ -306,8 +358,10 @@ export interface Player {
    *  and spying are different decisions with different op lists. */
   lastScoutOp?: string;
   lastScoutAgents?: number;
+  lastScoutTurns?: number;
   lastSpyOp?: string;
   lastSpyAgents?: number;
+  lastSpyTurns?: number;
 
   /**
    * Every covert operation you have run, newest first, kept for
@@ -351,18 +405,26 @@ export interface Player {
   shieldUntilTick: number; // newcomer shield, or the hour granted on returning
   // from a long vacation (see returnFromVacation); attacking drops it early
   unrestUntilTick?: number; // Incite Unrest: tax/production −25%, growth halted
-  /** Sow Research Doubt: the scholars lose their thread and research crawls.
-   *  How long it runs is decided when it lands — by how many knives got through
-   *  and how heavy the standing watch was — so rangers shorten it without being
-   *  ordered to do anything. That is why a research empire keeps them. */
+  /** Sow Research Doubt: research is cut until this tick. How long is the
+   *  spies' work (SPYING), never more than a day outstanding. */
   researchDoubtUntilTick?: number;
-  /** Research levels copied FROM others this era, capped by
-   *  COVERT_EFFECTS.STEAL_RESEARCH_LEVELS_PER_ERA so theft can supplement the
-   *  work but never replace it. */
+  /** Research levels copied FROM others this age. May be at most
+   *  SPYING.STOLEN_RESEARCH_MAX of all the levels held, so theft can add to
+   *  doing the work and never replace it. */
   stolenResearchLevels?: number;
 
   // Revenge tracking
   recentAttackers: { playerId: string; tick: number }[];
+  /** Truces this ruler has broken this era, two points each. Tax on whatever
+   *  they are given, in a clan or from outside it (TRUST). */
+  trustPoints?: number;
+  /** Aid from outside the clan. `received` runs for the era; `sent` is today's
+   *  tally, and `sentDay` the era day it belongs to (OUTSIDE_AID). */
+  outsideAid?: {
+    received: Partial<Record<ClanResource, number>>;
+    sentDay: number;
+    sent: Partial<Record<ClanResource, number>>;
+  };
   revengeUsed: string[]; // player IDs already revenged this window
 
   // Stats
@@ -407,56 +469,165 @@ export interface Player {
 
 export type ClanResource = Resource | "gold";
 
+/** One side's book on a war. Both clans carry an entry, kept in step. */
+export interface ClanWar {
+  clanId: string;
+  /** Their regulars killed in OUR attacks. Defending adds to nobody's score. */
+  regularKills: number;
+  /** Our regulars killed in THEIR attacks: the other side's score, mirrored.
+   *  Whoever is WAR.NET_REGULAR_KILLS_TO_WIN ahead wins. */
+  regularLosses: number;
+  /** What each of OUR members' realms made a turn when the war was declared
+   *  (or when they joined it). Reparations are measured against this, so
+   *  nobody can idle their yards to starve the victor. */
+  ratesAtStart?: Record<string, TurnYield>;
+  /** When the war was declared, or last resumed after a broken truce. Both
+   *  sides carry the same value: the Beacon grace is measured from it. Absent
+   *  on wars older than Beacons, which reads as long expired. */
+  declaredAtTick?: number;
+  /** Tick of the last blow struck between these two clans (declaration counts
+   *  as the first). A war that goes quiet for WAR.STALE_HOURS lapses. */
+  lastBloodTick?: number;
+  /** The clan that broke a truce in this war. It has forfeited its Beacon
+   *  grace: blows against its members land at war rates at once. */
+  graceForfeitClanId?: string;
+  /** A truce offered, waiting on revenges, or running (clanPolitics.ts). */
+  truce?: ClanTruce;
+  /** No new truce in this war before this tick: one was broken. */
+  truceBarredUntilTick?: number;
+}
+
+export interface ClanTruce {
+  /** offered: awaiting the other clan's answer. queued: agreed, waiting for
+   *  the last revenge between the two to be spent. on: running. */
+  state: "offered" | "queued" | "on";
+  /** The clan that offered it. */
+  byClanId: string;
+  /** When it was agreed (queued) or began (on). */
+  atTick: number;
+}
+
+/** What a realm makes in one turn: tax, and each harvest net of what is eaten. */
+export type TurnYield = Record<ClanResource, number>;
+
+/**
+ * Reparations owed to a clan that won a war. Held by the WINNER. For
+ * WAR.TRIBUTE_TURNS, every payer hands over WAR.TRIBUTE_RATE of what their
+ * realm makes each turn, and never less than that share of `payers[id]`.
+ */
+export interface Reparation {
+  fromClanId: string;
+  fromClanName: string;
+  endsAtTick: number;
+  /** Everyone who pays, and the yield they are held to. Includes those who
+   *  left the losing clan in the day before it fell. */
+  payers: Record<string, TurnYield>;
+  collected: TurnYield;
+}
+
+/** One finished war on a clan's roll: only wars with a winner are kept. */
+export interface WarResult {
+  clanId: string;
+  clanName: string;
+  won: boolean;
+  atTick: number;
+  /** Regulars killed in our attacks, and in theirs. */
+  kills: number;
+  losses: number;
+  /** Experience the losers gave up in all, and what each winner received. */
+  experienceTaken: number;
+  experienceEach: number;
+}
+
+/** A clan's revenges for a bombarded work, against one enemy banner. */
+export interface ClanRevenge {
+  /** Who may deliver them: the members at the moment the stones fell. */
+  memberSnapshot: string[];
+  expiresAtTick: number;
+  /** Strikes left. */
+  strikes: number;
+}
+
+/** A scout or spy report a member has put before the clan. */
+export interface SharedReport {
+  record: CovertRecord;
+  byId: string;
+  byName: string;
+  /** Also readable by allied clans. */
+  withAllies: boolean;
+}
+
+/** A chat message the Leader or Vice has pinned. A copy, so it outlives the
+ *  hall's rolling history. */
+export interface ClanPin {
+  id: string;
+  authorName: string;
+  body: string;
+  tick: number;
+}
+
 export interface Clan {
   id: string;
   name: string;
   leaderId: string;
   viceLeaderId?: string;
-  officerIds: string[]; // max 3
+  officerIds: string[]; // seats follow the Hall (HALL.officers)
   members: string[]; // capped by Clan Hall level
   buildings: {
     storageLevel: number; // 0–10
     hallLevel: number; // 1–4
     wonderLevel: number; // 0–3
-    /** The Beacon: 0–3. Each level adds 6h to the war grace (CLAN_BEACON). */
+    /** The Beacon: 0–3. War grace and a wider watch (CLAN_BEACON). */
     beaconLevel: number;
     integrity: { storage: number; hall: number; wonder: number; beacon: number }; // 0–1
   };
   storage: Record<ClanResource, number>;
-  /** Lifetime deposits/withdrawals per member — enforces the 3× rule. */
+  /** Lifetime given and taken per member — enforces the 3× rule. `deposited`
+   *  counts deposits, gifts sent, and what a member paid toward a clan work. */
   memberLedger: Record<
     string,
     { deposited: Record<ClanResource, number>; withdrawn: Record<ClanResource, number> }
   >;
-  wars: {
-    clanId: string;
-    regularKills: number; // our kills of their regulars
-    regularLosses: number; // theirs of ours; net +200 = victory
-    /** When war was declared. Both sides carry the same value, because the
-     *  Beacon grace is measured from it and either side may be the one being
-     *  attacked. Absent on wars declared before Beacons existed — treated as
-     *  long expired, which is the safe reading for an old war. */
-    declaredAtTick?: number;
-    /** Tick of the last blow struck between these two clans (declaration counts
-     *  as the first). A war that goes quiet for WAR.STALE_HOURS lapses. */
-    lastBloodTick?: number;
-  }[];
+  wars: ClanWar[];
   warRecord: { wins: number; losses: number };
   /** Members silenced in the clan hall: playerId → tick the silence lifts.
    *  They keep reading — see CLAN_MUTE_DAYS. */
   chatMutedUntilTick?: Record<string, number>;
-  truceWithUntilTick: Record<string, number>; // clanId → truce end (post-defeat)
+  /** clanId → the tick before which neither may declare war on the other.
+   *  Set whenever a war between them ends. */
+  noWarUntilTick: Record<string, number>;
+  /** clanId → the tick before which the two may not ally. Set whenever a war
+   *  between them ends. */
+  noAllianceUntilTick?: Record<string, number>;
   clockFrozenUntilTick?: number; // loser's victory clocks frozen 48h
-  tribute?: { toClanId: string; endsAtTick: number; collectedGoldEq: number };
+  /** Reparations being paid TO this clan (clanReparations.ts). */
+  reparations?: Reparation[];
+  /** Wars this clan has won and lost, newest first. */
+  warHistory?: WarResult[];
+  /** Who has left lately, so a defeat still finds them. */
+  departed?: { id: string; atTick: number }[];
+  /** Members who will leave, or be removed, once reparations are paid. */
+  pendingExits?: { id: string; byId?: string }[];
   /**
    * ALLIED banners, mutual by construction — an id appears here only if it
-   * appears on the other clan's list too (see acceptAlliance). Declaring war
-   * tears it up on both sides, and so does striking an ally's member.
+   * appears on the other clan's list too (see acceptAlliance). Members of
+   * allied clans cannot strike each other.
    */
   friendly: string[];
+  /** clanId → the tick an ended alliance stops binding. Until then the two
+   *  still cannot strike each other, but share nothing. */
+  allianceEndsAtTick?: Record<string, number>;
   /** Alliance offers awaiting THIS clan's leadership. One per suitor. */
   allianceOffers?: { fromClanId: string; byId: string; atTick: number }[];
-  pendingRevenge?: { againstClanId: string; memberSnapshot: string[]; expiresAtTick: number };
+  /** Revenges owed for bombarded works, by the clan that fired. */
+  clanRevenges?: Record<string, ClanRevenge>;
+  /** Truces this clan has broken this era. Tax on what its members are sent
+   *  from outside (TRUST). */
+  trustPoints?: number;
+  /** Reports members have shared, newest first (CLAN_REPORTS_KEPT). */
+  sharedReports?: SharedReport[];
+  /** Pinned chat messages, newest first (CLAN_PINS). */
+  pins?: ClanPin[];
   /** Petitions awaiting the Leader's or Vice's answer. */
   joinRequests?: { playerId: string; atTick: number }[];
   /** Standing invitations from the Leader or Vice — the player may walk in. */
@@ -679,11 +850,17 @@ export type GameEvent =
   | { type: "attacked"; byId: string; byName: string; mode: AttackMode; battleId: string }
   | { type: "battleResult"; battleId: string; victor: string; mode: AttackMode; targetName?: string }
   | { type: "spyReport"; op: string; targetName: string; caught: boolean; detail: string; reportId?: string; opId?: string }
-  | { type: "spiesCaught"; attackerName: string; executed: number; op: string }
-  | { type: "sabotaged"; detail: string } // anonymous — victim sees damage, not the hand
+  | { type: "spiesCaught"; attackerName: string; executed: number; op: string; detail?: string; reportId?: string; opId?: string }
+  | { type: "sabotaged"; detail: string; reportId?: string; opId?: string } // anonymous — victim sees damage, not the hand
   | { type: "scoutReport"; targetName: string; detail: string; reportId?: string; opId?: string }
   | { type: "marketSale"; resource: Resource; amount: number; goldNet: number }
+  /** The clan's household business: the roster, the gate, aid. Not kept as a
+   *  tiding (see CHRONICLE_EVENTS); the clan pages show what matters of it. */
   | { type: "clanEvent"; detail: string }
+  /** What stands between this clan and another: war declared or ended, a
+   *  truce offered, begun or broken, an alliance made or ended, a work
+   *  bombarded. Kept as a tiding, and toasted, for every member. */
+  | { type: "clanWar"; detail: string }
   /** A victory hold-clock started or stopped for you (Grand Overlord) or your
    *  clan (Clan Victory) — you became / stopped being the eligible #1. */
   | { type: "crownClock"; scope: "overlord" | "clan"; gained: boolean; who: string }
@@ -722,7 +899,7 @@ export function veterancyBonus(points: number): number {
   return Math.max(0, points) / EXPERIENCE.POINTS_FOR_DOUBLE;
 }
 
-export function emptyTroopCounts(): TroopCounts {
+function emptyTroopCounts(): TroopCounts {
   return { light: 0, medium: 0, heavy: 0 };
 }
 
@@ -844,11 +1021,26 @@ export function normalizePlayer(p: Player): Player {
   a.siegeGearIntegrity.ropes = 1;
   a.siegeGearIntegrity.ladders = 1;
   for (const t of ["forkpoles", "fire_pots", "boiling_oil", "rocks"] as const) a.siegeCounterIntegrity[t] = 1;
-  // The trebuchet order was two-valued: "general" is now "balanced" and
-  // "counter" (everything at their battery) is "duel".
-  const oldStance = a.siegeStance as string | undefined;
-  if (oldStance === "general") a.siegeStance = "balanced";
-  else if (oldStance === "counter") a.siegeStance = "duel";
+  // Fire Pots and the parapet were each one of three named orders before they
+  // were lists the ruler arranges.
+  const oldPots = a.firePotOrder as unknown;
+  if (oldPots === "hold") a.firePotsHeld = true;
+  if (typeof oldPots === "string") a.firePotOrder = oldPots === "rams" ? ["rams", "siege_towers"] : undefined;
+  const oldParapet = a.parapetOrder as unknown;
+  if (typeof oldParapet === "string") {
+    a.parapetOrder =
+      oldParapet === "ladders" ? ["forkpoles", "fire_pots", "boiling_oil", "rocks"]
+      : oldParapet === "ropes" ? ["rocks", "forkpoles", "fire_pots", "boiling_oil"]
+      : undefined;
+  }
+  // The trebuchets once took a single named stance. Only "wall" said anything
+  // the default lists do not: it becomes the wall at the head of both.
+  const old = a as { siegeStance?: string };
+  if (old.siegeStance === "wall") {
+    a.trebuchetOrder ??= ["wall", "counter_engine", "springalds", "hoardings"];
+    a.bombardOrder ??= ["wall", "counter_engine", "springalds", "hoardings"];
+  }
+  delete old.siegeStance;
   // Empires saved under the old 0–100 pool carried `experience`. Points are a
   // different quantity on a different scale, so an old 73 must NOT be read as
   // 73 points — it is dropped and the ledger opens at nil. A deliberate reset:

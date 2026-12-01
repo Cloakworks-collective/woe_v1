@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Art } from "@/components/Art";
-import { MAX_FIELD_LEVEL, RESEARCH_FIELDS, RESEARCH_INFO, researchOrdinalCost } from "@/lib/constants";
+import { MAX_FIELD_LEVEL, RESEARCH_FIELDS, RESEARCH_INFO, researchCost } from "@/lib/constants";
 import { researchLevel, researchRate, totalResearchLevels, type Player } from "@/lib/engine";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+import { fmt } from "@/lib/format";
 
 // 1 turn = 10 minutes → a compact "~N turns (~Xh Ym)" ETA.
 function etaLabel(turns: number): string {
@@ -17,11 +16,11 @@ function etaLabel(turns: number): string {
 
 /** The Collegium at a glance — the field under study with its progress, then
  *  every field's art and level so a ruler sees the whole tech tree filling in. */
-export function ResearchView({ player: p }: { player: Player }) {
+export function ResearchView({ player: p, discount = 0 }: { player: Player; /** The Clan Wonder's share off research costs. */ discount?: number }) {
   const active = RESEARCH_FIELDS.find((f) => f.id === p.research.activeField);
   const activeLvl = active ? researchLevel(p, active.id) : 0;
   const banked = active ? p.research.banked[active.id] ?? 0 : 0;
-  const cost = active ? researchOrdinalCost(totalResearchLevels(p) + 1) : 0;
+  const cost = active ? researchCost(totalResearchLevels(p) + 1, discount) : 0;
   const pct = active && cost > 0 ? Math.min(100, Math.round((banked / cost) * 100)) : 0;
   const rate = researchRate(p);
   const maxed = Boolean(active) && activeLvl >= MAX_FIELD_LEVEL;
@@ -88,7 +87,7 @@ export function ResearchView({ player: p }: { player: Player }) {
               key={f.id}
               href="/research"
               className={`rsch-tile${isActive ? " active" : ""}${lvl === 0 ? " none" : ""}`}
-              title={`${RESEARCH_INFO[f.id].title}${f.ranked ? "" : " (shadow field — power, not ranking)"} — ${RESEARCH_INFO[f.id].tip}`}
+              title={`${RESEARCH_INFO[f.id].title}${f.ranked ? "" : " (unranked — power, not ranking)"} — ${RESEARCH_INFO[f.id].tip}`}
             >
               <span className="rsch-tile-art">
                 <Art path={`research/${f.id}`} size={44} title={f.name} />

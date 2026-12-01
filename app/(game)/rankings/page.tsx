@@ -1,3 +1,4 @@
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { Ladder, type LadderRow } from "@/components/Ladder";
@@ -6,13 +7,13 @@ import { Panel } from "@/components/Panel";
 import { ARMY_FLOORS, ATTACK_HISTORY_HOURS, ATTACK_REFUSAL_RATIO, HOLD_CLOCKS, RACE_NAMES } from "@/lib/constants";
 import {
   level,
-  rankingScore,
-  researchLevel,
   settlementTitle,
   regularTroops,
   totalPopulation,
   troopStrengthLabel,
+  mayDeliverClanRevenge,
 } from "@/lib/engine";
+import { clanStanding } from "@/lib/server/clanWorld";
 import { getGame } from "@/lib/server/session";
 import { MS_PER_HOUR, REVENGE_WINDOW_TICKS, overlordHold } from "@/lib/server/world";
 
@@ -46,32 +47,28 @@ export default async function RankingsPage({
   const { world, player: me } = await getGame();
   const tick = world.meta.tickNumber;
 
+  const scores = ladderScores(world);
   const ladder = Object.values(world.players)
-    .map((p) => ({ p, score: rankingScore(p) }))
+    .map((p) => ({ p, score: scores.get(p.id) ?? 0 }))
     .sort((a, b) => b.score - a.score);
 
   // My war context: whom I may revenge (personal window, or a clan-bombardment
   // window my banner still holds). The covert consoles gate on the Shadow Guild
   // and the Ranger's Lodge now, not on research — see COVERT_OPS.
-  const myScore = Math.max(1, rankingScore(me));
+  const myScore = Math.max(1, scores.get(me.id) ?? 0);
   const myClan = me.clanId ? world.clans[me.clanId] : undefined;
   const personalRevenge = new Set(
     me.recentAttackers
       .filter((a) => tick - a.tick <= REVENGE_WINDOW_TICKS && !me.revengeUsed.includes(a.playerId))
       .map((a) => a.playerId),
   );
+  // Every member of a clan our own holds a revenge against, if we may deliver it.
   const clanRevenge = new Set<string>();
-  const rev = myClan?.pendingRevenge;
-  if (rev && tick <= rev.expiresAtTick && rev.memberSnapshot.includes(me.id)) {
-    for (const id of world.clans[rev.againstClanId]?.members ?? []) clanRevenge.add(id);
+  for (const againstId of Object.keys(myClan?.clanRevenges ?? {})) {
+    if (!mayDeliverClanRevenge(myClan, againstId, me.id, tick)) continue;
+    for (const id of world.clans[againstId]?.members ?? []) clanRevenge.add(id);
   }
   const warClanIds = new Set(myClan?.wars.map((w) => w.clanId) ?? []);
-  // Allied banners. Read from BOTH sides so a half-written pact counts as none
-  // (see areAllied) — the strike console must never promise a treachery warning
-  // it cannot deliver, nor withhold one it should.
-  const alliedClanIds = new Set(
-    (myClan?.friendly ?? []).filter((id) => (world.clans[id]?.friendly ?? []).includes(myClan!.id)),
-  );
   // Every empire, flattened to plain data the browser can filter on a keystroke.
   // The search is live, so the whole ladder has to be here — but rendered from
   // data, not markup, so only the visible page ever reaches the DOM.
@@ -89,13 +86,12 @@ export default async function RankingsPage({
     // work against a clanmate, so the row must not offer orders the strike
     // would bounce.
     const sameClan = Boolean(me.clanId && p.clanId === me.clanId) && !isMe;
-    const allied = Boolean(p.clanId && alliedClanIds.has(p.clanId));
+    // An alliance or a truce between our banners: the pipeline's own answer.
+    const standing = isMe || sameClan ? { allied: false } : clanStanding(world, me, p, tick);
     // The engine's own refusal line, not a copy of it — see ATTACK_REFUSAL_RATIO.
-    const refused = rankingScore(p) / myScore >= ATTACK_REFUSAL_RATIO;
+    const refused = (scores.get(p.id) ?? 0) / myScore >= ATTACK_REFUSAL_RATIO;
     const title = settlementTitle(p);
-    const hint = allied
-      ? `🤝 Allied with your banner — striking them breaks the alliance and is recorded as treachery.`
-      : sameClan
+    const hint = sameClan
       ? "🤝 Your own banner — clanmates cannot be attacked, scouted or spied on."
       : shielded
       ? "🛡 Shielded — no attacks or spying."
@@ -119,9 +115,16 @@ export default async function RankingsPage({
       shielded,
       revengeOpen,
       atWar,
-      allied,
-      allyClanName: allied ? clan?.name : undefined,
-      state: { shielded, onVacation: p.onVacation, revengeOpen, sameClan, isSelf: isMe, allied },
+      allied: standing.allied,
+      state: {
+        shielded,
+        onVacation: p.onVacation,
+        revengeOpen,
+        sameClan,
+        isSelf: isMe,
+        clanBar: standing.clanBar,
+        truceWith: standing.truceWith,
+      },
       hint,
       hay: [p.name, RACE_NAMES[p.race], title, clan?.name ?? "", `#${i + 1}`]
         .join(" ")
@@ -177,8 +180,10 @@ export default async function RankingsPage({
           last={{
             scoutOp: me.lastScoutOp,
             scoutAgents: me.lastScoutAgents,
+            scoutTurns: me.lastScoutTurns,
             spyOp: me.lastSpyOp,
             spyAgents: me.lastSpyAgents,
+            spyTurns: me.lastSpyTurns,
           }}
         />
         <p style={{ fontSize: 13, color: "var(--ink-soft)", marginTop: 6 }}>

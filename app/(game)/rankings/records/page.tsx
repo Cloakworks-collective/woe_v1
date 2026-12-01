@@ -1,9 +1,9 @@
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { RecordsHall, type DaisEntry } from "@/components/RecordsHall";
 import { RACE_NAMES } from "@/lib/constants";
-import { rankingScore } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 import { buildEraTables } from "@/lib/server/eraTables";
 
@@ -17,7 +17,7 @@ export default async function WarRecordsPage() {
 
   // The three greatest rulers, for the Victors' Dais.
   const dais: DaisEntry[] = Object.values(world.players)
-    .map((p) => ({ p, score: rankingScore(p) }))
+    .map((p) => ({ p, score: (ladderScores(world).get(p.id) ?? 0) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)

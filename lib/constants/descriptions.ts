@@ -4,21 +4,60 @@
 import type { BuildingId } from "./buildings";
 import type { ResearchField } from "./research";
 import {
+  CARAVAN_CAPACITY_PER_MARKET_LEVEL,
   EFFECT_PER_LEVEL,
   KINGS_ROADS,
   MARKET_FEE,
   MEDICINE,
-  SCOUT_MISSION,
+  SCOUTING,
   MARKET_RECALL_LOSS,
   MAX_FIELD_LEVEL,
   MERCHANTS_CHARTER,
   RESEARCH_EFFECT_PER_LEVEL,
+  POP_GROWTH,
+  SCATTERING,
   SCHOLARSHIP,
+  TICKS_PER_HOUR,
 } from "./balance";
+import {
+  ALLIANCE,
+  CLAN_BEACON,
+  CLAN_BUILDING_HEALTH_MULTIPLE,
+  CLAN_REVENGES_PER_BOMBARD,
+  CLAN_STORAGE,
+  CLAN_TAX,
+  HALL,
+  TRUCE,
+  TRUST,
+  WONDER_CLOCK_MIN_HEALTH,
+  WONDER_DISCOUNT_PER_LEVEL,
+  WONDER_RESEARCH_DISCOUNT_PER_LEVEL,
+  WAR,
+} from "./balance";
+import { clanStorageHolds } from "./clans";
+import { LOOT, REVENGE_WINDOW_HOURS, SIEGE_ACCURACY } from "./battleBalance";
+import { COVERT_CAPS, REGULAR_SPY_POWER, SPYING } from "./covertBalance";
+import {
+  caravanDeliveryTurnsAt,
+  goldShelterAtLevel,
+  researchOutputAtLevel,
+  storageShelterAtLevel,
+  workerOutputAtLevel,
+} from "./derived";
 
 /** Whole-percent helper for the copy below — every figure here is interpolated
  *  from the constant that governs it, so a retune moves the words with it. */
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** 250,000 → "250K"; 2,500,000 → "2.5M". */
+const compactN = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}K`);
+const num = (n: number) => n.toLocaleString("en-US");
+/** "20% → 50%" for one of Siegecraft's accuracy bands. */
+const band = (b: { from: number; to: number }) => `${pct(b.from)} → ${pct(b.to)}`;
+/** What a worker makes per turn across a producer's ten levels. */
+const WORKER_RANGE = `${num(workerOutputAtLevel(1))}/turn at level 1 up to ${num(workerOutputAtLevel(10))} at level 10`;
+/** How a storehouse's shelter grows, said once for all four. */
+const shelterLine = (good: string) =>
+  `It shelters ${num(storageShelterAtLevel(1))} ${good} at level 1 and nearly doubles with every level (×1.9)`;
 
 export const UNIT_INFO: Record<string, { title: string; tip: string }> = {
   footman: {
@@ -35,11 +74,11 @@ export const UNIT_INFO: Record<string, { title: string; tip: string }> = {
   },
   spy: {
     title: "Spy",
-    tip: "Cloak-and-dagger agents run from the Shadow Guild: steal an enemy's ledger, sabotage their siege engines, torch their stores, or stir up unrest. SEND A REAL PARTY — the number their rangers can seize in a night is set by the watch, not by how many you sent, so a big raid is safer per head than a small one, and below a certain size your guild master refuses the order outright. A party fills from the hired first and one of your own is worth two bought knives. Half of everyone seized wriggles free; the rest are a permanent loss of population, and they name you to your victim. On the ladder a spy of your own scores 60 points — twice an engineer — and a hired one 30.",
+    tip: `Sent from the Shadow Guild to burn, steal and break: goods, gold, walls, engines, the peace of a town, its scholars' work and its scouts. They gather no intelligence; that is the scouts' work. You choose the spies and the turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over half refuses to go. Turns above the least they will go for add power and save lives: at three times the least, nobody is caught. A party fills from the hired first, and one of your own counts as ${REGULAR_SPY_POWER}. A caught spy is dead, and names you to your victim. On the ladder a spy of your own scores 60 points, twice an engineer, and a hired one 30.`,
   },
   scout: {
     title: "Scout",
-    tip: "The eyes of the realm, and its only counter-espionage. Abroad they read rivals from beyond the walls — never caught, but a mission is priced by the SIZE of the realm you are reading, and an under-manned party brings back ranges instead of figures. At home every ranger you own is on the walls without being ordered there: a watch that outweighs the knives sent at it turns them back outright, one that does not still shortens whatever unrest they plant, and a realm with NO rangers is robbed at will and never learns by whom. Your Ranger's Lodge level unlocks the scout operations you can run abroad. On the ladder a scout of your own scores 60 points — twice an engineer — and a hired one 30.",
+    tip: "The eyes of the realm, and its only guard against spies. Abroad they read rivals from beyond the walls and are never caught. You choose the scouts and the turns: a bigger or better-watched realm needs more scouts, a harder mission costs more turns for each, too few turns and they refuse to ride, and too few scouts brings back a report you cannot trust, or nothing. At home every scout you keep is on watch without being ordered: they make your realm harder to scout, make enemy spies need larger parties and lose more people, and a standing order sets what they guard hardest. On the ladder a scout of your own scores 60 points, twice an engineer, and a hired one 30.",
   },
   engineer: {
     title: "Siege Engineer",
@@ -47,24 +86,24 @@ export const UNIT_INFO: Record<string, { title: string; tip: string }> = {
   },
   mercenary: {
     title: "Mercenary",
-    tip: "Rented sellswords — hired in the same arms and tiers as your own troops (a heavy-cavalry sellsword needs Knights' Stables 3 + Forge 3, just like the real thing). They cost only gold and no peasants, and they die first: a blow kills the cheapest rank of an arm before it touches the next, so sellswords in a cheaper rank shield your own completely, and sellswords in the SAME rank take 90% of what lands there. They hit exactly as your own of that arm and rank do — race, veterancy and all — but they are not hearthsworn: it takes twice the killing to bring down one of your own people, who fight beside their neighbours, and nobody drags a fallen sellsword back behind the shields. They draw NO wage — hiring is a one-time price and the contract is bought outright — but they need barracks beds like anyone else, and are capped against your OWN troops of that same arm. Lose those regulars and the sellswords who can no longer be commanded are paid off and ride away, so killing your regulars costs an enemy more than the bodies.",
+    tip: "Rented sellswords — hired in the same arms and tiers as your own troops (a heavy-cavalry sellsword needs Knights' Stables 3, just like the real thing). They cost only gold and no peasants, and they die first: a blow kills the cheapest rank of an arm before it touches the next, so sellswords in a cheaper rank shield your own completely, and sellswords in the SAME rank take 90% of what lands there. They hit exactly as your own of that arm and rank do — race, veterancy and all — but they are not hearthsworn: it takes twice the killing to bring down one of your own people, who fight beside their neighbours, and nobody drags a fallen sellsword back behind the shields. They draw NO wage — hiring is a one-time price and the contract is bought outright — but they need barracks beds like anyone else, and are capped against your OWN troops of that same arm. Lose those regulars and the sellswords who can no longer be commanded are paid off and ride away, so killing your regulars costs an enemy more than the bodies.",
   },
 };
 
 export const TIER_INFO: Record<string, string> = {
-  light: "Light gear — the starter kit: cheapest to make, one point of power. Every troop begins here.",
-  medium: "Medium gear — twice the cost of light for roughly one-and-three-quarters the fighting power. Needs its trainer and the Forge at level two.",
-  heavy: "Heavy gear — four times the cost of light for about three times the power. One heavy soldier fights like three lights yet still fills a single barracks bed, so heavy armies pack more punch into the same space. Needs its trainer and the Forge at level three.",
+  light: "Light gear — the starter kit: cheapest to make, and the least power and health. Every troop begins here.",
+  medium: "Medium gear — twice the cost of light for about one-and-a-half times the power and rather more health. Needs its trainer at level two.",
+  heavy: "Heavy gear — four times the cost of light for roughly two and a half times the power and health. A heavy soldier still fills a single barracks bed, so heavy armies pack more punch into the same space. Needs its trainer at level three.",
 };
 
 export const ATTACK_MODE_INFO: Record<string, { title: string; tip: string }> = {
   raid: {
     title: "Raid",
-    tip: "A lightning strike in the open field — no walls, no siege engines, just army against army. The victor carts off a quarter of whatever the enemy left lying outside their storehouses (never gold). Fast, cheap, and the everyday way to bleed a rival.",
+    tip: `A lightning strike in the open field — no walls, no siege engines, just army against army. The victor carts off a share of the goods the enemy left lying outside their storehouses (never gold): a rolled share of at most ${pct(LOOT.PEACE_CEILING)} in peace, and everything in a clan war. A much weaker target pays less, and a garrison that yields loses half as much. Fast, cheap, and the everyday way to bleed a rival.`,
   },
   siege: {
     title: "Castle Attack (Siege)",
-    tip: "The full assault: the engine duel, then the walls, then one exchange down the line — archers, cavalry, footmen, and the ram crews joining once the gate gives. Whoever lost the smaller share of the health they marched in with carries the field. Win and you plunder their unbanked gold plus everything spilling out of their stores, including goods a bombardment cracked loose. This is how you take real wealth.",
+    tip: "The full assault: the engine duel, then the walls, then one exchange down the line — archers, cavalry, footmen, and the ram crews joining once the gate gives. Whoever lost the smaller share of the health they marched in with carries the field. Win and you plunder the gold outside their vault — gold only. Goods a bombardment cracked loose are for a raid to carry off. This is how you take real wealth.",
   },
   revenge: {
     title: "Revenge",
@@ -72,7 +111,7 @@ export const ATTACK_MODE_INFO: Record<string, { title: string; tip: string }> = 
   },
   bombard: {
     title: "Bombard",
-    tip: "A pure artillery duel — your trebuchets against their Tower Catapults, so nobody is stripped afterwards. No soldiers fight unless the garrison rides out at a gun-line your army cannot cover. One exchange like any attack, but it lands with five times the weight. It pounds the walls until they crack and then the fire spills onto random buildings — storehouses (their goods tumble outside), workshops (production slows), even the Collegium (research crawls); you can choose whether to answer their Battlements first, but you cannot pick which building burns. The softening blow before a Castle Attack.",
+    tip: "A pure artillery duel — your trebuchets against their Tower Catapults, so nobody is stripped afterwards. No soldiers fight unless the garrison rides out at a gun-line your army cannot cover. One exchange like any attack, but it lands with five times the weight. Your trebuchets follow a list of targets you rank yourself — by default the Tower Catapults, then the wall down to the breach, then the town behind it, all in the same bombardment. In the town the fire cracks storehouses (their goods tumble outside), workshops (production slows), even the Collegium (research crawls); you cannot pick the building, but you can lean the fire toward Storehouses or Producers. It takes no loot. The softening blow before a raid or a Castle Attack.",
   },
 };
 
@@ -82,26 +121,29 @@ export const ACTION_INFO: Record<string, string> = {
     "Step away from the age entirely and become untouchable — no attack, no revenge, no ranger, no spy reaches you — a shelter for when you're outmatched, not a habit. This is not the same as yielding a battle: a yield is decided for you on the field when you're outmatched, and costs you your stores. Vacation is a standing choice, and the cost is steep: you cannot attack, your tax halves, and your production falls to a fifth. Research is the softer cut — scholars keep working at 30%, and they'll keep at it the whole time you're away so long as there's food on the table (a starving empire studies nothing). Recruitment doesn't drop at all: settlers arrive at the full rate, but only into beds standing empty, so raise extra Hearthsteads before you go or your town fills up and the intake stops. You may spend at most 20 days on vacation per era, total. You cannot depart while a revenge hangs over you — it queues instead, taking effect once every revenge window against you has closed. Come home whenever you like: an absence of 6 hours or more earns a 1-hour shield on your return (a shorter hop earns nothing), and either way your army musters slowly — no fresh attacks for 18 hours, revenge excepted, so you can't duck a siege and immediately swing back.",
   bank: "Shelter gold and goods in the Counting House and storehouses. Each “Store all” button vaults the most it can hold — safe from raiders and spies. Loose stock left in the open is theirs to take. A bombarded store shelters less (capacity × its integrity) and its overflow spills back out.",
   rest: "Stand the army down to recover. It costs NO action turns — only food, and you buy it by the point: 10 food per point for every regular and engineer you feed, so a hungry realm rests a small army and a rich one rests a large. Take a single point to cross a threshold, five to shake off a raid, or fill to 100 in one order. Tired troops swing weaker and guard worse, so rest before a hard fight — but a starving empire cannot rest at all.",
-  trainTroops: "Raise idle peasants straight into footmen, archers, or cavalry at the tier you choose — no warrior middle step. Tier needs the matching trainer AND a Forge at that same level, plus a free Muster Hall bed. Instant.",
-  discharge: "Send a soldier back to peaceful civilian life — their gear is lost, and it only works if a Hearthstead bed stands empty and you'd stay above the 30% guard line. No spare housing, no discharge.",
-  hireMercs: "Hire sellswords from the Black Market in the arms and tiers you can already field (they need the same trainer + Forge as your regulars). Gold only, no peasants, and no ongoing wage — one price and they are yours. They shield the matching regulars by dying first, and are capped against your regular army of that arm.",
+  trainTroops: "Raise idle peasants straight into footmen, archers, or cavalry at the tier you choose — no warrior middle step. A tier needs only the matching trainer at that level, plus a free Muster Hall bed. Instant.",
+  discharge: `Send a soldier back to peaceful civilian life — their gear is lost, and it only works if a Hearthstead bed stands empty and you'd stay above the ${pct(SCATTERING.TROOP_RATIO)} guard line. No spare housing, no discharge.`,
+  hireMercs: "Hire sellswords in the arms and tiers you can already field (they need the same trainer level as your regulars). Gold only, no peasants, and no ongoing wage — one price and they are yours. They shield the matching regulars by dying first, and are capped against your regular army of that arm.",
   train: "Turn idle peasants into this role. It happens instantly — the only limits are your gold and a free slot in the right building.",
-  assign: "Put idle peasants to work in a trade (or type a negative number to call them home). Free and reversible, but every building holds only 20 workers per level.",
+  assign: "Put idle peasants to work in a trade (or type a negative number to call them home). Free and reversible, and a building takes as many workers as you send — its level sets how much each one produces.",
   buildQueue: "Hand this to the Steward (a Royal Charter perk): it will be raised automatically the very moment your treasury can afford it, even while you sleep.",
   repair: "Pay half of the damage in the building's own materials to mend it back to full — restoring its full storage shelter, production, or research along with it.",
-  clanBombard:
-    "War only: wheel your trebuchets against an enemy clan's works — the Storage (its shelter shrinks, goods spill), the Hall (its tax shelter weakens), or the Wonder (its war-cost discount fades). Costs 10 turns and crewed trebuchets, and cracks integrity toward a 50% floor. The price: the whole enemy clan earns a single revenge strike back at you — any of their members may deliver it within 18 hours.",
-  clanAlliance:
-    "An alliance between two banners — offered by a Leader or Vice, sealed when the other clan's Leader or Vice accepts, and endable by either side at any time with no cooldown. Allies share online status and last-attacked times, which is the real value: you can see when a friend is offline or has an open revenge window. It does NOT stop your members attacking theirs. Striking an ally is treachery — the pact breaks on both sides the instant the blow lands, and the world chronicle records who did it for the rest of the age. If you mean to fight them, end the alliance first: same fight, no stain on your name. You cannot ally with a clan you are at war with.",
+  clanBombard: `War only, and only once the enemy clan's Beacon grace is spent: wheel your trebuchets against one of their works. Storage holds less, the Hall shelters less tax, the Wonder discounts less (and under ${pct(WONDER_CLOCK_MIN_HEALTH)} health holds no victory clock), the Beacon guards less. Costs 10 turns and crewed trebuchets, and cracks health toward a 50% floor. A clan work has ${CLAN_BUILDING_HEALTH_MULTIPLE} times the health of a ruler's building, so it takes a clan to break one. The price: their clan holds ${CLAN_REVENGES_PER_BOMBARD} revenges against yours for ${REVENGE_WINDOW_HOURS} hours, to be delivered by any of their members on any of yours.`,
+  clanAlliance: `An alliance between two banners: offered by a Leader or Vice, sealed when the other clan's Leader or Vice accepts. Members of allied clans cannot attack or spy on each other. They see each other's online status and last attack, can share scout and spy reports, and can send each other aid. A clan may hold ${ALLIANCE.MAX} alliances. Either side may end one; what is shared stops at once and the bar on striking each other holds for ${ALLIANCE.ENDING_HOURS} more hours. No alliance while revenges are owed between the two, while at war, or within ${ALLIANCE.AFTER_WAR_DAYS} days of a war between them.`,
+  clanTruce: `Two clans at war can lay down arms. One Leader or Vice offers, the other accepts. It begins once no revenge is owed between their members; until then no new fight may start. For the first ${TRUCE.HARD_HOURS} hours no blow can land. From then until hour ${TRUCE.TOTAL_HOURS} a blow can land, and the first one ends the truce. If none does, the war is over with no victor. Breaking a truce marks the clan (${TRUST.CLAN_POINTS_PER_BREAK} point) and the ruler who struck (${TRUST.MEMBER_POINTS_PER_BREAK} points), costs the clan its Beacon grace, and bars a new truce for ${TRUCE.AFTER_BREAK_DAYS} days.`,
+  clanWarWon: `A clan scores the enemy regulars its members kill in their own attacks; what a defender kills counts for nobody. The first clan ${WAR.NET_REGULAR_KILLS_TO_WIN.toLocaleString("en-US")} ahead wins. Every loser gives up ${pct(WAR.XP_TRANSFER)} of their experience, split equally among the winners, and for ${WAR.TRIBUTE_TURNS / TICKS_PER_HOUR} hours pays ${pct(WAR.TRIBUTE_RATE)} of what their realm makes each turn into the winner's Clan Storage. A war that ends in a truce, or with no blow for ${WAR.STALE_HOURS} hours, has no winner.`,
+  clanReparations: `For ${WAR.TRIBUTE_TURNS / TICKS_PER_HOUR} hours after a war is won, each loser pays ${pct(WAR.TRIBUTE_RATE)} of what their realm makes each turn: tax, and each harvest. The share is measured against what the realm made when the war was declared as well as what it makes now, and whichever is more counts, so idling workers saves nothing. It is taken from loose goods first, then the vault, and goes into the winner's Clan Storage even when that is full. Whoever was in the losing clan in the ${WAR.LOSER_LOOKBACK_HOURS} hours before the defeat pays. Until it ends, nobody may join, leave or be removed from the losing clan, and nobody paying may go on vacation.`,
   clanRepair:
-    "Mend a bombarded clan work back to full integrity, restoring its shelter, tax relief, or war discount. Paid from the clan pool — half the current level's build cost, scaled by how badly it's cracked. Any leadership seat may order it.",
+    "Mend a bombarded clan work back to full health, restoring everything it gives. Costs half the current level's build cost, scaled by how badly it is cracked. Storage pays first and you make up the rest. Any leadership seat may order it.",
   clanSetRole:
-    "The Leader appoints the roster: one Vice-Leader and up to three Officers. Vice may declare war and build; Officers may build and bombard-lead. Demote anyone back to the ranks at will.",
+    "The Leader appoints the roster: one Vice-Leader, and as many Officers as the Hall seats (none at Hall 1, then 1, 2, 3). The Vice may admit members, declare war, make truces and alliances, and pin notices. Officers may build, repair and remove plain members.",
   clanKick:
-    "Remove a member ranked below you from the clan. Like leaving, it forfeits their deposited resources (they stay in the pool), starts their 48-hour cooldown, and counts toward their per-era departure limit.",
+    "Remove a member ranked below you from the clan. Like leaving, it forfeits what they gave (it stays in Storage), starts their 48-hour cooldown, and counts toward their per-era departure limit.",
   clanTransferLead:
     "Pass the leadership to another member. You step down to a plain member — the new leader may re-appoint you. Do this before you leave, since a leader can't abandon a clan that still has members.",
 };
+
+const HALL_CAPS = HALL.map((h) => h.memberCap).join(" → ");
 
 /** Clan works — what each building is, what it grants now, and what the next
  *  level buys. `effect(clan)` and `next(clan)` are filled by the page. */
@@ -109,39 +151,39 @@ export const CLAN_BUILDING_INFO: Record<"storage" | "hall" | "wonder" | "beacon"
   storage: {
     title: "Clan Storage",
     icon: "🏦",
-    tip: "The shared vault. Each level adds 250,000 capacity per resource to the pool that members deposit into and draw from (under the 3× rule). A bombarded Storage shelters less — capacity scales with its integrity, and the overflow spills out where raiders can reach it. Storage also gates the Wonder (levels 4 / 7 / 10 unlock Wonder 1 / 2 / 3).",
+    tip: `The shared pool every member gives to and draws from, and what pays for the other works. It holds ${compactN(clanStorageHolds(1, "wood"))} of each resource per level, twice that from level ${CLAN_STORAGE.DEEP_FROM_LEVEL}, and always twice as much gold. A member may take three times what they have given; ${pct(CLAN_TAX.WITHDRAW)} of a withdrawal is lost on the way, less with a Wonder. A cracked Storage holds less: what is inside stays, but nothing more goes in. Storage 4, 7 and 10 unlock Wonder 1, 2 and 3.`,
   },
   hall: {
     title: "Clan Hall",
     icon: "🏛️",
-    tip: "The seat of the clan. Its level raises the member cap (5 → 10 → 15 → 20) and softens the tax penalty every member feels while clanned — from full at Hall 1 down to half at Hall 4, so members keep more of their gold. A cracked Hall shelters less until repaired.",
+    tip: `The seat of the clan. Its level sets how many members it holds (${HALL_CAPS}) and how many Officers it seats, and softens the production penalty every member takes from their own tax rate, from the whole of it at Hall 1 down to half at Hall 4. A cracked Hall shelters less until repaired; it still holds as many members.`,
   },
   beacon: {
     title: "Clan Beacon",
     icon: "🔥",
-    tip: "The watchfires that warn the clan a war has begun. A declared war does not turn lethal at once: for a grace period, blows between the two clans still land at PEACETIME rates — normal damage, normal loot. Every clan gets 6 hours; the Beacon buys 12 / 18 / 24. The grace protects YOUR members and is measured from the declaration, so a clan whose Beacon burns higher than its enemy's can strike at full war rates while blows against it are still landing soft. It is not a shield — it is the drum you beat first.",
+    tip: `The watchfires. Two things. First, a declared war does not turn lethal at once: for a grace period blows against your members still land at peacetime rates and your works cannot be bombarded. Every clan gets ${CLAN_BEACON.BASE_GRACE_HOURS} hours; each Beacon level adds ${CLAN_BEACON.GRACE_HOURS_PER_LEVEL}. Second, it widens every member's watch against scouts and spies by ${pct(CLAN_BEACON.WATCH_PER_LEVEL)} per level, on top of their own and past its ceiling. Both shrink with the Beacon's health.`,
   },
   wonder: {
     title: "Clan Wonder",
     icon: "🗿",
-    tip: "A great monument that discounts war for the whole clan — every member pays 10% less per Wonder level on mercenaries, troops, and siege gear. Requires deep Storage to raise (level 4 / 7 / 10). Worth the most on the clan score. A bombarded Wonder gives a shallower discount until mended.",
+    tip: `The crown of the clan. Per level, every member pays ${pct(WONDER_DISCOUNT_PER_LEVEL)} less for mercenaries, troops and siege gear, and ${pct(WONDER_RESEARCH_DISCOUNT_PER_LEVEL)} less for research; less is lost on gifts between members (${CLAN_TAX.GIFT_BY_WONDER.map(pct).join(" → ")}) and on withdrawals. Complete, it is the price of the clan victory clock, and it must stand at ${pct(WONDER_CLOCK_MIN_HEALTH)} health or the clock stops. Needs Storage 4, 7 and 10. Everything it gives shrinks with its health.`,
   },
 };
 
 export const BUILDING_INFO: Record<BuildingId, { title: string; tip: string }> = {
-  grange: { title: "The Grange", tip: "Farmland and granaries where your farmers grow the empire's food. You can put ANY number of farmers to work — each level of the Grange lifts how much every one of them produces (5/turn at level 1 up to 50 at level 10, before tax). Food is life: run out and everything freezes." },
-  masons_quarry: { title: "Mason's Quarry", tip: "The stone pit that feeds every wall and heavy building. Quarrymen are unlimited; each Quarry level raises every quarryman's output (50→500/turn). Stone is the backbone of the late game." },
-  deepvein_mine: { title: "Deepvein Mine", tip: "Shafts sunk after ore and metal — the stuff of weapons, armour, and siege engines. Miners are unlimited; each Mine level raises every miner's output (50→500/turn)." },
-  sawyers_mill: { title: "Sawyer's Mill", tip: "The lumber yard where woodlots become planks, arrows, and scaffolding. Lumberjacks are unlimited; each Mill level raises every lumberjack's output (50→500/turn); wood never goes out of demand." },
-  granary: { title: "Granary", tip: "Guarded food stores. Every level shelters another 20,000 food from raiders — anything above that shelter sits in the open, ready to be looted or burned." },
-  timberyard: { title: "Timberyard", tip: "Guarded wood stores. Every level shelters another 20,000 wood from plunder; the overflow is fair game for raiders." },
-  masons_yard: { title: "Mason's Yard", tip: "Guarded stone stores. Every level shelters another 20,000 stone from plunder; the overflow is fair game for raiders." },
-  ironhold: { title: "Ironhold", tip: "Guarded ore stores. Every level shelters another 20,000 ore from plunder; the overflow is fair game for raiders." },
-  counting_house: { title: "Counting House", tip: "The gold vault. Every level keeps another 20,000 gold safe from a castle attack — loose gold on the table is stolen, so bank what you can't afford to lose." },
-  market_square: { title: "Market Square", tip: "Your gateway to the Grand Bazaar. Merchants are unlimited — each level lets every caravan haul another 1,000 goods, and speeds the road to market: a caravan takes 100 turns to arrive at level 1, just 10 at level 10. A cracked market keeps its road but loses its loading yard, so every caravan carries proportionally less until it is mended." },
-  collegium: { title: "The Collegium", tip: "The great library and workshops of learning. Scholars are unlimited — each Collegium level lifts how much research every one of them produces per turn (50 at L1 up to 500 at L10). A cracked Collegium slows every discovery." },
-  shadow_guild: { title: "Shadow Guild", tip: "The den where spies are trained and sent into the dark. Spies are unlimited — each Shadow Guild level makes every mission bite deeper." },
-  rangers_lodge: { title: "Ranger's Lodge", tip: "Home of your scouts. Scouts are unlimited — each Ranger's Lodge level sharpens their recon and, just as importantly, lets them catch higher-level enemy spies. A low Lodge is simply blind to clever infiltrators." },
+  grange: { title: "The Grange", tip: `Farmland and granaries where your farmers grow the empire's food. You can put ANY number of farmers to work — each level of the Grange lifts how much every one of them produces (${WORKER_RANGE}, before tax). Food is life: run out and everything freezes.` },
+  masons_quarry: { title: "Mason's Quarry", tip: `The stone pit that feeds every wall and heavy building. Quarrymen are unlimited; each Quarry level raises every quarryman's output (${WORKER_RANGE}). Stone is the backbone of the late game.` },
+  deepvein_mine: { title: "Deepvein Mine", tip: `Shafts sunk after ore and metal — the stuff of weapons, armour, and siege engines. Miners are unlimited; each Mine level raises every miner's output (${WORKER_RANGE}).` },
+  sawyers_mill: { title: "Sawyer's Mill", tip: `The lumber yard where woodlots become planks, arrows, and scaffolding. Lumberjacks are unlimited; each Mill level raises every lumberjack's output (${WORKER_RANGE}); wood never goes out of demand.` },
+  granary: { title: "Granary", tip: `Guarded food stores. ${shelterLine("food")} — anything above that shelter sits in the open, ready to be looted or burned.` },
+  timberyard: { title: "Timberyard", tip: `Guarded wood stores. ${shelterLine("wood")}; the overflow is fair game for raiders.` },
+  masons_yard: { title: "Mason's Yard", tip: `Guarded stone stores. ${shelterLine("stone")}; the overflow is fair game for raiders.` },
+  ironhold: { title: "Ironhold", tip: `Guarded ore stores. ${shelterLine("ore")}; the overflow is fair game for raiders.` },
+  counting_house: { title: "Counting House", tip: `The gold vault. It keeps ${num(goldShelterAtLevel(1))} gold safe from a castle attack at level 1 and nearly doubles with every level (×1.9) — loose gold on the table is stolen, so bank what you can't afford to lose.` },
+  market_square: { title: "Market Square", tip: `Your gateway to the Grand Bazaar. Merchants are unlimited — each level lets every caravan haul another ${num(CARAVAN_CAPACITY_PER_MARKET_LEVEL)} goods, and speeds the road to market: a caravan takes ${caravanDeliveryTurnsAt(1)} turns to arrive at level 1, just ${caravanDeliveryTurnsAt(10)} at level 10. A cracked market keeps its road but loses its loading yard, so every caravan carries proportionally less until it is mended.` },
+  collegium: { title: "The Collegium", tip: `The great library and workshops of learning. Scholars are unlimited — each Collegium level lifts how much research every one of them produces per turn (${num(researchOutputAtLevel(1))} at L1 up to ${num(researchOutputAtLevel(10))} at L10). A cracked Collegium slows every discovery.` },
+  shadow_guild: { title: "Shadow Guild", tip: `The den where spies are trained and sent into the dark. Your own spies are capped at ${pct(COVERT_CAPS.PER_ARM)} of your people (spies and scouts together at ${pct(COVERT_CAPS.COMBINED)}); hired ones sit on top. Each level unlocks one spy mission, from Torch the Stores at level 1 to Steal the Learning at level 10, and every level makes each spy do more on every mission: steeply for goods and gold, steadily for the rest.` },
+  rangers_lodge: { title: "Ranger's Lodge", tip: `Home of your scouts. Your own scouts are capped at ${pct(COVERT_CAPS.PER_ARM)} of your people (spies and scouts together at ${pct(COVERT_CAPS.COMBINED)}); hired ones sit on top. Each level unlocks one scouting mission, from Survey Resources at level 1 to Map Standing Orders at level 10. Each level also cuts the scouts your own missions need by ${pct(SCOUTING.LODGE_RELIEF)} and makes your realm harder for others to scout and to spy on.` },
   hearthstead: { title: "Hearthstead", tip: "Homes for your people — each one houses 10 souls. Settlers arrive every dawn and walk straight past if no bed is free, so always build a little ahead of the crowd. Trebuchets can burn them: nobody already under a roof is turned out, but every ruined cottage is a bed the next dawn's settlers will not find, and growth stops dead until you mend them." },
   muster_hall: { title: "Muster Hall", tip: "Barracks that quarter your soldiers — 10 troops each. No free bunk, no new troop, no matter how much gold you have. Build them before the war, not during it. Trebuchets can burn them, and a burnt hall costs you the bunks but never the garrison: your army stands, you simply cannot raise another until the roofs are back on." },
   drill_yard: { title: "Drill Yard", tip: "Where footmen are trained. Its level (1–3) sets how heavy your footmen can be armed: light, then medium, then heavy." },
@@ -150,7 +192,7 @@ export const BUILDING_INFO: Record<BuildingId, { title: string; tip: string }> =
   forge: { title: "The Forge", tip: "Sharper steel for everyone under your banner. Every level adds 5% to the attack of every soldier you field — footmen, archers and cavalry alike — up to +50% at level 10. Sellswords in your line fight with it too. It no longer gates troop tiers; the three trainers do that on their own now. Hungry for ore, which your soldiers and siege engines also want." },
   armoury: { title: "The Armoury", tip: "Mail, plate and shield for everyone under your banner. Every level adds 5% to the defence of every soldier you field, hired or your own, up to +50% at level 10 — the Forge's twin, and the other half of arming an army properly. Equally hungry for ore." },
   war_foundry: { title: "The Engine Yard", tip: "The siege engineering works. Its ten levels unlock the Siege Train you attack with and the Battlements your wall fights back with — Rocks and ropes at level 1, Trebuchets at 9 and Tower Catapults at 10. Only a full level-10 yard owns the complete kit." },
-  walls: { title: "The Walls", tip: "Your ring of stone. Any standing wall makes every defender behind it +50% harder to kill — a wall is a wall — but only against attackers still climbing it: troops who get over by rope, ladder or siege tower face no bonus at all. What LEVEL buys is how much punishment it absorbs before it is rubble, and that scales hard: a Citadel soaks a hundred times what a palisade does. Battered walls also frighten off up to half your incoming settlers until repaired." },
+  walls: { title: "The Walls", tip: `Your ring of stone. Any standing wall makes every defender behind it +50% harder to kill — a wall is a wall — but only against attackers still climbing it: troops who get over by rope, ladder or siege tower face no bonus at all. What LEVEL buys is how much punishment it absorbs before it is rubble, and that scales hard: a Citadel soaks a hundred times what a palisade does. Walls also draw settlers — ${POP_GROWTH.WALLS_PER_LEVEL} a day per level, scaled by how intact they are — so a battered wall loses its share of them until repaired.` },
 };
 
 /**
@@ -253,8 +295,9 @@ export const RESEARCH_INFO: Record<ResearchField, { title: string; tip: string; 
     title: "Tradecraft",
     tip: "The spymaster's art — despite the name, this is espionage, not commerce.",
     bullets: [
-      "Unlocks nothing — the SHADOW GUILD's level does that, one operation per rung",
-      `+${pct(EFFECT_PER_LEVEL)} to what every knife is WORTH per level — against the watch that would take them, and so at the work the survivors do`,
+      "Unlocks nothing: the Shadow Guild's level does that, one mission per level",
+      `Every spy does ${pct(SPYING.TRADECRAFT_PER_LEVEL)} more per level, on every mission: double at level 5`,
+      "The share of your spies caught is divided by the same factor: half at level 5",
       "Unranked — shadow work earns power, not prestige",
     ],
   },
@@ -262,11 +305,9 @@ export const RESEARCH_INFO: Record<ResearchField, { title: string; tip: string; 
     title: "Pathfinding",
     tip: "Rangers who read ground, and see who else has been walking on it.",
     bullets: [
-      "Unlocks nothing — the RANGER'S LODGE's level does that, one operation per rung",
-      `Cuts the rangers a scouting party NEEDS by ${pct(SCOUT_MISSION.PATHFINDING_RELIEF)} per level — a mission is priced by the size of the realm you are reading, and this is what buys it down`,
-      `+${pct(EFFECT_PER_LEVEL)} to your chance of intercepting incoming spies, per level`,
-      "Your rangers stand watch whatever this reads — a realm at Pathfinding 0 is still defended, only less well",
-      "Scouts are the ONLY defence against spies — this is your counter-espionage, and it also shortens the unrest a spy manages to plant",
+      "Unlocks nothing: the Ranger's Lodge's level does that, one mission per level",
+      `Cuts the turns your scouting missions cost by ${pct(SCOUTING.RESEARCH_RELIEF)} per level`,
+      `Makes your realm harder to scout and to spy on: ${pct(SCOUTING.WATCH.PER_RESEARCH_LEVEL)} more scouts, and as many more spies, for every level`,
       "Unranked",
     ],
   },
@@ -295,9 +336,9 @@ export const RESEARCH_INFO: Record<ResearchField, { title: string; tip: string; 
     tip: "Engineers who know their trade — and how to aim. The whole siege discipline in one field.",
     bullets: [
       `+${pct(EFFECT_PER_LEVEL)} siege engine power per level, +${pct(EFFECT_PER_LEVEL * MAX_FIELD_LEVEL)} at mastery`,
-      "EVERY engine and every target — rams against masonry, trebuchets against the town, counters on your own wall",
-      "AND accuracy: trebuchets against walls climb 30% → 60% of their power finding masonry, and 20% → 50% against buildings",
-      "Sharper counter-battery fire on your own wall as well",
+      "EVERY engine and every target — rams against masonry, trebuchets against the town, Tower Catapults and Springalds on your own wall",
+      `AND accuracy: trebuchets against walls climb ${band(SIEGE_ACCURACY.walls)} of their power finding masonry, ${band(SIEGE_ACCURACY.buildings)} against buildings, and ${band(SIEGE_ACCURACY.siege)} against the Battlements`,
+      `Tower Catapults, ballistae and Springalds climb ${band(SIEGE_ACCURACY.counterBattery)} too — untrained crews miss with seven shots in ten`,
       "The accuracy half MULTIPLIES rather than adds, which makes this the strongest single pick a siege specialist can make — and now the only one they need",
       "Counts toward your ranking score",
     ],
@@ -320,7 +361,7 @@ export const RESEARCH_INFO: Record<ResearchField, { title: string; tip: string; 
     tip: "Standing contracts with the sellsword companies.",
     bullets: [
       `−${pct(RESEARCH_EFFECT_PER_LEVEL.free_companies ?? 0.1)} on the price of hiring per level, −${pct((RESEARCH_EFFECT_PER_LEVEL.free_companies ?? 0.1) * MAX_FIELD_LEVEL)} at mastery`,
-      "Cuts the PRICE only — upkeep is still a gold a turn each, and unpaid sellswords all defect at once",
+      "The price is all there is to cut: sellswords draw no wage, so hiring is one payment and this makes it smaller",
       "The field that makes a long war affordable, since mercenaries churn constantly",
       "Unranked",
     ],
@@ -339,13 +380,6 @@ export const UNIT_GUIDE: Record<string, string> = {
   mercenary: "/guide#army",
   spy: "/guide#shadows",
   scout: "/guide#shadows",
-};
-
-export const ATTACK_MODE_GUIDE: Record<string, string> = {
-  raid: "/guide#battle",
-  siege: "/guide#battle",
-  revenge: "/guide#battle",
-  bombard: "/guide#battle",
 };
 
 export const ACTION_GUIDE: Record<string, string> = {
@@ -369,8 +403,8 @@ export const RESEARCH_GUIDE: Record<ResearchField, string> = {
   masonry: "/guide#grow",
   deep_smelting: "/guide#grow",
   granarycraft: "/guide#defense",
-  kings_roads: "/guide#trade",
-  merchants_charter: "/guide#trade",
+  kings_roads: "/guide#market-mastery",
+  merchants_charter: "/guide#market-mastery",
   scholarship: "/guide#grow",
   statecraft: "/guide#grow",
   art_of_war: "/guide#battle",

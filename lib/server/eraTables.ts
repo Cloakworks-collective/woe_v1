@@ -14,7 +14,6 @@ import { researchOrdinalCost } from "../constants/research";
 import { TURN_MINUTES } from "../constants";
 import {
   clanCode,
-  eraRecordsEmpty,
   rankingScore,
   topFeuds,
   topWars,
@@ -28,8 +27,8 @@ import {
 } from "../engine";
 import type { ElderCell, ElderTable } from "../lore/elderAges";
 import type { World } from "./store";
+import { fmt } from "@/lib/format";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const RACE_LABEL: Record<string, string> = {
   human: "Human",
   elf: "Elf",
@@ -62,7 +61,7 @@ const PLAIN: ClanResolvers = {
  * set eleven minutes ago and one set last spring should not both read as a turn
  * number — "2h ago" tells you whether it is still standing or ancient history.
  */
-export function agoFromTick(tick: number, nowTick: number): string {
+function agoFromTick(tick: number, nowTick: number): string {
   const mins = Math.max(0, nowTick - tick) * TURN_MINUTES;
   if (mins < 2) return "just now";
   if (mins < 60) return `${Math.floor(mins)}m ago`;
@@ -195,7 +194,7 @@ interface Champ {
  * which answered "who holds it" but never "am I close" — and being close is the
  * whole reason to chase one. The card shows the top three and opens to all ten.
  */
-export const TITLE_CONTENDERS = 10;
+const TITLE_CONTENDERS = 10;
 
 /**
  * Every title as a small leaderboard: `TITLE_CONTENDERS` rows per feat, best
@@ -257,7 +256,10 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
     byName: (name) => cell(byName.get(name)) || name,
   };
 
-  const ranked = [...players].sort((a, b) => rankingScore(b) - rankingScore(a));
+  // Scored once: this page ranks, filters and searches the same ladder.
+  const scores = new Map(players.map((p) => [p.id, rankingScore(p)]));
+  const scoreOf = (p: Player) => scores.get(p.id) ?? 0;
+  const ranked = [...players].sort((a, b) => scoreOf(b) - scoreOf(a));
   const rankOf = new Map(ranked.map((p, i) => [p.id, i + 1]));
 
   // Greatest Rulers — the ladder itself.
@@ -267,7 +269,7 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
     headers: ["#", "Ruler", "Clan", "Race"],
     numeric: [0],
     rows: ranked
-      .filter((p) => rankingScore(p) > 0)
+      .filter((p) => scoreOf(p) > 0)
       .slice(0, 10)
       .map((p, i) => [i + 1, p.name, r.byId(p.clanId), RACE_LABEL[p.race] ?? p.race]),
   });
@@ -290,7 +292,7 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
   // Lords & Ladies — the strongest ruler of each race.
   const lords: ElderCell[][] = [];
   for (const race of RACE_ORDER) {
-    const champ = ranked.find((p) => p.race === race && rankingScore(p) > 0);
+    const champ = ranked.find((p) => p.race === race && scoreOf(p) > 0);
     if (champ) {
       lords.push([champ.name, r.byId(champ.clanId), RACE_LABEL[race] ?? race, rankOf.get(champ.id) ?? 0]);
     }
@@ -328,7 +330,7 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
       value: (p) => Math.round(p.army.experiencePoints),
       format: (v) => `+${(veterancyBonus(v) * 100).toFixed(1)}% · ${fmt(v)} pts`,
     },
-    { label: "Strongest empire-less ruler", epithet: "the Black Knight", value: (p) => (p.clanId ? 0 : rankingScore(p)) },
+    { label: "Strongest empire-less ruler", epithet: "the Black Knight", value: (p) => (p.clanId ? 0 : scoreOf(p)) },
     // Sabotage and arson are war — fought without a banner and paid for in spy
     // turns, but war. They sat under "civil feats" beside market sales and
     // gifts, which is not what burning a rival's granary is.
@@ -373,7 +375,3 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
   return tables;
 }
 
-/** True when the age has no records worth showing yet (no deeds AND no empires). */
-export function eraTablesEmpty(world: World): boolean {
-  return Object.keys(world.players).length === 0 && eraRecordsEmpty(world.eraRecords);
-}

@@ -5,12 +5,11 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { getGame } from "@/lib/server/session";
 import { battleTables } from "@/lib/server/eraTables";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "The Annals" };
 
 export const dynamic = "force-dynamic";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 // The Annals hold only what is finished: sealed ages and the elder legends.
 // The living age is chronicled on World News; its war records tally on the
@@ -23,7 +22,7 @@ export default async function AnnalsPage() {
     <>
       <LearnLink href="/guide#winning">How an era is won &amp; named</LearnLink>
       <p style={{ margin: "0 0 8px", fontSize: 13.5 }}>
-        The age still burning is elsewhere: <Link href="/battles">🌍 World News</Link> ·{" "}
+        The age still burning is elsewhere: <Link href="/battles">🌍 World Chronicle</Link> ·{" "}
         <Link href="/rankings/records">🏆 Records of the Age ({world.meta.eraName})</Link>
       </p>
 

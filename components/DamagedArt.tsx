@@ -14,7 +14,7 @@ import { Art } from "./Art";
  * "30% and worse" — so a single mapping serves both, and the Walls simply spend
  * longer in the bottom band.
  */
-export function damageSuffix(integrity: number): "" | "-hurt" | "-wreck" {
+function damageSuffix(integrity: number): "" | "-hurt" | "-wreck" {
   if (integrity >= 0.999) return "";
   return integrity > 0.7 ? "-hurt" : "-wreck";
 }
@@ -45,7 +45,7 @@ function hasArt(rel: string): boolean {
  * that has a `-hurt` sprite but no `-wreck` one yet shows the battered art for
  * both bands, which reads far better than a wrecked granary looking untouched.
  */
-export function damagedPath(base: string, integrity: number): { path: string; damaged: boolean } {
+function damagedPath(base: string, integrity: number): { path: string; damaged: boolean } {
   const suffix = damageSuffix(integrity);
   if (!suffix) return { path: base, damaged: false };
   for (const s of suffix === "-wreck" ? ["-wreck", "-hurt"] : ["-hurt"]) {

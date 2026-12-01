@@ -1,8 +1,9 @@
 // GET /api/empire/[id] — a public profile: what the ladder and the War
 // Ledger already reveal, gathered in one place. No composition, no economy.
 
+import { ladderScores } from "@/lib/server/ladder";
 import { NextResponse, type NextRequest } from "next/server";
-import { publicBattle, rankingScore, settlementTitle } from "@/lib/engine";
+import { publicBattle, settlementTitle } from "@/lib/engine";
 import { resolvePlayerId } from "@/lib/server/auth";
 import { getCurrentWorld } from "@/lib/server/world";
 
@@ -16,10 +17,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (!p) return NextResponse.json({ error: "no such empire" }, { status: 404 });
 
   const tick = world.meta.tickNumber;
-  const rank =
-    Object.values(world.players)
-      .map((q) => rankingScore(q))
-      .filter((s) => s > rankingScore(p)).length + 1;
+  const scores = ladderScores(world);
+  const score = scores.get(p.id) ?? 0;
+  const rank = [...scores.values()].filter((s) => s > score).length + 1;
 
   const mine = world.battles.filter((b) => b.attackerId === id || b.defenderId === id);
   const recent = mine.slice(0, 25).map(publicBattle);
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       race: p.race,
       title: settlementTitle(p),
       clan: p.clanId ? (world.clans[p.clanId]?.name ?? null) : null,
-      score: rankingScore(p),
+      score,
       rank,
       battlesWon: p.battlesWon,
       battlesLost: p.battlesLost,

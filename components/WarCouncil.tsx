@@ -8,6 +8,7 @@ import {
   covertBlocked,
   defaultMode,
   modeBlocked,
+  truceBreakWarning,
   type TargetState,
 } from "@/lib/constants/attackGating";
 
@@ -32,7 +33,7 @@ const shortWhy = (why: string) =>
 const MODES: { id: "raid" | "siege" | "revenge" | "bombard"; icon: string; name: string; blurb: string }[] = [
   { id: "raid", icon: "🐎", name: "Raid", blurb: "Field battle. Takes goods." },
   { id: "siege", icon: "🏰", name: "Castle", blurb: "The full assault. Takes gold." },
-  { id: "bombard", icon: "💥", name: "Bombard", blurb: "Engines only. Breaks walls." },
+  { id: "bombard", icon: "💥", name: "Bombard", blurb: "Engines only. Breaches, then burns." },
   { id: "revenge", icon: "🗡", name: "Revenge", blurb: "They may not yield." },
 ];
 
@@ -46,7 +47,6 @@ export function WarCouncil({
   yours,
   last,
   state,
-  scoutNeeds,
 }: {
   target: { id: string; name: string };
   revengeOpen: boolean;
@@ -60,18 +60,14 @@ export function WarCouncil({
    *  strength reads "Moderate" while unable to see your own at all. */
   yours: { regulars: number; footmen: number; archers: number; cavalry: number; stamina: number; experience: number };
   /** Your last covert order per arm, so a repeat is one click instead of three. */
-  last?: { scoutOp?: string; scoutAgents?: number; spyOp?: string; spyAgents?: number };
+  last?: { scoutOp?: string; scoutAgents?: number; scoutTurns?: number; spyOp?: string; spyAgents?: number; spyTurns?: number };
   /** Shield / vacation / revenge — the same facts both consoles gate on. */
   state: TargetState;
-  /** Rangers each scout mission NEEDS against THIS realm, keyed by op id —
-   *  missions are priced by the size of the realm being read, and a party
-   *  under the mark returns ranges instead of figures (under a quarter of it,
-   *  nothing but the bill). The player must see the price before paying it. */
-  scoutNeeds: Record<string, number>;
 }) {
   const path = `/empire/${target.id}`;
   const blocked = allModesBlocked(state);
   const covertStop = covertBlocked(state);
+  const spyStop = covertBlocked(state, "spy");
   const opening = defaultMode(state);
   const canMarch = turns >= ACTION_TURNS.ATTACK_COST && !blocked;
   const scoutsLocked = lodge < 1;
@@ -102,6 +98,12 @@ export function WarCouncil({
           {blocked}
         </p>
       )}
+      {state.truceWith && !blocked && (
+        <p className="wc-blocked" role="status">
+          🗡 {truceBreakWarning(state.truceWith)} Marching from here sends the order as confirmed. Spies may
+          go, and break the truce only if one is caught.
+        </p>
+      )}
 
       <div className="wc-grid">
         {/* ── March ─────────────────────────────────────────────────────── */}
@@ -112,6 +114,7 @@ export function WarCouncil({
               <span className="wc-cost">{ACTION_TURNS.ATTACK_COST} turns</span>
             </div>
             <input type="hidden" name="targetId" value={target.id} />
+            {state.truceWith && <input type="hidden" name="breakTruce" value="1" />}
 
             <div className="wc-modes">
               {MODES.map((m) => {
@@ -180,7 +183,7 @@ export function WarCouncil({
             ) : (
               <ReqTip
                 heading={`Strike ${target.name}`}
-                body="March in the mode chosen above. Raid for goods, castle for the treasury, bombard to break walls from afar, revenge to answer a blow."
+                body="March in the mode chosen above. Raid for goods, castle for the treasury, bombard to breach the wall and burn the town, revenge to answer a blow."
                 rows={[{ icon: <span className="costtip-ico">⏳</span>, label: "Action turns", need: ACTION_TURNS.ATTACK_COST, have: turns }]}
                 disabledReason={blocked ?? "Not enough action turns."}
               >
@@ -196,10 +199,13 @@ export function WarCouncil({
         <CmdForm name="covert" path={path} inline={false}>
           <div className="wc-card wc-scout">
             <div className="wc-card-head">
-              <span className="wc-card-title">Send rangers</span>
+              <span className="wc-card-title">Send scouts</span>
               <span className="wc-cost">spy turns</span>
             </div>
-            <p className="wc-lede">Open, safe, never intercepted. The only way to see a siege train coming.</p>
+            <p className="wc-lede">
+              Never caught. Too few turns and they refuse; too few scouts and the report cannot be
+              trusted. <Link href="/guide#scouting">How scouting works</Link>
+            </p>
             <input type="hidden" name="targetId" value={target.id} />
             <select
               name="op"
@@ -214,7 +220,6 @@ export function WarCouncil({
               {SCOUT_OPS.map((op) => (
                 <option key={op.id} value={op.id} disabled={lodge < op.level}>
                   L{op.level} · {op.name}
-                  {lodge >= op.level && scoutNeeds[op.id] ? ` — wants ${scoutNeeds[op.id]}` : ""}
                   {lodge < op.level ? " (locked)" : ""}
                 </option>
               ))}
@@ -222,17 +227,28 @@ export function WarCouncil({
             <div className="wc-send">
               <input
                 name="agents"
-                placeholder="# rangers"
-                aria-label="Rangers to send"
+                placeholder="# scouts"
+                aria-label="Scouts to send"
                 inputMode="numeric"
                 className="wc-input"
                 defaultValue={last?.scoutAgents ? String(last.scoutAgents) : ""}
                 disabled={scoutsLocked}
+                required
+              />
+              <input
+                name="turns"
+                placeholder="# turns"
+                aria-label="Spy turns to give them"
+                inputMode="numeric"
+                className="wc-input"
+                defaultValue={last?.scoutTurns ? String(last.scoutTurns) : ""}
+                disabled={scoutsLocked}
+                required
               />
               <ReqTip
                 heading={`Scout ${target.name}`}
-                body="Rangers work in the open and always come home. Each mission WANTS a party sized to this realm — the number beside it. Send fewer and the figures come back as ranges; send under a quarter and they cannot finish at all, with the turns still spent. Map the Siege Train is the one worth remembering: a rival's engines never appear on the ladder."
-                disabledReason={covertStop ?? (scoutsLocked ? "Build the Ranger's Lodge first — the Lodge unlocks scout work; Pathfinding only sharpens it." : undefined)}
+                body="Pick a mission, a number of scouts and a number of spy turns. A bigger or better-watched realm needs more scouts. A harder mission costs more turns for each scout. Give too few turns and they refuse to ride; send too few scouts and they come back with nothing. Either way some turns are lost. Turns above the least they will ride for stand in for scouts."
+                disabledReason={covertStop ?? (scoutsLocked ? "Build the Ranger's Lodge first. Its level unlocks the scouting missions." : undefined)}
               >
                 <Btn className={scoutsLocked || covertStop ? "btn btn-no" : "btn wc-ghost"} disabled={scoutsLocked || Boolean(covertStop)}>
                   Send
@@ -246,11 +262,12 @@ export function WarCouncil({
         <CmdForm name="covert" path={path} inline={false}>
           <div className="wc-card wc-spy">
             <div className="wc-card-head">
-              <span className="wc-card-title">Send shadows</span>
+              <span className="wc-card-title">Send spies</span>
               <span className="wc-cost">spy turns</span>
             </div>
             <p className="wc-lede">
-              Over the wall. Their rangers decide how many get through — send enough.
+              Over the wall, to burn, steal and break. A caught spy names you.{" "}
+              <Link href="/guide#shadows">How spying works</Link>
             </p>
             <input type="hidden" name="targetId" value={target.id} />
             <select
@@ -261,7 +278,7 @@ export function WarCouncil({
               disabled={spiesLocked}
             >
               <option value="" disabled>
-                {spiesLocked ? "Build the Shadow Guild first" : "Choose an operation…"}
+                {spiesLocked ? "Build the Shadow Guild first" : "Choose a mission…"}
               </option>
               {SPY_OPS.map((op) => (
                 <option key={op.id} value={op.id} disabled={guild < op.level}>
@@ -279,25 +296,24 @@ export function WarCouncil({
                 className="wc-input"
                 defaultValue={last?.spyAgents ? String(last.spyAgents) : ""}
                 disabled={spiesLocked}
+                required
               />
-              {/* The turn cost of an operation is a MINIMUM. Anything above it
-                  buys the knives time to prepare, which is worth more than any
-                  number of extra bodies against a heavy watch. Left blank they
-                  pay the minimum and go tonight. */}
               <input
                 name="turns"
-                placeholder="turns (optional)"
-                aria-label="Spy turns to commit — more than the minimum buys preparation"
+                placeholder="# turns"
+                aria-label="Spy turns to give them"
                 inputMode="numeric"
                 className="wc-input"
+                defaultValue={last?.spyTurns ? String(last.spyTurns) : ""}
                 disabled={spiesLocked}
+                required
               />
               <ReqTip
                 heading={`Send spies against ${target.name}`}
-                body="Only the survivors do the damage. A clean run stays anonymous; if even one is taken, they learn who sent them and the revenge window opens. The turn cost is a MINIMUM — commit more and the extra buys reconnoitred routes and a night of their choosing, up to double what the party is worth."
-                disabledReason={covertStop ?? (spiesLocked ? "Build the Shadow Guild first — the Guild unlocks the knives; Tradecraft only sharpens them." : undefined)}
+                body="Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over half refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at three times the least, nobody is caught. One caught spy names you and opens their revenge."
+                disabledReason={spyStop ?? (spiesLocked ? "Build the Shadow Guild first. Its level unlocks the spy missions." : undefined)}
               >
-                <Btn className={spiesLocked || covertStop ? "btn btn-no" : "btn"} disabled={spiesLocked || Boolean(covertStop)}>
+                <Btn className={spiesLocked || spyStop ? "btn btn-no" : "btn"} disabled={spiesLocked || Boolean(spyStop)}>
                   Send
                 </Btn>
               </ReqTip>

@@ -21,7 +21,7 @@ function victorMark(a: ElderAge) {
 }
 
 /** A rosette medal for the top three of any ranked leaderboard. */
-export function MedalSVG({ tone }: { tone: "gold" | "silver" | "bronze" }) {
+function MedalSVG({ tone }: { tone: "gold" | "silver" | "bronze" }) {
   const fill = tone === "gold" ? "#c9a227" : tone === "silver" ? "#9aa1ab" : "#a56a3a";
   const rim = tone === "gold" ? "#8a6d15" : tone === "silver" ? "#6b7480" : "#6e421f";
   return (

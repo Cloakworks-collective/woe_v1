@@ -6,11 +6,11 @@ import { TICKS_PER_HOUR } from "@/lib/constants";
 import { adminEnabled, isAdmin } from "@/lib/server/admin";
 import { getWorld } from "@/lib/server/world";
 import { adminLogin } from "../actions";
+import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 const TICK_MINUTES = 60 / TICKS_PER_HOUR;
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 function ago(ms: number): string {
   const m = Math.floor(ms / 60_000);

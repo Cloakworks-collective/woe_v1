@@ -50,13 +50,13 @@ export function caravanCapacity(p: Player): number {
  * mis-set constant can never mint gold by paying the seller more than the buyer
  * spent.
  */
-export function marketFee(p: Player): number {
+function marketFee(p: Player): number {
   const cut = MARKET_FEE - researchLevel(p, "merchants_charter") * MERCHANTS_CHARTER.FEE_PER_LEVEL;
   return Math.min(1, Math.max(0, cut));
 }
 
 /** The share of a recalled caravan lost on the road — 50% falling toward 25%. */
-export function recallLossFraction(p: Player): number {
+function recallLossFraction(p: Player): number {
   const loss =
     MARKET_RECALL_LOSS - researchLevel(p, "merchants_charter") * MERCHANTS_CHARTER.RECALL_LOSS_PER_LEVEL;
   return Math.min(1, Math.max(0, loss));
@@ -90,7 +90,7 @@ export function caravanArrived(o: MarketOrder, currentTick: number): boolean {
   return (o.arrivesAtTick ?? 0) <= currentTick;
 }
 
-export function activeListings(orders: MarketOrder[], sellerId: string): number {
+function activeListings(orders: MarketOrder[], sellerId: string): number {
   return orders.filter((o) => o.sellerId === sellerId && o.remaining > 0).length;
 }
 

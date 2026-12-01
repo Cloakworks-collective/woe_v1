@@ -1,11 +1,20 @@
-// Shared loading for the four clan tabs (Hall / Works & Vault / Chat / War
-// Front). Each tab is its own route — a clan page was 480 lines of nine panels,
+// Shared loading for the clan tabs (Hall / Works / Vault / Reports / Chat /
+// War Front). Each tab is its own route — a clan page was 480 lines of nine panels,
 // and the things a member actually does live at different rhythms: you read the
 // hall talk constantly, you touch the vault when building, you declare war once
 // an age. See spec/clans.md.
 
-import { canAdmit, clanRank } from "../engine";
-import type { Clan, Player } from "../engine";
+import {
+  areAllied,
+  canAdmit,
+  clanRank,
+  clanReports,
+  covertHistory,
+  isHighLeadership,
+  reportsForAllies,
+  sharedAs,
+} from "../engine";
+import type { Clan, CovertRecord, Player, SharedReport } from "../engine";
 import { CHAT, TURNS_PER_DAY } from "../constants";
 import { getGame } from "./session";
 import type { World } from "./store";
@@ -35,6 +44,8 @@ export interface ClanBadges {
    *  doc on every page view. "Recent" is the honest thing we can show. */
   chatToday: number;
   atWar: boolean;
+  /** Shared scout and spy reports this ruler can read. */
+  reports: number;
 }
 
 export function clanBadges(world: World, clan: Clan, p: Player, tick: number): ClanBadges {
@@ -44,7 +55,50 @@ export function clanBadges(world: World, clan: Clan, p: Player, tick: number): C
       (m) => m.channel === `clan:${clan.id}` && tick - m.tick <= TURNS_PER_DAY,
     ).length,
     atWar: clan.wars.length > 0,
+    reports: readableReports(world, p).length,
   };
+}
+
+/** A shared report as one ruler may read it. */
+export interface ReadableReport extends SharedReport {
+  /** The clan it was shared in. */
+  clanName: string;
+  /** True when it comes from an allied clan, not the reader's own. */
+  fromAlly: boolean;
+}
+
+/** Every shared report this ruler may read: their clan's, and what allied
+ *  clans have opened to their allies. Newest first. */
+export function readableReports(world: World, p: Player): ReadableReport[] {
+  const mine = p.clanId ? world.clans[p.clanId] : undefined;
+  if (!mine) return [];
+  const tick = world.meta.tickNumber;
+  const own = clanReports(mine, tick).map((r) => ({ ...r, clanName: mine.name, fromAlly: false }));
+  const allied = (mine.friendly ?? [])
+    .map((id) => world.clans[id])
+    .filter((c): c is Clan => Boolean(c) && areAllied(mine, c, tick))
+    .flatMap((c) => reportsForAllies(c, tick).map((r) => ({ ...r, clanName: c.name, fromAlly: true })));
+  return [...own, ...allied].sort((a, b) => b.record.tick - a.record.tick);
+}
+
+/**
+ * One report, as this ruler may read it: off their own desk first, or one
+ * shared with them. `shared` says who shared it when it is not their own, and
+ * `sharing` how their own report stands with the clan.
+ */
+export function findReport(
+  world: World,
+  p: Player,
+  id: string,
+): { record: CovertRecord; shared?: ReadableReport; sharing?: "clan" | "allies" | null } | undefined {
+  const tick = world.meta.tickNumber;
+  const own = covertHistory(p, tick).find((r) => r.id === id);
+  if (own) {
+    const mine = p.clanId ? world.clans[p.clanId] : undefined;
+    return { record: own, sharing: mine ? sharedAs(mine, id, tick) : undefined };
+  }
+  const shared = readableReports(world, p).find((r) => r.record.id === id);
+  return shared ? { record: shared.record, shared } : undefined;
 }
 
 /** Rank 1+ is leadership (Leader, Vice, Officers) — they may build and repair. */
@@ -52,7 +106,5 @@ export function isClanLeadership(clan: Clan, playerId: string): boolean {
   return clanRank(clan, playerId) >= 1;
 }
 
-/** Only the Leader and Vice-Leader may open a war. */
-export function canDeclareWar(clan: Clan, playerId: string): boolean {
-  return clan.leaderId === playerId || clan.viceLeaderId === playerId;
-}
+/** Only the Leader and Vice-Leader may open a war, make a truce or an alliance. */
+export const canDeclareWar = isHighLeadership;

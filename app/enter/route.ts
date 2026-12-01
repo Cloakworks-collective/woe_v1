@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
   // rather than to a throne room they did not ask for. Path-only, so the
   // parameter cannot be used to bounce anyone off-site.
   const raw = req.nextUrl.searchParams.get("to") ?? "";
-  const to = raw.startsWith("/") && !raw.startsWith("//") ? raw : "";
+  // A backslash counts as a slash to a browser, so "/\\host" is off-site too.
+  const to = /^\/(?![/\\])/.test(raw) ? raw : "";
   const fail = (msg: string) =>
     NextResponse.redirect(new URL(`/login?err=${encodeURIComponent(msg)}`, req.url));
 

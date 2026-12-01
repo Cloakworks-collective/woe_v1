@@ -29,12 +29,11 @@
 // Effectiveness must stay a ratio. Same for stamina (exhaustion would cost 15%
 // instead of 50%) and luck (the ±10% fog of war would shrink to ±3%).
 //
-// THE ANCHOR: every siege number below is fitted to one target —
-//   a MID-GAME attacker (Siegecraft 3, ~50 engineer XP, no race bonus) with
-//   40 crewed trebuchets levels a Citadel in 10 bombards (100 action turns).
-//   With full defensive siege answering, 20 bombards.
-// Change TREBUCHET power or WALL_HP_CURVE and that target moves. Everything
-// else is calibrated against it.
+// THERE IS NO SINGLE ANCHOR ANY MORE. The siege numbers were once fitted to
+// "40 trebuchets level a Citadel in 10 bombards". That target is retired: a
+// bombardment now stops the wall at the breach (WALL_BREACH_PIVOT) and burns
+// the town, rams are the wall-breakers, and the tower shoots first. Move
+// TREBUCHET power or WALL_HP_CURVE against `SIM_ONLY=bombard pnpm sim`.
 //
 // Units convention: frac · fraction 0–1   × · multiplier (1 = neutral)
 //                   pwr  · power/health points (one shared scale)
@@ -68,9 +67,8 @@ export interface Band {
  *
  *   footman   13/25 → 20/40 → 30/65    the line. Least power, most health.
  *   archer    20/16 → 30/30 → 55/40    the damage. Most power at every tier,
- *                                      least health — and a wall halves their
- *                                      fire is halved by a wall's own
- *                                      the check on it.
+ *                                      least health — which is the check on
+ *                                      it.
  *   cavalry   18/25 → 28/40 → 50/65    the hammer. A footman's health with
  *                                      most of an archer's power, dearest by
  *                                      far, and murderous in a sortie.
@@ -121,7 +119,7 @@ export const EFFECTIVENESS: Record<string, Record<TargetKind, number>> = {
   rams: { troops: 0, walls: 1.0, buildings: 0, siege: 0 },
   /** The dedicated anti-troop engine, and now the ONLY one: trebuchets gave up
    *  their share of this so each engine has exactly one job. 0.10 -> 0.60. */
-  ballistae: { troops: 0.6, walls: 0, buildings: 0, siege: 0 },
+  ballistae: { troops: 0.3, walls: 0, buildings: 0, siege: 0 },
   /** Walls, buildings and engines — never men. It used to read 0.15 against
    *  troops as well, which made it the only engine doing three jobs at once and
    *  left the ballista with no identity of its own. */
@@ -138,7 +136,7 @@ export const EFFECTIVENESS: Record<string, Record<TargetKind, number>> = {
   // in SIEGE_ACCURACY.counterBattery (see counterBatteryDelivery).
   counter_engine: { troops: 0, walls: 0, buildings: 0, siege: 0.3 },
   /** A ballista on a wall: the same one job. */
-  springalds: { troops: 0.6, walls: 0, buildings: 0, siege: 0 },
+  springalds: { troops: 0.3, walls: 0, buildings: 0, siege: 0 },
 };
 
 /** SIEGECRAFT raises the trebuchet's delivery against structures
@@ -149,6 +147,10 @@ export const SIEGE_ACCURACY = {
   walls: { from: 0.3, to: 0.6 },
   buildings: { from: 0.2, to: 0.5 },
   siege: { from: 0.2, to: 0.4 },
+  /** The bolt-throwers — the besieger's ballistae and the wall's Springalds —
+   *  against troops, on the same band as the Tower Catapults: all four
+   *  throwers are aimed by the one field. */
+  bolts: { from: 0.3, to: 0.6 },
   /**
    * The DEFENDER's counter-battery fire, on exactly the same shape as the
    * attacker's: half again the trebuchet's accuracy at level 0, doubling at
@@ -209,12 +211,10 @@ export const WALL_EDGE = {
  *  a Timber Palisade (1) is 30,000 and falls to a few volleys; the Citadel (10)
  *  is 3,000,000. Damage persists between battles until repaired.
  *
- *  10,000 → 30,000 (2026-08), alongside the coverage rule above. The old figure
- *  was fitted to a "ten bombards to level a Citadel" anchor; at 40 crewed
- *  trebuchets and no Siegecraft that is now nearer 625 volleys, so a siege
- *  is a campaign rather than an afternoon — and a defender who mends between
- *  volleys (repair costs half the damage) can genuinely outlast a besieger who
- *  cannot keep engines in the field. Re-derive with `SIM_ONLY=bombard pnpm sim`
+ *  Raised from 10,000 to 30,000 in 2026-08 so that a siege is a campaign
+ *  rather than an afternoon: a defender who mends between attacks (repair
+ *  costs half the damage) can outlast a besieger who cannot keep engines in
+ *  the field. Re-derive with `SIM_ONLY=bombard pnpm sim`
  *  before moving it again. */
 export const WALL_HP_CURVE: Curve = { kind: "polynomial", coefficients: [0, 0, 30000] };
 
@@ -274,8 +274,9 @@ export const SIEGE_GEAR = {
   rams: { power: 300, health: 600, crew: 2, gold: 20000, wood: 5000, stone: 0, ore: 5000, foundryLevel: 5 },
   /** The engine that kills men — see SIEGE_FIRE for how hard. */
   ballistae: { power: 400, health: 800, crew: 3, gold: 30000, wood: 10000, stone: 0, ore: 5000, foundryLevel: 7 },
-  /** The anchor engine. 400 power × 0.30 wall delivery is what fits the
-   *  10-bombards-to-a-Citadel target. */
+  /** The only engine that reaches walls, buildings and the Battlements. What
+   *  lands is its power times the Siegecraft band for the target
+   *  (SIEGE_ACCURACY). */
   trebuchets: { power: 400, health: 1000, crew: 5, gold: 120000, wood: 20000, stone: 0, ore: 10000, foundryLevel: 9 },
   /** Carries 100 troops over the wall — three ladders' worth in one engine, and
    *  they arrive fighting a much reduced wall edge. Fire is its answer. */
@@ -351,6 +352,16 @@ export const COUNTER_DUEL = {
   /** Defenders shoot from a fixed emplacement at a known range, against
    *  engines crawling toward them. Rolled once per battle. */
   DEFENDER_EDGE: { min: 0.1, max: 0.2 } as Band,
+  /**
+   * THE TOWER SHOOTS FIRST. Tower Catapults are sighted on ground they have
+   * measured; trebuchets have to be wheeled up and ranged in under their fire.
+   * This is the share of the catapults' damage that lands BEFORE the
+   * trebuchets answer: at 1 the trebuchets reply only with what is still
+   * standing, at 0 the two fire at the same moment (as they once did, which
+   * made an even duel between masters mutual destruction). It is what makes
+   * the defender win an even duel at every level of Siegecraft.
+   */
+  FIRST_STRIKE: 1, // frac
 
   /** Boiling oil is poured on the men pushing the rams, and it is the one
    *  thing in the Battlements that kills troops outright. Per cauldron POURED
@@ -380,18 +391,6 @@ export const COUNTER_DUEL = {
    * have nowhere to be pulled back to.
    */
   SILENCE_FLOOR: 0.25, // frac of engine health
-};
-
-/** Bombard-specific artillery rules. */
-export const ARTILLERY_DUEL = {
-  /** The battery stops answering only when BOTH hold — 70% of it is wreckage
-   *  AND what is left is half the attacker's strength. Requiring both is what
-   *  stops "keep no counters" from being a cheap way to opt out of the duel:
-   *  you cannot reach the give-up state without first being ground down to it.
-   *  Once silent, no more engineers or engines are lost — but walls and
-   *  buildings take fire freely. */
-  GIVE_UP_LOSS: 0.7, // frac of starting artillery destroyed
-  GIVE_UP_STRENGTH: 0.5, // frac — and at most half the attacker's strength
 };
 
 /**
@@ -486,9 +485,18 @@ export const SORTIE = {
    */
   ENGINE_WRECK: 10, // ×
   /** Of what the breakthrough lands, this share goes into the siege park and
-   *  the rest into the archers and engineers defending it. Riders come for the
-   *  engines — but they have to go through people to reach them. */
+   *  the rest into the people defending it — under the "Both" and "Engines and
+   *  crews" orders (SALLY_ORDERS). Riders come for the engines, but they have
+   *  to go through people to reach them. */
   ENGINE_SHARE: 0.5, // frac
+  /**
+   * What each side's order does to the ARCHERS' share of a breakthrough. They
+   * take their full share by headcount when the sally is at "Both" and they
+   * stand. Falling back (ARCHER_ORDERS) multiplies it by this, and so does a
+   * sally at "Engines and crews" — full, half, half, a quarter. A sally never
+   * spares the archers outright. What they do not take falls on the engineers.
+   */
+  ARCHER_STEP: 0.5, // frac
 };
 
 // ─── 9 · UNIT ROLES ─────────────────────────────────────────────────────────
@@ -554,6 +562,10 @@ export const SIEGE_FIRE = {
    * them.
    */
   STONE_VS_BOLT_THROWERS: 3, // ×
+  /** Of the trebuchet fire that MISSES the Battlements, the share that strikes
+   *  the wall beneath them (and is then subject to the accuracy against walls).
+   *  Fire that misses the wall itself is lost. */
+  MISS_ONTO_WALL: 0.5, // frac
 };
 
 /** Each Hoarding shelters the garrison from this share of ONE ballista — five
@@ -588,8 +600,8 @@ export const WALL_STORES = {
  *   HANDS           troops it takes to work one — footmen and cavalry only;
  *                   the archers are busy shooting. They still fight afterwards.
  *
- * A garrison too thin to work all three mans them in its standing order
- * (PARAPET_ORDERS) until it runs out of hands.
+ * A garrison too thin to work all four mans them in its standing order
+ * (PARAPET_ORDER, unless they have arranged their own) until it runs out of hands.
  */
 export const PARAPET = {
   /** Oil's figure is its whole store: what limits the pouring is the scald
@@ -607,19 +619,42 @@ export type ParapetPiece = keyof typeof PARAPET.HANDS;
  * STANDING ORDERS for the siege. Each side directs its artillery before the
  * battle; the first of each is the default.
  *
- *   BESIEGER   where the trebuchets aim
+ *   BESIEGER   where the trebuchets aim (a list — TREBUCHET_ORDER, BOMBARD_ORDER)
  *   GARRISON   where the Tower Catapults aim, as a share of their fire across
  *              the besieger's trebuchets / ballistae / siege towers — a target
  *              that is beaten or absent hands its share to the others
  *   GARRISON   what the Fire Pots are thrown at
- *   GARRISON   which job on the parapet is manned first (PARAPET_ORDERS)
+ *   GARRISON   which job on the parapet is manned first (PARAPET_ORDER)
  */
-export const TREBUCHET_ORDERS = {
-  balanced: { name: "Balanced", does: "Split the barrage between their Battlements and the wall." },
-  duel: { name: "Duel", does: "Everything at their Battlements — Tower Catapults, then Springalds, then Hoardings. The wall only once they are all down." },
-  wall: { name: "Wall", does: "Everything at the wall. Their Battlements are left to shoot." },
+/**
+ * WHAT A TREBUCHET CAN AIM AT, and the lists the besieger arranges. Fire goes
+ * at the first entry until it is wrecked — every engine, span or stone of it —
+ * and what is left goes to the next. A castle attack and a revenge follow
+ * TREBUCHET_ORDER; a bombardment follows BOMBARD_ORDER, where the wall is
+ * always followed by the town — what breaches it burns the roofs behind.
+ */
+export const TREBUCHET_TARGETS = {
+  counter_engine: { name: "Tower Catapults", does: "Wreck the engines that break yours." },
+  springalds: { name: "Springalds", does: "Wreck the bolt-throwers that kill your troops." },
+  hoardings: { name: "Hoardings", does: "Tear down the timber that shelters their garrison." },
+  wall: { name: "The wall", does: "Bring down the stone their garrison fights behind." },
 } as const;
-export type TrebuchetOrder = keyof typeof TREBUCHET_ORDERS;
+export type TrebuchetTarget = keyof typeof TREBUCHET_TARGETS;
+export const TREBUCHET_ORDER: readonly TrebuchetTarget[] = ["counter_engine", "springalds", "hoardings", "wall"];
+export const BOMBARD_ORDER: readonly TrebuchetTarget[] = ["counter_engine", "wall", "springalds", "hoardings"];
+
+/**
+ * Where a bombardment leans once it is among the roofs. Each of its aiming
+ * points goes to a building of the chosen kind with a chance equal to the
+ * trebuchets' accuracy against buildings (SIEGE_ACCURACY.buildings — research
+ * only); otherwise it falls as "random" does, by BOMBARDABLE's weights.
+ */
+export const TOWN_AIMS = {
+  random: { name: "Random", does: "Wherever the stones fall. Storehouses draw about half of them." },
+  stores: { name: "Storehouses", does: "Crack the stores open, so more spills out for a castle attack to carry off." },
+  producers: { name: "Producers", does: "Break the farms, mills, quarries and mines, so the town makes less." },
+} as const;
+export type TownAim = keyof typeof TOWN_AIMS;
 
 export const CATAPULT_ORDERS = {
   duel: { name: "Duel", does: "Silence their trebuchets first.", trebuchets: 0.7, ballistae: 0.2, siege_towers: 0.1 },
@@ -628,21 +663,55 @@ export const CATAPULT_ORDERS = {
 } as const;
 export type CatapultOrder = keyof typeof CATAPULT_ORDERS;
 
-export const FIRE_POT_ORDERS = {
-  towers: { name: "Towers first", does: "Burn the siege towers; spare pots go to the rams." },
-  rams: { name: "Rams first", does: "Burn the rams; spare pots go to the siege towers." },
-  hold: { name: "Hold fire", does: "Keep the pots for another day." },
+/**
+ * What a sally goes for once it is through the besieger's screen. `engines` is
+ * the share of the breakthrough spent wrecking engines; the rest falls on the
+ * people named, by headcount. When nothing an order names is left on the
+ * field, the riders fall on whatever is.
+ */
+export const SALLY_ORDERS = {
+  both: { name: "Both", does: "Half at the engines, half at the archers and engineers standing by them.", engines: SORTIE.ENGINE_SHARE, crews: true, archers: true },
+  engines: { name: "Engines and crews", does: "Half at the engines, half at their engineers. Their archers are hit at half.", engines: SORTIE.ENGINE_SHARE, crews: true, archers: false },
+  archers: { name: "Archers", does: "Everything at their archers. The engines and crews only once no archer is left.", engines: 0, crews: false, archers: true },
 } as const;
-export type FirePotOrder = keyof typeof FIRE_POT_ORDERS;
+export type SallyOrder = keyof typeof SALLY_ORDERS;
 
-/** Which of the parapet's four jobs gets the garrison's hands first. The
- *  default answers the engines first: pots, oil, then ladders, then ropes. */
-export const PARAPET_ORDERS = {
-  towers: { name: "Engines first", does: "Fire Pots, then Boiling Oil, then Fork Poles, then Rocks.", order: ["fire_pots", "boiling_oil", "forkpoles", "rocks"] },
-  ladders: { name: "Ladders first", does: "Fork Poles, then Fire Pots, then Boiling Oil, then Rocks.", order: ["forkpoles", "fire_pots", "boiling_oil", "rocks"] },
-  ropes: { name: "Ropes first", does: "Rocks, then Fork Poles, then Fire Pots, then Boiling Oil.", order: ["rocks", "forkpoles", "fire_pots", "boiling_oil"] },
+/**
+ * The BESIEGER's answer to a sally: what the archers do when riders break
+ * through to the engines. Standing, they share the blow with the engineers and
+ * so shield them. Falling back, they take SORTIE.ARCHER_STEP as much and fight
+ * nobody — and the engineers take what they dodged. They are always hit. There is no falling back
+ * from a sally aimed at the archers, or with no engine or engineer left to
+ * cover the retreat.
+ */
+export const ARCHER_ORDERS = {
+  stand: { name: "Stand and fight", does: "Your archers stay with the engines and share the blow with the engineers." },
+  fallback: { name: "Fall back", does: "Your archers take half as much and fight nobody; the riders chasing them turn on the engineers. No escape if the sally is aimed at the archers, or if no engine or engineer is left to cover them." },
 } as const;
-export type ParapetOrder = keyof typeof PARAPET_ORDERS;
+export type ArcherOrder = keyof typeof ARCHER_ORDERS;
+
+/**
+ * The Fire Pots and the parapet are not presets but RANKED LISTS the ruler
+ * arranges: the first entry is served first. These are the defaults.
+ *
+ *   FIRE_POT_ORDER  what the pots are thrown at; spare pots go to the next.
+ *                   Holding fire altogether is a separate switch
+ *                   (`army.firePotsHeld`).
+ *   PARAPET_ORDER   which job gets the garrison's hands first.
+ */
+export const FIRE_POT_ORDER = ["siege_towers", "rams"] as const;
+export type FirePotTarget = (typeof FIRE_POT_ORDER)[number];
+export const PARAPET_ORDER: readonly ParapetPiece[] = ["fire_pots", "boiling_oil", "forkpoles", "rocks"];
+
+/** A saved ranking, if it is a true reordering of `standard`; otherwise the
+ *  standard one. Takes a list or a comma-separated string, so a form field, a
+ *  stored order and an order written before the lists existed all go through
+ *  the same door. */
+export function ranked<T extends string>(saved: unknown, standard: readonly T[]): T[] {
+  const list = typeof saved === "string" ? saved.split(",") : Array.isArray(saved) ? saved : [];
+  const whole = list.length === standard.length && standard.every((t) => list.includes(t));
+  return whole ? (list as T[]) : [...standard];
+}
 
 // ─── 10 · CASUALTIES ────────────────────────────────────────────────────────
 
@@ -706,12 +775,6 @@ export const DAMAGE_TAKEN: Record<"footman" | "archer" | "cavalry", number> = {
   archer: 0.4, // dodges 60%
 };
 
-/**
- * Kept as an alias so nothing outside combat has to know the table was renamed
- * when it stopped being regulars-only.
- */
-export const REGULAR_DAMAGE_TAKEN = DAMAGE_TAKEN;
-
 /** The cheap ranks fall first — and completely, before the next is touched. */
 export const CASUALTY_TIER_ORDER = ["light", "medium", "heavy"] as const;
 
@@ -726,30 +789,6 @@ export const CASUALTY_TIER_ORDER = ["light", "medium", "heavy"] as const;
  * stone than a single throw — is a number, and this is the number.
  */
 export const BOMBARD_INTENSITY = 5; // ×
-
-/**
- * SIEGE STANCE — a standing order, like the defender's sortie.
- *
- * Trebuchets can only spend their fire once. In the GENERAL stance a share goes
- * to the enemy battery (whatever `siegeDelivery` says, 20% up to 40% with
- * Siegecraft) and everything left over falls on the wall, or on the town once
- * the wall is breached.
- *
- * COUNTER-SIEGE FIRST buys accuracy against their engines with everything else:
- * the share against the battery is half again as large — 0.20 → 0.30, and a
- * maxed 0.40 → 0.60 — and the remainder is simply WASTED. No stone reaches the
- * masonry at all.
- *
- * That is the trade, and it is meant to be a real one. Against a heavy battery
- * you cannot out-shoot, silencing it first is the only way the wall ever falls;
- * against a token battery it throws your whole barrage away. The defender keeps
- * their emplacement edge either way — choosing to duel does not make the duel
- * fair, it only makes you better at it.
- */
-export const SIEGE_STANCE = {
-  /** How much sharper your fire is against engines when you commit to the duel. */
-  COUNTER_FOCUS_BONUS: 0.5, // frac, multiplicative on the delivery share
-};
 
 /**
  * TEMPO — what fraction of an arm's power lands in the ONE exchange a battle is.
@@ -965,7 +1004,7 @@ export const YIELD = {
    * it differently.
    *
    * Same quantity on both sides, so the constant finally means what it says: an
-   * attacker needs half again the host, whatever either side is made of.
+   * attacker needs 1.4 times the host's worth, whatever either side is made of.
    */
   WORTH_ADVANTAGE: 1.4,
   /**
@@ -1130,17 +1169,23 @@ export const ATTACK_REFUSAL_RATIO = 1.75; // ×
  *   It saturated. At 100 there was nowhere left to go, so the difference
  *   between a seasoned army and a legendary one was nothing at all.
  *
- * The ledger fixes both by being ABSOLUTE on both sides. You are credited for
- * the men you kill and debited for the men you lose, in points, and the balance
- * is what you have. No percentage of a pile, no ceiling.
+ * The ledger fixes both. Points have no ceiling, and nobody is paid merely
+ * for being attacked.
  *
- *     gained = (casualties×PER_CASUALTY + attackerRegularBonus) × matchup × outcome × luck
- *     paid   = own regulars lost × PER_REGULAR_LOST          ← never scaled
- *     net    = min(MAX_PER_BATTLE, gained) − paid
+ *     gained = (casualties×PER_CASUALTY + attackerVeteranBonus) × matchup × outcome × luck
+ *     lost   = points × veterans lost ÷ veterans owned      ← never scaled
+ *     after  = points − lost + min(cap, gained)
+ *     cap    = the larger of CAP_FLOOR and CAP_SHARE × points
  *
- * The debit is deliberately NOT scaled by the matchup: losing two hundred men
- * costs the same whoever killed them. Scale it and punching up would make your
- * own casualties cheaper, which is backwards and farmable.
+ * EXPERIENCE LIVES IN THE MEN. Lose a tenth of your veterans and a tenth of
+ * what the army knew dies with them. The share is taken from what you had
+ * BEFORE the battle, so a battle never taxes what it has just paid. It is not
+ * scaled by the matchup: scale it and punching up would make your own
+ * casualties cheaper, which is backwards and farmable.
+ *
+ * A RECRUIT is a regular trained less than RECRUIT_HOURS ago. Recruits carry
+ * no experience: they fight at plain strength, cost nothing when they die or
+ * are sent home, and pay their killer no more than a sellsword does.
  */
 export const EXPERIENCE = {
   /** Points that buy +100% to power and health. The bonus is CONTINUOUS —
@@ -1158,20 +1203,23 @@ export const EXPERIENCE = {
   PER_CASUALTY: 45,
 
   /**
-   * ATTACKER ONLY, and on REGULARS only — on top of PER_CASUALTY.
+   * ATTACKER ONLY, and on VETERAN regulars only — on top of PER_CASUALTY, so
+   * a veteran is worth six times a sellsword to the one who marched on him.
    *
    * Withheld from defenders on purpose. If killing regulars paid the defender,
    * two players could collude: march an army into a friend's garrison, let it
-   * die, and hand them the points. Regulars are the attacker's prize precisely
-   * because the attacker is the one who chose the fight.
+   * die, and hand them the points. Withheld for recruits for the same reason
+   * from the other side: a friend could train cheap levies to be slaughtered,
+   * and lose nothing by it.
    */
-  ATTACKER_PER_REGULAR: 45,
-
-  /** What your own dead cost you. Absolute, and never scaled. */
-  PER_REGULAR_LOST: 40,
+  ATTACKER_PER_VETERAN: 225,
 
   /** Discharging is cheaper than dying — you keep some of what they knew. */
   DISCHARGE_FACTOR: 0.5, // ×
+
+  /** A new regular is a recruit this long: no veterancy, and no experience to
+   *  lose. Those trained in the same hour come of age together. */
+  RECRUIT_HOURS: 24,
 
   /** Outcome. Attackers take 20% more than defenders for the same work; losing
    *  still teaches you something, but half as much. */
@@ -1227,11 +1275,13 @@ export const EXPERIENCE = {
   /** Fog of war on the award, rolled once per side per battle. */
   LUCK: 0.1, // ± frac
 
-  /** Nothing beyond this is awarded for one battle, however large it was. The
-   *  size ladder is meant to approach it and stop short: giant 2,000-man hosts
-   *  land at 10–15k, and only a huge field with heavy regular losses reaches
-   *  the cap. */
-  MAX_PER_BATTLE: 20_000,
+  /**
+   * The most one battle can pay: CAP_SHARE of what the army already knows, and
+   * never less than CAP_FLOOR. A green army climbs fast; a seasoned one grows
+   * only through clean wins, because what it loses has no ceiling at all.
+   */
+  CAP_SHARE: 0.05, // frac of your own points
+  CAP_FLOOR: 60_000,
 };
 
 
@@ -1338,16 +1388,16 @@ export const REVENGE_BLOODLUST = 0.2; // frac, additive
  * Everything listed here needs an integrity EFFECT wired somewhere, or damage
  * to it is inert and the sprite lies to the player.
  */
-export const BOMBARDABLE: { id: string; weight: number }[] = [
-  { id: "granary", weight: 3 },
-  { id: "timberyard", weight: 3 },
-  { id: "masons_yard", weight: 3 },
-  { id: "ironhold", weight: 3 },
-  { id: "counting_house", weight: 3 },
-  { id: "grange", weight: 2 },
-  { id: "masons_quarry", weight: 2 },
-  { id: "deepvein_mine", weight: 2 },
-  { id: "sawyers_mill", weight: 2 },
+export const BOMBARDABLE: { id: string; weight: number; kind?: "stores" | "producers" }[] = [
+  { id: "granary", weight: 3, kind: "stores" },
+  { id: "timberyard", weight: 3, kind: "stores" },
+  { id: "masons_yard", weight: 3, kind: "stores" },
+  { id: "ironhold", weight: 3, kind: "stores" },
+  { id: "counting_house", weight: 3, kind: "stores" },
+  { id: "grange", weight: 2, kind: "producers" },
+  { id: "masons_quarry", weight: 2, kind: "producers" },
+  { id: "deepvein_mine", weight: 2, kind: "producers" },
+  { id: "sawyers_mill", weight: 2, kind: "producers" },
   { id: "collegium", weight: 1 },
   { id: "market_square", weight: 1 },
   /**

@@ -31,6 +31,7 @@ import {
   TURNS_PER_DAY,
 } from "./balance";
 import { EXPERIENCE, LOOT, REVENGE_WINDOW_HOURS } from "./battleBalance";
+import { COVERT_CAPS } from "./covertBalance";
 import { goldShelterAtLevel, storageShelterAtLevel, workerOutputAtLevel } from "./derived";
 
 export interface ExamQuestion {
@@ -116,13 +117,13 @@ export const EXAM: ExamQuestion[] = [
     topic: "Hearthsteads & barracks",
     prompt: "What does a Muster Hall actually limit?",
     options: [
-      `How many regular troops you may field: ${TROOPS_PER_MUSTER_HALL} per hall`,
+      `How many troops you may field, hired or raised: ${TROOPS_PER_MUSTER_HALL} per hall`,
       `Nothing — like every other building, it only makes troops better`,
       "How fast troops train",
       "How much your troops cost in gold",
     ],
     answer: 0,
-    why: `Muster Halls are one of the few real caps in the game — ${TROOPS_PER_MUSTER_HALL} beds each, and your regulars cannot exceed them. Housing works the same way for civilians. Everything else (farmers, scholars, merchants, spies, scouts) is uncapped.`,
+    why: `Muster Halls are one of the few real caps in the game — ${TROOPS_PER_MUSTER_HALL} beds each, and your troops cannot exceed them — a sellsword needs a bed like anyone else. Housing works the same way for civilians. Workers are uncapped (farmers, scholars, merchants and the rest), but spies and scouts are not: each is capped at ${pct(COVERT_CAPS.PER_ARM)} of your population.`,
     guide: "/guide#army",
   },
   {
@@ -131,12 +132,12 @@ export const EXAM: ExamQuestion[] = [
     prompt: "What does a storehouse level actually buy you?",
     options: [
       "More production from every worker",
-      `It DOUBLES what it shelters from raids — ${storageShelterAtLevel(1).toLocaleString("en-US")} at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10`,
+      `It nearly doubles what it shelters from raids — ${storageShelterAtLevel(1).toLocaleString("en-US")} at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10`,
       "Faster caravans to the Bazaar",
       "A higher ranking score",
     ],
     answer: 1,
-    why: `Shelter DOUBLES every level — ${storageShelterAtLevel(1).toLocaleString("en-US")} per resource at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10, and the Counting House holds more still (${goldShelterAtLevel(1).toLocaleString("en-US")} gold at level 1). Anything above your shelter sits loose and is lootable, which is why hoarding past your storehouses is punished far harder than being small.`,
+    why: `Shelter nearly doubles every level (×1.9) — ${storageShelterAtLevel(1).toLocaleString("en-US")} per resource at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10, and the Counting House holds more still (${goldShelterAtLevel(1).toLocaleString("en-US")} gold at level 1). Anything above your shelter sits loose and is lootable, which is why hoarding past your storehouses is punished far harder than being small.`,
     guide: "/guide#defense",
   },
 
@@ -210,7 +211,7 @@ export const EXAM: ExamQuestion[] = [
       "Gold only",
     ],
     answer: 2,
-    why: "Bombard takes nothing, in peace or in war. It breaks walls and buildings from a distance without risking your line army — it exists to open a target up for the raid or the castle assault that follows.",
+    why: "Bombard takes nothing, in peace or in war. It breaks walls and buildings from a distance without your line army fighting — though a gun-line left uncovered can be sallied by the garrison. It exists to open a target up for the raid or the castle assault that follows.",
     guide: "/guide#battle",
   },
   {
@@ -268,7 +269,7 @@ export const EXAM: ExamQuestion[] = [
       "The defender may buy them off",
     ],
     answer: 2,
-    why: "The engine duel comes first: the defender's Tower Catapults shoot at the attacker's trebuchets, ballistae and siege towers, and Fire Pots are thrown at towers and rams, before anything reaches the walls. Bring enough engines to survive the exchange, or scout their Battlements first and learn what is waiting.",
+    why: "The engine duel comes first, and the Tower Catapults shoot first: they hit the attacker's trebuchets, ballistae and siege towers, and the trebuchets answer only with what is left standing. Fire Pots are thrown at towers and rams, before anything reaches the walls. Bring enough engines to survive the exchange, or scout their Battlements first and learn what is waiting.",
     guide: "/guide#defense",
   },
   {
@@ -296,7 +297,7 @@ export const EXAM: ExamQuestion[] = [
       "Their army experience",
     ],
     answer: 0,
-    why: "Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is exactly what Map the Siege Train is for. Manned Tower Catapults and Springalds do score, and so do Hoardings, because a besieger outside the gate can see them.",
+    why: "Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is exactly what the Map Attacking Siege mission is for. Manned Tower Catapults and Springalds do score, and so do Hoardings, because a besieger outside the gate can see them.",
     guide: "/guide#clocks",
   },
 
@@ -307,12 +308,12 @@ export const EXAM: ExamQuestion[] = [
     prompt: "What is the risk of sending scouts?",
     options: [
       "They may be killed and name you",
-      "None — rangers work in the open and always come home",
+      "None to the scouts: they are never caught. A badly sized mission only wastes spy turns",
       "They open a revenge window against you",
       "They cost regular troops",
     ],
     answer: 1,
-    why: "Scouts are the safe arm: open, never intercepted, never traced. Spies are the opposite — they go over the wall, and if even one is taken the target learns who sent them and the revenge window opens.",
+    why: "Scouts are the safe arm: open, never caught, never traced. Give them too few turns and they refuse to ride; send too few and they come back with nothing, and either way some spy turns are lost. Spies are the opposite — they go over the wall, and if even one is taken the target learns who sent them and the revenge window opens.",
     guide: "/guide#shadows",
   },
   {
@@ -334,13 +335,13 @@ export const EXAM: ExamQuestion[] = [
     topic: "Spies & scouts",
     prompt: "Your spies get through, but one is caught. What did the target learn?",
     options: [
-      "Nothing — the survivors' work is anonymous",
+      "Nothing: the work is anonymous",
       "Your entire army composition",
       "Only that someone tried",
       "Who sent them, and they gain an open revenge window",
     ],
     answer: 3,
-    why: "A clean run stays anonymous; a single capture names you. Only the survivors do the damage, so sending too few is the worst of both worlds — little effect, and a rival who now knows where to march.",
+    why: "A raid in which nobody is caught stays anonymous; one caught spy names you and opens their revenge. Giving the party three times the turns it needs is the one sure way to have nobody caught.",
     guide: "/guide#shadows",
   },
 
@@ -395,12 +396,12 @@ export const EXAM: ExamQuestion[] = [
     prompt: "Your army loses a third of its regulars in a hard battle. What happens to your veterancy?",
     options: [
       "Nothing — experience is remembered by the empire",
-      "It rises, because the survivors learned",
+      "You lose a third of it, in proportion to the men lost",
       "It resets to zero",
-      "You lose a third of it; veterancy dies with the veterans",
+      "You pay a fixed sum for every regular who fell",
     ],
-    answer: 3,
-    why: `Veterancy is worth up to +100% damage on attack AND defence, and it is carried by the men themselves — lose a third of the line, lose a third of the experience. Discharging costs half as much per head. It also pays ranking points, so it is the one multiplier the ladder publishes.`,
+    answer: 1,
+    why: `Experience lives in the men. Every ${EXPERIENCE.POINTS_PER_STEP.toLocaleString("en-US")} points is +2% to the power and health of your veterans, with no ceiling. You gain ${EXPERIENCE.PER_CASUALTY} for every enemy you kill, and when you are the attacker ${EXPERIENCE.ATTACKER_PER_VETERAN} more for each veteran regular. Lose a third of your veterans and a third of the points die with them. Sending veterans home costs half that share. A regular is a recruit for his first ${EXPERIENCE.RECRUIT_HOURS} hours: no bonus, and nothing lost if he falls or is sent home.`,
     guide: "/guide#regulars",
   },
   {

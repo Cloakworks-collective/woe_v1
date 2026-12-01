@@ -12,7 +12,10 @@ import { newEmpire } from "./newEmpire";
 import type { Clan, Player } from "./types";
 
 function member(id: string): Player {
-  return newEmpire({ id, name: id, race: "human" });
+  const p = newEmpire({ id, name: id, race: "human" });
+  p.gold = 0;
+  p.resources.wood = p.resources.stone = p.resources.ore = 0;
+  return p;
 }
 
 /** A clan led by `lead` with four other members and a stocked pool. */
@@ -21,14 +24,14 @@ function clanFive(): { clan: Clan } {
   const clan = newClan("c1", "Iron Pact", lead);
   for (const id of ["a", "b", "c", "d"]) clan.members.push(id);
   clan.buildings.storageLevel = 5;
-  clan.buildings.hallLevel = 3;
+  clan.buildings.hallLevel = 4; // seats three Officers
   clan.buildings.wonderLevel = 1;
   clan.storage = { gold: 5_000_000, food: 0, wood: 5_000_000, stone: 5_000_000, ore: 5_000_000 };
   return { clan };
 }
 
 describe("clan roles — appointments", () => {
-  it("leader names a Vice and Officers, honouring the caps", () => {
+  it("leader names a Vice and as many Officers as the Hall seats", () => {
     let { clan } = clanFive();
     clan = setMemberRole(clan, "lead", "a", "vice");
     expect(clan.viceLeaderId).toBe("a");
@@ -39,9 +42,30 @@ describe("clan roles — appointments", () => {
     clan = setMemberRole(clan, "lead", "d", "officer");
     expect(clan.officerIds).toEqual(["b", "c", "d"]);
 
-    // A fourth officer overflows the cap of three.
+    // A fourth officer overflows the Hall's three seats.
     clan.members.push("e");
-    expect(() => setMemberRole(clan, "lead", "e", "officer")).toThrowError(/only 3 Officers/);
+    expect(() => setMemberRole(clan, "lead", "e", "officer")).toThrowError(/seats 3 Officers/);
+  });
+
+  it("the Hall sets the seats: none at Hall 1, one at Hall 2", () => {
+    let { clan } = clanFive();
+    clan.buildings.hallLevel = 1;
+    expect(() => setMemberRole(clan, "lead", "a", "officer")).toThrowError(/seats no Officers/);
+    // The Vice needs no seat: a new clan can still name one.
+    expect(setMemberRole(clan, "lead", "a", "vice").viceLeaderId).toBe("a");
+    clan.buildings.hallLevel = 2;
+    clan = setMemberRole(clan, "lead", "b", "officer");
+    expect(() => setMemberRole(clan, "lead", "c", "officer")).toThrowError(/seats 1 Officer\./);
+  });
+
+  it("officers named under a bigger Hall keep their seats", () => {
+    let { clan } = clanFive();
+    for (const id of ["b", "c", "d"]) clan = setMemberRole(clan, "lead", id, "officer");
+    clan.buildings.hallLevel = 2; // as an old save reads under the new rule
+    expect(clan.officerIds).toEqual(["b", "c", "d"]);
+    // Demoting one frees nothing until the count is within the seats.
+    clan = setMemberRole(clan, "lead", "d", "member");
+    expect(() => setMemberRole(clan, "lead", "d", "officer")).toThrowError(/seats 1 Officer/);
   });
 
   it("a second Vice is refused until the first is demoted", () => {
@@ -101,16 +125,22 @@ describe("transfer leadership", () => {
 });
 
 describe("clan-work repair", () => {
+  const lead = () => {
+    const p = member("lead");
+    p.clanId = "c1";
+    return p;
+  };
+
   it("mends to full and charges half the level cost scaled by damage", () => {
     const { clan } = clanFive();
     clan.buildings.integrity.hall = 0.5; // fully cracked (max damage 0.5)
     const cost = clanRepairCost(clan, "hall");
-    // Hall L3 build cost is 1.5m gold / 750k each; repair = ×0.5 damage ×0.5 factor.
-    expect(cost.gold).toBe(Math.ceil(1_500_000 * 0.5 * 0.5));
-    expect(cost.each).toBe(Math.ceil(750_000 * 0.5 * 0.5));
+    // Hall L4 build cost is 3m gold / 1.5m each; repair = ×0.5 damage ×0.5 factor.
+    expect(cost.gold).toBe(Math.ceil(3_000_000 * 0.5 * 0.5));
+    expect(cost.each).toBe(Math.ceil(1_500_000 * 0.5 * 0.5));
 
     const goldBefore = clan.storage.gold;
-    const fixed = repairClanBuilding(clan, "lead", "hall");
+    const fixed = repairClanBuilding(clan, lead(), "hall").clan;
     expect(fixed.buildings.integrity.hall).toBe(1);
     expect(fixed.storage.gold).toBe(goldBefore - cost.gold);
   });
@@ -118,17 +148,38 @@ describe("clan-work repair", () => {
   it("is free-quote zero when whole, and refuses when whole or unbuilt", () => {
     const { clan } = clanFive();
     expect(clanRepairCost(clan, "storage")).toEqual({ gold: 0, each: 0 });
-    expect(() => repairClanBuilding(clan, "lead", "storage")).toThrowError(/whole/);
+    expect(() => repairClanBuilding(clan, lead(), "storage")).toThrowError(/whole/);
     clan.buildings.integrity.wonder = 0.8;
     clan.buildings.wonderLevel = 0; // nothing built
-    expect(() => repairClanBuilding(clan, "lead", "wonder")).toThrowError(/Nothing built/);
+    expect(() => repairClanBuilding(clan, lead(), "wonder")).toThrowError(/Nothing built/);
   });
 
-  it("needs leadership and a stocked pool", () => {
+  it("needs leadership", () => {
     const { clan } = clanFive();
     clan.buildings.integrity.hall = 0.6;
-    expect(() => repairClanBuilding(clan, "a", "hall")).toThrowError(/leadership/);
-    clan.storage.gold = 0;
-    expect(() => repairClanBuilding(clan, "lead", "hall")).toThrowError(/lacks gold/);
+    expect(() => repairClanBuilding(clan, member("a"), "hall")).toThrowError(/leadership/);
+  });
+
+  it("Storage pays first and the one who orders it makes up the rest, as a gift to the clan", () => {
+    const { clan } = clanFive();
+    clan.buildings.integrity.hall = 0.6;
+    const cost = clanRepairCost(clan, "hall");
+    clan.storage.gold = cost.gold - 1000;
+    const payer = lead();
+    expect(() => repairClanBuilding(clan, payer, "hall")).toThrowError(/gold together fall short/);
+    payer.gold = 5000;
+    const r = repairClanBuilding(clan, payer, "hall");
+    expect(r.clan.storage.gold).toBe(0);
+    expect(r.player.gold).toBe(4000);
+    expect(r.clan.memberLedger["lead"].deposited.gold).toBe(1000);
+    expect(r.clan.buildings.integrity.hall).toBe(1);
+  });
+
+  it("prices the Beacon by the Beacon's own level", () => {
+    const { clan } = clanFive();
+    clan.buildings.beaconLevel = 2;
+    clan.buildings.integrity.beacon = 0.5;
+    // Beacon L2 costs 1m gold / 500k each, whatever the Wonder stands at.
+    expect(clanRepairCost(clan, "beacon")).toEqual({ gold: 250_000, each: 125_000 });
   });
 });

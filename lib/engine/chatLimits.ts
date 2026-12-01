@@ -44,7 +44,7 @@ export function recordChat(p: Player, nowMs: number): void {
 
 // ── Clan hall silences ──────────────────────────────────────────────────────
 
-export function clanMuteUntil(clan: Clan | undefined, playerId: string): number {
+function clanMuteUntil(clan: Clan | undefined, playerId: string): number {
   return clan?.chatMutedUntilTick?.[playerId] ?? 0;
 }
 

@@ -14,6 +14,7 @@ const TABS: { href: string; label: string }[] = [
   { href: "/clan", label: "🛡 Hall" },
   { href: "/clan/works", label: "🏛 Works" },
   { href: "/clan/vault", label: "🏦 Vault" },
+  { href: "/clan/reports", label: "🗂 Reports" },
   { href: "/clan/chat", label: "💬 Chat" },
   { href: "/clan/war", label: "⚔ War Front" },
 ];
@@ -28,7 +29,9 @@ export function ClanTabs({ badges }: { badges: ClanBadges }) {
         const badge =
           t.href === "/clan" && badges.petitions > 0
             ? { text: `${badges.petitions} petition${badges.petitions === 1 ? "" : "s"}`, tone: "warn" }
-            : t.href === "/clan/chat" && badges.chatToday > 0
+            : t.href === "/clan/reports" && badges.reports > 0
+              ? { text: String(badges.reports), tone: "soft" }
+              : t.href === "/clan/chat" && badges.chatToday > 0
               ? { text: `${badges.chatToday} today`, tone: "soft" }
               : t.href === "/clan/war" && badges.atWar
                 ? { text: "at war", tone: "warn" }

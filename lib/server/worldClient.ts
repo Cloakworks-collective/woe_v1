@@ -10,7 +10,7 @@ import type { CommandResult } from "./pipeline";
 
 /** The world service base URL (trailing slash trimmed), or undefined when the
  *  single-writer service is not configured. */
-export function worldServiceUrl(): string | undefined {
+function worldServiceUrl(): string | undefined {
   const u = process.env.WORLD_SERVICE_URL;
   return u && u.trim() ? u.trim().replace(/\/+$/, "") : undefined;
 }
@@ -59,7 +59,7 @@ function acceptDelta(delta: WorldDelta): World {
 // post-command world, so staleness only accrues while nobody acts.
 const READ_TTL_MS = 10_000;
 
-export function invalidateServiceWorldCache(): void {
+function invalidateServiceWorldCache(): void {
   g.__woeSvcRev = undefined;
   g.__woeSvcRevN = undefined;
   g.__woeSvcWorld = undefined;

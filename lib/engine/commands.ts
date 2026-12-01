@@ -1,11 +1,11 @@
 // Economy & management commands (spec/architecture.md protocol; costs and
 // capacity rules in spec/empire.md). All instant — pacing is cost, never timers.
 
-import { decayExperience, lineRegulars, settleMercenaries } from "./combat/model";
-import { covertCap, engineerCap, siegeStockRoom } from "./espionageOps";
+import { settleMercenaries } from "./combat/model";
+import { covertCap, engineerCap, siegeStockRoom } from "./caps";
+import { addRecruits, experienceLostShare, removeRecruits, veteransOf } from "./experience";
 import type { MercArm, SiegeGearType } from "./types";
 import {
-  ACTION_TURNS,
   HOUSING_PER_HEARTHSTEAD,
   MERCENARIES,
   MERC_PRICE_BY_ARM,
@@ -21,14 +21,21 @@ import {
   SIEGE_GEAR,
   SIEGE_COUNTERS,
   ENGINEER_CAP,
+  ARCHER_ORDERS,
+  type ArcherOrder,
   CATAPULT_ORDERS,
-  FIRE_POT_ORDERS,
-  TREBUCHET_ORDERS,
+  FIRE_POT_ORDER,
+  PARAPET_ORDER,
+  ranked,
+  SALLY_ORDERS,
+  type SallyOrder,
+  SCOUT_ORDERS,
+  type ScoutOrder,
+  TREBUCHET_ORDER,
+  BOMBARD_ORDER,
+  TOWN_AIMS,
+  type TownAim,
   type CatapultOrder,
-  type FirePotOrder,
-  PARAPET_ORDERS,
-  type ParapetOrder,
-  type TrebuchetOrder,
   KINGS_ROADS,
   SCHOLARSHIP,
   STAMINA,
@@ -48,7 +55,6 @@ import {
   bankedRes,
   civilians,
   level,
-  mercTotal,
   mercMilitary,
   mercsOfArm,
   buildingIntegrity,
@@ -144,7 +150,7 @@ function scale(cost: { gold: number; wood: number; stone: number; ore: number },
  * 1.0 with no research, 0.75 at mastery. Clamped so a mis-set constant can
  * never make troops free (or paid).
  */
-export function troopCostFactor(p: Player): number {
+function troopCostFactor(p: Player): number {
   const cut = researchLevel(p, "kings_roads") * KINGS_ROADS.TROOP_COST_PER_LEVEL;
   return Math.min(1, Math.max(0.01, 1 - cut));
 }
@@ -234,7 +240,7 @@ function requireTierBuildings(p: Player, type: TroopType, tier: Tier): void {
 /** Train idle peasants straight into footmen/archers/cavalry at a tier — no
  *  intermediate warrior step. Tier N needs trainer N AND Forge N, a free Muster
  *  Hall slot per troop, and the gold/ore to arm them. Instant. */
-export function trainTroops(input: Player, type: TroopType, tier: Tier, count: number): EngineResult {
+export function trainTroops(input: Player, type: TroopType, tier: Tier, count: number, tick = 0): EngineResult {
   const p = structuredClone(input);
   if (!Number.isInteger(count) || count <= 0) throw new EngineError("count", "Invalid count");
   if (p.idlePeasants < count) throw new EngineError("peasants", "Not enough idle peasants");
@@ -248,6 +254,8 @@ export function trainTroops(input: Player, type: TroopType, tier: Tier, count: n
   pay(p, trainingCost(p, type, tier, count));
   p.idlePeasants -= count;
   p.army[ARMY_KEY[type]][tier] += count;
+  // Green for their first day: no veterancy, and nothing to lose (experience.ts).
+  addRecruits(p.army, type, tier, count, tick);
   return { player: p, events: [] };
 }
 
@@ -268,7 +276,7 @@ export function safeDischargeCount(p: Player): number {
 
 /** Discharge equipped troops straight back to civilian life (their gear is
  *  lost). Needs vacant Hearthstead space, and may not drop the guard below the
- *  30% line (or the realm scatters at dawn). */
+ *  guard line — SCATTERING.TROOP_RATIO of civilians (or the realm scatters at dawn). */
 export function dischargeTroops(input: Player, type: TroopType, tier: Tier, count: number): EngineResult {
   const p = structuredClone(input);
   if (!Number.isInteger(count) || count <= 0) throw new EngineError("count", "Invalid count");
@@ -281,16 +289,18 @@ export function dischargeTroops(input: Player, type: TroopType, tier: Tier, coun
   ) {
     throw new EngineError(
       "scatter",
-      `That would drop your guard below the 30% line — at most ${safeDischargeCount(p)} can be discharged safely.`,
+      `That would drop your guard below the ${Math.round(SCATTERING.TROOP_RATIO * 100)}% line — at most ${safeDischargeCount(p)} can be discharged safely.`,
     );
   }
+  // The newest recruits go home first, and take nothing with them. Veterans
+  // take their share of what the army knows, at half the price of dying: you
+  // keep some of it, and you chose the timing.
+  const owned = veteransOf(p.army);
+  const veterans = count - removeRecruits(p.army, type, tier, count);
   p.army[ARMY_KEY[type]][tier] -= count;
   p.idlePeasants += count;
-  // Sending men home costs the ledger the same way losing them does, at half
-  // the rate — you keep some of what they knew, and you chose the timing.
-  p.army.experiencePoints = Math.max(
-    0,
-    p.army.experiencePoints - count * EXPERIENCE.PER_REGULAR_LOST * EXPERIENCE.DISCHARGE_FACTOR,
+  p.army.experiencePoints = Math.round(
+    p.army.experiencePoints * (1 - experienceLostShare(veterans, owned) * EXPERIENCE.DISCHARGE_FACTOR),
   );
   // Sellswords serve under the regulars of their arm. Dismiss the regulars and
   // the hired blades above the ratio have nobody left to follow.
@@ -375,7 +385,7 @@ export function dischargeSpecialists(
       totalPopulation(p) >= SCATTERING.EXEMPT_BELOW_POPULATION &&
       military(p) - count < SCATTERING.TROOP_RATIO * (civilians(p) + count)
     ) {
-      throw new EngineError("scatter", "That would drop your guard below the 30% line");
+      throw new EngineError("scatter", `That would drop your guard below the ${Math.round(SCATTERING.TROOP_RATIO * 100)}% line`);
     }
     p.army.siegeEngineers -= count;
   } else {
@@ -929,15 +939,45 @@ export function setSortie(input: Player, enabled: boolean): EngineResult {
   return { player: p, events: [] };
 }
 
-/**
- * The three standing orders for a siege — where the trebuchets aim when you
- * besiege, and where the Tower Catapults aim and what the Fire Pots are thrown
- * at when you are besieged. See TREBUCHET_ORDERS, CATAPULT_ORDERS and
- * FIRE_POT_ORDERS; an unknown value falls back to the default.
- */
-export function setSiegeStance(input: Player, stance: string): EngineResult {
+export function setArcherOrder(input: Player, order: string): EngineResult {
   const p = structuredClone(input);
-  p.army.siegeStance = stance in TREBUCHET_ORDERS ? (stance as TrebuchetOrder) : "balanced";
+  p.army.archerOrder = order in ARCHER_ORDERS ? (order as ArcherOrder) : "stand";
+  return { player: p, events: [] };
+}
+
+/** What the scouts guard hardest against spies — see SCOUT_ORDERS. */
+export function setScoutOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.scoutOrder = order in SCOUT_ORDERS ? (order as ScoutOrder) : "balanced";
+  return { player: p, events: [] };
+}
+
+export function setSallyOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.sallyOrder = order in SALLY_ORDERS ? (order as SallyOrder) : "both";
+  return { player: p, events: [] };
+}
+
+/**
+ * The besieger's standing orders for the trebuchets: the list they work down
+ * in a castle attack or a revenge, the list for a bombardment, and where a
+ * bombardment leans in the town. Anything unreadable restores the default.
+ */
+export function setTrebuchetOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.trebuchetOrder = ranked(order, TREBUCHET_ORDER);
+  return { player: p, events: [] };
+}
+
+export function setBombardOrder(input: Player, order: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.bombardOrder = ranked(order, BOMBARD_ORDER);
+  return { player: p, events: [] };
+}
+
+export function setTownAim(input: Player, aim: string): EngineResult {
+  const p = structuredClone(input);
+  p.army.townAim = aim in TOWN_AIMS ? (aim as TownAim) : "random";
   return { player: p, events: [] };
 }
 
@@ -947,14 +987,23 @@ export function setCatapultOrder(input: Player, order: string): EngineResult {
   return { player: p, events: [] };
 }
 
+/** The Fire Pots' targets and the parapet's jobs are ranked lists, sent as a
+ *  comma-separated line; anything that is not a full reordering restores the
+ *  default. */
 export function setFirePotOrder(input: Player, order: string): EngineResult {
   const p = structuredClone(input);
-  p.army.firePotOrder = order in FIRE_POT_ORDERS ? (order as FirePotOrder) : "towers";
+  p.army.firePotOrder = ranked(order, FIRE_POT_ORDER);
+  return { player: p, events: [] };
+}
+
+export function setFirePotsHeld(input: Player, held: boolean): EngineResult {
+  const p = structuredClone(input);
+  p.army.firePotsHeld = held;
   return { player: p, events: [] };
 }
 
 export function setParapetOrder(input: Player, order: string): EngineResult {
   const p = structuredClone(input);
-  p.army.parapetOrder = order in PARAPET_ORDERS ? (order as ParapetOrder) : "towers";
+  p.army.parapetOrder = ranked(order, PARAPET_ORDER);
   return { player: p, events: [] };
 }

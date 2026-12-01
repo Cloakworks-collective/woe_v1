@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { resolveClanBombard, validateAttack, type AttackContext } from "./combat";
+import { BUILDING_HP_CURVE, CLAN_BUILDING_HEALTH_MULTIPLE, SIEGE_GEAR } from "../constants";
+import { evalCurve } from "../constants/curves";
+import { clanWorkHealth, resolveClanBombard, validateAttack, type AttackContext } from "./combat";
 import { newClan } from "./clanOps";
 import { newEmpire } from "./newEmpire";
 import { seededRng } from "./rng";
@@ -25,6 +27,37 @@ function enemyClan(): Clan {
 const OPTS = { battleId: "b1", tick: 1000, rng: seededRng(3) };
 
 describe("clan-building bombardment", () => {
+  it("a clan work has twenty times the health of a ruler's building of its level", () => {
+    expect(CLAN_BUILDING_HEALTH_MULTIPLE).toBe(20);
+    expect(clanWorkHealth(3)).toBe(evalCurve(BUILDING_HP_CURVE, 3) * 20);
+    expect(clanWorkHealth(3)).toBe(540_000);
+    expect(clanWorkHealth(10)).toBe(6_000_000);
+  });
+
+  it("ten trebuchets barely scratch a Wonder: it takes a clan to break one", () => {
+    const out = resolveClanBombard(gunner("A"), enemyClan(), "wonder", OPTS);
+    // Ten engines against 240,000 health: a few points at most, where the
+    // same barrage used to take a Wonder straight to its floor.
+    expect(out.integrityLost).toBeGreaterThan(0.01);
+    expect(out.integrityLost).toBeLessThan(0.1);
+    expect(clanWorkHealth(2)).toBeGreaterThan(10 * SIEGE_GEAR.trebuchets.power * 20);
+  });
+
+  it("reads the Beacon's health from the Beacon's own level", () => {
+    // It used to read the Wonder's level, so a Beacon beside a tall Wonder was
+    // far harder to crack than one beside none.
+    const low = enemyClan();
+    low.buildings.beaconLevel = 1;
+    low.buildings.wonderLevel = 3;
+    const high = enemyClan();
+    high.buildings.beaconLevel = 1;
+    high.buildings.wonderLevel = 0;
+    const a = resolveClanBombard(gunner("A"), low, "beacon", { ...OPTS, rng: seededRng(3) });
+    const b = resolveClanBombard(gunner("A"), high, "beacon", { ...OPTS, rng: seededRng(3) });
+    expect(a.integrityLost).toBeCloseTo(b.integrityLost);
+    expect(a.integrityLost).toBeGreaterThan(0);
+  });
+
   it("grinds the chosen structure's integrity toward the 50% floor", () => {
     const out = resolveClanBombard(gunner("A"), enemyClan(), "wonder", OPTS);
     expect(out.integrityLost).toBeGreaterThan(0);
@@ -37,7 +70,8 @@ describe("clan-building bombardment", () => {
 
   it("never breaks a structure below the 50% floor, however long the barrage", () => {
     const heavy = gunner("A");
-    heavy.army.siegeGear.trebuchets = 1000;
+    heavy.army.siegeGear.trebuchets = 100_000;
+    heavy.army.siegeEngineers = 10_000_000;
     const out = resolveClanBombard(heavy, enemyClan(), "storage", OPTS);
     expect(out.clan.buildings.integrity.storage).toBeGreaterThanOrEqual(0.5);
   });

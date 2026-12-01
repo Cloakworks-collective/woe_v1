@@ -1,357 +1,251 @@
 # War of Empires — Clans
 
-Cooperative play: shared buildings, war, and diplomacy. All numbers tunable.
+Cooperative play: a shared Storage, four works, war, truce and alliance.
+Rules in `lib/engine/clanOps.ts` (roster, works, storage, aid),
+`lib/engine/clanPolitics.ts` (alliance, war, truce, revenges) and
+`lib/engine/clanReports.ts` (shared reports, pinned notices). Every number is in
+section 12 of `lib/constants/balance.ts`. Commands are in
+`lib/server/clanCommands.ts`; what needs the whole world (notices, the hourly
+turn) is in `lib/server/clanWorld.ts`.
 
 ---
 
-## Leadership
-
-| Position       | Count | Powers                                                        |
-|----------------|-------|---------------------------------------------------------------|
-| **Leader**     | 1     | Everything: appoint/demote, kick, build, repair, war, pass the mantle |
-| **Vice-Leader**| 1     | Build, repair, kick lower ranks, declare war                  |
-| **Officer**    | 3     | Build clan buildings, repair, kick plain members              |
-
-Only these **5 leadership positions can build or repair clan buildings**.
-Regular members contribute resources and fight.
-
-**Roster management (`/clan` → Manage roster, Leader only for appointments):**
-- **`clanSetRole`** — the Leader appoints one Vice-Leader and up to three
-  Officers, or demotes anyone back to the ranks. Caps enforced in the engine
-  (`setMemberRole`, `lib/engine/clanOps.ts`).
-- **`clanTransferLead`** — the Leader passes the mantle to another member and
-  steps down to a plain member (`transferLeadership`). Must be done before a
-  Leader can leave a clan that still has members.
-- **`clanKick`** — any leadership seat removes a member **ranked below them**
-  (`clanRank` gate). Kicking uses the same `departClan` path as leaving, so the
-  removed member forfeits deposits, takes the 48h cooldown, and it counts toward
-  their per-era departure limit.
-
-## The gate (petitions & invitations)
-
-**No one walks into a clan.** A bannerless player **petitions**, and only the
-**Leader or Vice-Leader** may answer it. Officers can kick, but they cannot
-admit — admission is the one power reserved above their rank.
-
-- **`clanRequestJoin`** — the player petitions a banner (`requestToJoin`). The
-  Leader and Vice are notified; the petition sits at the gate until answered.
-- **`clanWithdrawRequest`** — the petitioner takes it back before an answer
-  (`withdrawJoinRequest`). Withdrawing is *not* a refusal; they may petition
-  that banner again.
-- **`clanAnswerRequest`** — Leader/Vice admits (`acceptJoinRequest`) or refuses
-  (`denyJoinRequest`).
-- **A refusal is permanent.** A refused player is recorded in `clan.refused`
-  and **can never petition that clan again**. This is deliberate: it makes
-  turning someone away a real decision, and stops rejected players from
-  spamming the gate.
-- **`clanInvite`** — the Leader or Vice invites any bannerless empire
-  (`invitePlayer`). An invitation is the escape hatch from a refusal: issuing
-  one **lifts** an earlier refusal, because leadership is entitled to change
-  its mind. The invitee accepts (`clanAcceptInvite`) or declines
-  (`clanDeclineInvite`) in their own time.
-
-Every other gate rule (Hall member cap, the 48h cooldown, the two-departures
-limit) still applies at the moment of admission, not the moment of petition.
-
-## Membership churn (joining & leaving)
-
-Clans are commitments, not revolving doors:
-
-- **Leaving (or being kicked) forfeits all deposits.** The resources stay in
-  Clan Storage; the departing member's withdrawal ledger is wiped. Rejoining
-  any clan later starts the lifetime-deposit counter at zero.
-- **48-hour cooldown:** after leaving or being kicked, a player cannot join
-  *any* clan for 48 hours.
-- **Two departures per era, maximum.** Leaves and kicks both count. After a
-  player's second departure, they cannot join another clan until the era
-  ends (counters reset with the era wipe).
-
-Kicks counting toward the limit prevents kick/rejoin churn gaming; the
-forfeiture rule means clan-hopping always costs the hopper, never the clan.
-
-## Presence is clan business
-
-The roster's **Seen** column — "Online now", "3h ago" — is shown to members of
-that clan and to nobody else. The public clan page (`/clan/[id]`) renders the
-same table with the column, the legend and the online row-highlight all absent.
-
-This is not modesty. Knowing exactly when a banner goes quiet is *raiding
-intelligence*: it tells an outsider which four hours to attack in, and a game
-that publishes it is a game that punishes people for sleeping. Members need it
-to coordinate a war; an enemy needs it to time one.
-
-The same rule binds `GET /api/rankings`, which returns `online: null` for every
-empire outside your own clan. It previously returned presence for the whole
-ladder, which made gating the column pointless — anyone could poll the endpoint
-and read off the answer. The Rankings page has never displayed presence at all.
-
-`lib/server/presencePrivacy.test.ts` scans both files, because the leak is never
-the column somebody remembered to gate: it is the row highlight, the CSS class,
-or the JSON field that quietly answers the same question.
-
-## Clan buildings
-
-Built from the **Clan Storage** pool — which is why storage comes first:
-nothing else can be built until there's a treasury to build it from.
-
-### 1. Clan Storage (levels 1–10) — build this first
-
-- All members can **deposit** gold/food/wood/stone/ore.
-- Capacity: **250,000 × level** per resource type (scaled by storage integrity).
-- **Only LOOSE goods can be given.** Anything a member has vaulted in their own
-  storehouse (`bankResource` / `bankGold`) has left `player.resources` and must
-  be drawn out before it can be deposited. The clan page shows loose and vaulted
-  side by side, and the Max chip is capped by *both* what you hold loose and the
-  room left in the pool — a deposit larger than the pool's remaining capacity is
-  refused, which otherwise reads as a baffling "Storage is full" on an empty pool.
-- Every other clan building (and its upgrades) is paid from this pool.
-- **Withdrawals — anyone, capped at 3× what they donated** (lifetime, per
-  resource, leader included):
-
-```
-withdrawableNow = 3 × lifetimeDeposited − lifetimeWithdrawn
-```
-
-- The one exception: when the 5 leadership positions spend storage on **clan
-  building upgrades**, that spending bypasses the cap entirely — it's the
-  clan's money doing the clan's work, not a personal withdrawal.
-- The 3× cap makes the pool mutual aid, not a piggy bank: a member in crisis
-  (post-revenge rebuild) can pull out triple their contribution, but leeches
-  who never deposit can never withdraw.
-
-### 2. Clan Hall (levels 1–4) — the roster & the tax shelter
-
-Founding a clan (**one player, 50,000 gold**) erects Hall level 1 (member cap 5);
-others petition to join (see **The gate**, above).
-
-Clan members help each other bear the tax burden: the Hall reduces the
-**production penalty from taxation** for every member — capped at a **50%
-reduction** at max level, so solo play stays viable and the tax dial never
-stops mattering.
-
-| Hall level | Member cap | Tax penalty felt |
-|------------|------------|------------------|
-| 1          | 5          | 100% (normal)    |
-| 2          | 10         | 83%              |
-| 3          | 15         | 66%              |
-| 4          | 20         | 50%              |
-
-```
-outputPerWorker = 50 × buildingLevel × (1 − taxRate × hallPenaltyFactor) × statecraftMult
-```
-
-Stacks with Statecraft research (`empire.md`). Hall-4 at 100% tax leaves
-producers at half output (instead of zero) — a strong war economy, not a
-free one.
-
-### 3. Clan Wonder (levels 1–3) — the crown
-
-**Extremely expensive**, and felt by every member: each level lowers the
-whole clan's war economy costs.
-
-| Wonder level | Mercenary price | Troop training cost | Siege gear cost | Requires        |
-|--------------|-----------------|---------------------|-----------------|-----------------|
-| 1            | −10%            | −10%                | −10%            | Clan Storage 4  |
-| 2            | −20%            | −20%                | −20%            | Clan Storage 7  |
-| 3            | −30%            | −30%                | −30%            | Clan Storage 10 |
-
-**The Wonder is also the clan victory clock's price of entry** — a clan cannot
-start accruing without it at level 3, however large its army. See `overview.md`.
-
-Suggested costs (tunable): L1 = 1M gold + 500k each of wood/stone/ore;
-L2 = 2.5M + 1.25M each; L3 = 5M + 2.5M each. A Wonder is a server-visible
-statement: this clan out-produced everyone.
-
-### 4. Clan Beacon (levels 1–3) — the watchfires
-
-A declared war does **not** turn lethal at once. For a grace period after the
-declaration, blows between the two clans still land at **peacetime rates** —
-normal damage, normal loot bands, normal sabotage. The Beacon buys more of it.
-
-| Beacon level | Grace | Cost                                  |
-|--------------|-------|---------------------------------------|
-| *none*       | 6h    | free — every clan gets this           |
-| 1            | 12h   | 400k gold + 200k each wood/stone/ore  |
-| 2            | 18h   | 1M + 500k each                        |
-| 3            | 24h   | 2M + 1M each                          |
-
-**The grace is PER CLAN and protects that clan's own members.** Attacks on you
-stay peaceful until *your* horns have finished sounding, whatever the enemy has
-built — and it is measured from the declaration, so both sides' clocks start
-together.
-
-That makes the Beacon asymmetric on purpose. A clan whose Beacon burns higher
-than its enemy's gets a genuine **one-sided window**: with L3 (24h) against an
-enemy with none (6h), there are **18 hours** in which it strikes at full war
-rates while blows against it still land soft. It is not a shield — it is the
-drum you beat first. The only counters are to build your own, or to not pick
-that fight.
-
-It scores modestly on the ladder (750 × level × integrity, against the Wonder's
-10,000): the Beacon buys tempo, not prestige. It is bombardable like any other
-work, and a cracked Beacon must be mended from the pool.
-
-## Clan War
-
-- Leadership declares war on another clan (no consent needed — war is war).
-  **Both banners record the war from the same instant** — the defender is at war
-  with its aggressor immediately, not only once the first blow lands.
-- **Battle damage between members of warring clans is +100%** (both
-  directions) — *once the defender's Beacon grace has expired*. Wars are twice
-  as bloody: kills, wall damage, everything lands double.
-- **Loot goes to 100% of everything unbanked** on raids and castle attacks
-  (also gated by the Beacon grace). Bombard and revenge still carry nothing
-  home — war doubles their damage, not their nature.
-- **Sabotage does double damage** during a hot war, applied after each
-  operation's per-mission cap.
-- **Clan buildings become bombardable:** members of a warring clan can
-  bombard the enemy's Clan Storage, Hall, Beacon, and Wonder (integrity damage,
-  like any bombard; effects degrade proportionally until repaired from the pool).
-  The bombard board (`ClanBombardTargets`) lives on **both** the Clan Hall
-  (`/clan`, War Front panel) and the **Clan Ranks** page
-  (`/rankings/clans`, War Front panel) — wherever you meet the enemy.
-- **Repair (`clanRepair`):** any leadership seat mends a cracked work back to
-  full integrity, paid from the pool — `CLAN_REPAIR_COST_FACTOR` (0.5) of the
-  work's current-level build cost, scaled by the damage taken. `clanRepairCost`
-  quotes the exact price the engine charges.
-- **A cracked work cannot be raised** until it is mended (`buildClanBuilding`
-  throws `damaged`) — the same rule players' own buildings follow, so bombarding
-  a clan's works stalls their building programme, not just their output.
-- **The price:** bombarding clan buildings grants the attacked clan **one
-  revenge attack** — but it can be executed by **any member who was in the
-  clan at that moment** (membership snapshot, 18h window, first to strike
-  uses it). The clan chooses its champion: expect their strongest.
-- Mercy rules still apply: vacation blocks EVERYTHING (revenge included, and covert
-  work too — see combat.md); low stamina yields, and revenge alone denies the yield.
-- Peace: either leadership can offer; both must accept.
-
-### Winning a clan war
-
-The server tallies **net regular kills** between the warring clans
-(mercenaries don't count). When one clan has killed **200 more regulars**
-than it has lost to the other, it **wins the war**. The spoils:
-
-1. **Experience transfer:** every member of the losing clan loses **5%** of
-   their army experience; every member of the winning clan gains 5%
-   (capped at 100). Veterancy flows to the victor.
-2. **Tribute — whichever is smaller:**
-   - **20% of the defeated clan's production, siphoned per turn for one day**
-     (144 turns) into the winning clan's storage, **or**
-   - **1,000,000 gold** total value — the siphon stops early once the
-     cumulative take reaches 1M gold-equivalent (resources valued at 1 gold
-     per unit for the cap, tunable).
-
-### A war nobody fights lapses
-
-If **no blow lands between the two clans for `WAR.STALE_HOURS` (72h)**, the war
-ends on its own (`lapseStaleWar`, checked hourly in `runOneTick`). Declaring war
-counts as the first "blow" for the clock; every recorded kill restarts it.
-
-- **If there is a tally to judge** — one side leads on net regular kills — that
-  side **takes the win**, the other the loss, and the loser serves the usual
-  48-hour truce with frozen victory clocks. But a lapsed war pays **no tribute
-  and no experience transfer**: those spoils are reserved for a decisive +200
-  victory. Otherwise "declare, land one kill, go quiet for three days" would be
-  the cheapest tribute farm in the game.
-- **If there is no data** — no kills either way, or a dead-even tally — the war
-  simply ends. **No winner, no loser**, nothing on either record, no truce.
-
-Either way the Chronicle records the lapse, and every member of both clans is
-told.
-
-The war ends on victory, followed by a **48-hour truce**:
-
-- The beaten clan **cannot be re-declared on by the victor** — but the truce
-  does **not** pause or prevent any *other* war: existing wars continue, and
-  third clans can still declare freely. Losing one war doesn't shield you
-  from the rest of the world (or from smelling blood).
-- The beaten clan's **Clan Victory clocks are frozen** for the full truce —
-  a clan that just lost a war cannot accrue time toward the era win for
-  48 hours. Defeat has a price on the ladder, not just in tribute.
-
-Clan war records (wins/losses) are permanent and public — the clan's
-reputation across eras.
-
-## Clan chat
-
-Every clan has its own channel in the Forum (`clan:<clanId>`), readable and
-writable only by its members. The hall keeps a **rolling window of the last
-`CHAT.CLAN_HISTORY` (200) messages** — older words are deleted for good, and
-each clan's window is trimmed independently (`pushMessage`, `lib/server/store.ts`).
-`CHAT.TOTAL_HISTORY` (2,000) remains the backstop across all channels.
-
-## Diplomacy
-
-| Stance       | Effect                                                              |
-|--------------|---------------------------------------------------------------------|
-| **Neutral**  | Default between all clans. No shared information.                   |
-| **Allied**   | Mutual (both leaderships accept). Members see each other's **online status** and **when each member was last attacked**. |
-| **At war**   | +100% battle damage both ways.                                      |
-
-Allied intel is the coordination layer: seeing a friend was just attacked
-(revenge window open, walls damaged) or is offline (vulnerable) lets allied
-clans time joint defense and counterattacks without any formal mechanic.
-
-### Alliances — a promise, not a wall
-
-Stored on `Clan.friendly`, mutual by construction: an id is there only if it is
-on the other clan's list too (`areAllied` checks both, so a half-written pact
-reads as none). Offers wait on `Clan.allianceOffers`.
-
-**Leader or Vice only** — never an officer (`isHighLeadership`). An alliance
-binds every member of the banner, so it is the same rank bar as declaring war.
-
-```
-offer   → lands on THEIR list; if they had already offered us, it seals at once
-accept  → writes BOTH lists
-decline → clears the offer, keeps no grudge (they may ask again)
-end     → either side's Leader or Vice, at any time, no cooldown
-```
-
-You cannot ally with a clan you are at war with — make peace first. Declaring
-war on an ally tears the pact up as a side effect.
-
-**The alliance NEVER blocks a blow.** This is the load-bearing decision. A pact
-a member physically cannot break is a cage, not a promise, and it would make
-alliances a way to *freeze* rivals rather than to cooperate with them. So the
-strike lands, and the pact pays for it:
-
-- The pipeline refuses an attack on an allied member unless it carries
-  `breakAlliance=1`, which comes only from the confirmation dialog
-  (`AllyStrikeDialog`) — so it can never happen by a misclick.
-- The moment the blow **lands** (not when it is attempted), the alliance is torn
-  up on **both** sides, answering to nobody's rank.
-- **The world chronicle records the treachery by name** — the attacker, their
-  clan, and the betrayed clan — and it stays there for the age. Every member of
-  both clans is told.
-
-A clan that has decided to fight a friend should therefore **end the alliance
-first**: same outcome, no chronicle entry, no reputation cost. That choice — pay
-the reputation or spend a turn being honest — is the whole mechanic.
+## Size and leadership
+
+The Clan Hall sets how many members a clan holds and how many Officers it seats.
+
+| Hall | Members | Officers | Tax penalty felt | Cost |
+|---|---|---|---|---|
+| 1 | 4 | 0 | 100% | 50,000 gold (founding) |
+| 2 | 8 | 1 | 83% | 500K gold + 250K each |
+| 3 | 12 | 2 | 66% | 1.5M gold + 750K each |
+| 4 | 16 | 3 | 50% | 3M gold + 1.5M each |
+
+"Each" means that much wood, that much stone and that much ore.
+
+| Seat | Count | May do |
+|---|---|---|
+| Leader | 1 | Everything; names the Vice and Officers; passes the leadership on |
+| Vice-Leader | 1 | Admit, refuse, invite. War, truce, alliance. Pin notices. All an Officer may |
+| Officer | by Hall | Raise and repair works. Remove plain members. Silence a member in chat |
+| Member | the rest | Give, take, send aid, share reports, fight, bombard enemy works |
+
+A clan saved under an older rule keeps members and officers over the new limits;
+nobody is removed, and nobody is added until there is room.
+
+**The gate.** A player petitions (`clanRequestJoin`); the Leader or Vice admits or
+refuses (`clanAnswerRequest`). A refusal is permanent unless they later invite
+(`clanInvite`), which lifts it.
+
+**Churn.** Leaving or being removed (`clanLeave`, `clanKick`) forfeits deposits,
+takes the member's shared reports with them, starts a 48-hour cooldown and counts
+toward a limit of two departures per era. A clan left with no members is
+dissolved and struck from every other clan's books.
 
 ---
 
-## Build costs (tunable)
+## The four works
 
-| Building     | Cost per level                                              |
-|--------------|--------------------------------------------------------------|
-| Clan Storage | level × (100k gold + 50k each wood/stone/ore)                |
-| Clan Hall    | L1: 50k gold (founding fee) · L2: 500k gold + 250k each · L3: 1.5M + 750k each · L4: 3M + 1.5M each |
-| Clan Wonder  | L1: 1M gold + 500k each · L2: 2.5M + 1.25M each · L3: 5M + 2.5M each |
+Paid from Clan Storage first. Whatever Storage cannot cover comes from the purse
+of the leadership seat giving the order, loose goods before vaulted, and is
+written to the ledger as a deposit. Repairs are paid the same way.
 
-Storage 1 is reachable by a young clan within its first serious week;
-Hall 4 + Wonder 3 is a whole-era project for a full roster. All paid from
-the pool — deposits first, always.
+| Work | Levels | Gives | Cracked |
+|---|---|---|---|
+| Storage | 10 | the shared pool; gates the Wonder at 4 / 7 / 10 | holds less; contents stay, deposits refused |
+| Hall | 4 | members, officer seats, tax shelter | less shelter; same member cap |
+| Beacon | 3 | war grace, a wider watch | less of both; the free 6h stay |
+| Wonder | 3 | cheaper war and research, lower levies, the victory clock | all shrink; under 70% no clock |
 
-## Open / TBD
+Every benefit scales with the work's health (`felt` in `clanOps.ts`).
 
-- [ ] Coordinated attack mechanics (simultaneous strikes, reinforcements) — v2.
-- [ ] War goals / scoring (kills tally? tribute on peace?) or purely emergent.
-- [ ] Member-to-member transfers happen via the pool (deposit → ally
-      withdraws within *their own* 3× cap), so funneling to a fresh account
-      is naturally limited — the recipient must have donated first.
-- [x] Leaving/kicked members forfeit deposits — **confirmed, always** (see
-      Membership churn above; plus 48h rejoin cooldown, 2 departures/era).
+### Clan Storage
+
+| Level | Each resource | Gold | Cost: gold | Cost: each |
+|---|---|---|---|---|
+| 1 | 250K | 500K | 100K | 50K |
+| 2 | 500K | 1M | 200K | 100K |
+| 3 | 750K | 1.5M | 300K | 150K |
+| 4 | 1M | 2M | 400K | 200K |
+| 5 | 1.25M | 2.5M | 500K | 250K |
+| 6 | 3M | 6M | 600K | 300K |
+| 7 | 3.5M | 7M | 700K | 350K |
+| 8 | 4M | 8M | 800K | 400K |
+| 9 | 4.5M | 9M | 900K | 450K |
+| 10 | 5M | 10M | 1M | 500K |
+
+250K a level, doubled from level 6, and gold always double (`CLAN_STORAGE`).
+
+- Only loose goods can be deposited.
+- **The 3× rule.** `withdrawable = 3 × given − taken`, per resource. "Given"
+  counts deposits, gifts sent, and what a member paid toward a work.
+- **Withdrawal levy.** 20%, less 2% per Wonder level, burned. The amount that
+  leaves Storage counts in full against the 3× allowance.
+
+### Clan Wonder
+
+| Level | War costs | Research | Gift levy | Withdrawal levy | Needs Storage | Cost |
+|---|---|---|---|---|---|---|
+| none | — | — | 50% | 20% | — | — |
+| 1 | −10% | −2% | 35% | 18% | 4 | 1M gold + 500K each |
+| 2 | −20% | −4% | 20% | 16% | 7 | 2.5M gold + 1.25M each |
+| 3 | −30% | −6% | 5% | 14% | 10 | 5M gold + 2.5M each |
+
+The clan victory clock needs Wonder 3 at 70% health or better
+(`wonderHoldsClock`). Below that the clock pauses and does not reset.
+
+### Clan Beacon
+
+| Level | Grace | Members' watch | Cost |
+|---|---|---|---|
+| none | 6h | — | free |
+| 1 | 12h | +10% | 400K gold + 200K each |
+| 2 | 18h | +20% | 1M gold + 500K each |
+| 3 | 24h | +30% | 2M gold + 1M each |
+
+- **Grace** is per clan and guards that clan's own members: blows against them
+  land at peacetime rates and their works cannot be bombarded until it is spent.
+  It is measured from the declaration (`warIsHot`).
+- **Watch** multiplies each member's own watch against scouts and spies and is
+  not held to that watch's ceiling (`beaconWatch`, passed into `runCovertOp`).
+
+---
+
+## Moving goods
+
+Everything lost is burned.
+
+| Transfer | Lost | Limits |
+|---|---|---|
+| Withdrawal | 20 / 18 / 16 / 14% by Wonder | the 3× rule |
+| Gift to a clanmate | 50 / 35 / 20 / 5% by Wonder | ±30% score band; the ledger 3× both ways |
+| Gift to an ally's member | 50% | ±30% score band; daily and era limits below |
+
+**Aid to an allied clan** (`giftToAlly`, `OUTSIDE_AID`):
+
+- A sender's daily limit is 5,000 × the era day per resource, gold double.
+- A ruler may be sent at most 2M per resource and 4M gold from outside their
+  clan in an era, from everyone together.
+- Both count what was sent, before the levy. What was received from a ruler who
+  later joins the clan stays counted.
+
+**Untrustworthy marks** add 1% per mark to what the marked *receive*, capped at
+30%: the receiver's own marks on a withdrawal or a clanmate's gift; the
+receiver's and their clan's on a gift from outside.
+
+---
+
+## Stances between clans
+
+| Stance | Starts | Means | Ends |
+|---|---|---|---|
+| Neutral | default | nothing | — |
+| Allied | Leader or Vice offers, the other accepts | no attacks or spies between members; shared presence, reports, aid | either side ends it; binds 24h more |
+| At war | Leader or Vice declares | double damage, 100% loot, works bombardable, once grace is spent | a lead of 2,000 attacking kills, a truce that holds, or 72 quiet hours |
+| Truce | two clans at war: one offers, one accepts | no blow for 24h, then one blow ends it | peace at 72h, or broken |
+
+`strikeBar` is the one place that decides whether a blow between two clans may
+land. The pipeline calls it for attacks, spy missions and clan bombardment.
+Scouts are never stopped.
+
+### Alliance
+
+- At most 2 per clan (`ALLIANCE.MAX`); one that is ending still counts.
+- Not with a clan you are at war with, not within 7 days of a war between the
+  two, not while a revenge is owed between their members.
+- War cannot be declared on an ally. End the alliance, wait 24 hours.
+- Ending: reports and aid stop at once (`areAllied` false); the bar on striking
+  holds for the notice (`swornPeace` true).
+
+### War
+
+- No limit on wars. Both clans record the war from the same tick.
+- **The tally.** A clan's score is the enemy regulars its members kill in
+  their OWN attacks (`recordWarKills`). What a defender kills is on nobody's
+  tally. Mercenaries never count; recruits do. The first clan 2,000 ahead wins
+  (`WAR.NET_REGULAR_KILLS_TO_WIN`). A bombardment adds nothing.
+- **No winner.** A war with no blow for 72 hours, or a truce that holds, ends in
+  peace: nothing on either record, no frozen clocks, no reparations. A truce,
+  agreed or running, stops the 72-hour clock.
+- **Winning** (`settleVictory` in `lib/server/clanWorld.ts`):
+  - Who answers for the defeat: the losing clan's members, and anyone who left
+    it within 24 hours before (`Clan.departed`, `losersOf`).
+  - Each of them gives up 5% of their army's experience. The total is split
+    equally among the winner's members.
+  - The loser's victory clocks freeze for 48 hours.
+  - It goes in the world news, in every member's notifications on both sides,
+    and on each clan's roll of wars won and lost (`Clan.warHistory`, newest 10).
+- **Reparations** (`lib/engine/clanReparations.ts`), held in the WINNER's books
+  as `Clan.reparations`:
+  - For 24 hours each payer hands over 20% of what their realm makes each turn:
+    tax, and each harvest (food net of upkeep). No ceiling.
+  - The share is of what was made this turn, or of what the realm made when the
+    war was declared (`ClanWar.ratesAtStart`, written at the declaration and
+    when a member joins), whichever is more. Idling workers saves nothing.
+  - Taken from loose goods first, then the vault, never more than there is. It
+    goes into the winner's Storage even when that is full.
+  - Two defeats each run their own 24 hours.
+  - Until a clan's last reparation ends: nobody may join it; a leave or a kick
+    is queued (`Clan.pendingExits`, called off with `clanStay`) and happens in
+    the hourly settle once it is paid; a payer's vacation is queued the same way.
+- However a war ends: no new war between the two for 48 hours, no alliance for
+  7 days (`closeWar`).
+
+### Truce
+
+| Stage | Length | Rule |
+|---|---|---|
+| Queued | until no revenge is owed; 72h at most | no new fight; rulers with a revenge between them may go on |
+| Hard | hours 0–24 | no attack, spies or bombardment |
+| Soft | hours 24–72 | a blow lands and breaks the truce; the ruler must confirm |
+| Peace | hour 72 | the war ends: no winner, no spoils, no record |
+
+- A spy mission in the soft stage breaks the truce only if a spy is caught.
+- **Breaking it** (`breakTruce`, `breakTheTruce`): the war resumes; the breaker's
+  clan forfeits its Beacon grace while the other's starts afresh; the clan takes
+  1 mark and the ruler 2; no new truce in that war for 7 days; the chronicle
+  names the ruler.
+- Marks last the era. A ruler's follow them to any clan.
+
+### Bombarding works
+
+- War only, after the defender's grace, by any member (`clanBombard`). 10 action
+  turns and crewed trebuchets; nothing shoots back; floor 50%.
+- A work has 20× the health of a ruler's building of its level
+  (`clanWorkHealth`).
+- Each bombardment gives the bombarded clan 2 revenges for 18 hours against the
+  bomber's clan, deliverable by any member who was there, on any member of the
+  other clan. Never more than 2 held against one banner. A ruler's own revenge
+  is used before the clan's.
+- Repair: half the level's build cost × the share damaged. A cracked work cannot
+  be raised.
+
+---
+
+## Shared reports
+
+A member shares one of their own scout or spy reports from its page
+(`clanShareReport`, with `clan` or `allies`). A copy is filed on the clan
+(`Clan.sharedReports`), kept 3 days from when the report was filed and capped at
+the newest 50. `/clan/reports` lists them, with those allied clans have opened;
+an empire's page links to the reports held on it. Refused and failed missions,
+and reports of attacks suffered, cannot be shared.
+
+## Chat and notices
+
+Every clan has a channel in the Forum (`clan:<id>`), members only, keeping its
+last 200 messages. The Leader or Vice may pin up to 2 messages (`clanPin`); a
+pin is a copy, so it outlives the message, and a third pin takes down the oldest.
+
+What stands between clans (war, truce, alliance, bombardment) is sent to every
+member as a `clanWar` tiding, which the page toasts. Household business
+(`clanEvent`: the roster, the gate, aid) is not kept as a tiding.
+
+## Presence
+
+The roster's Seen column and the online highlight are shown to members and to
+allied clans, and to nobody else. `GET /api/rankings` returns `online` for your
+own clan only. `lib/server/presencePrivacy.test.ts` scans both files.
 
 ---
 

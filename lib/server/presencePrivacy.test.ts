@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 
 // Presence is CLAN BUSINESS. Knowing when a banner goes quiet is raiding
 // intelligence — it tells an outsider which four hours to attack in — so
-// "Online" and "last seen" are shown to clanmates and to nobody else.
+// "Online" and "last seen" are shown to clanmates and to allied clans (the
+// roster's `insider`), and to nobody else. The ladder API is narrower still:
+// your own clan only.
 //
 // These scan source rather than render, because the leak is never in the
 // column somebody remembered to gate. It is in the row highlight, the CSS

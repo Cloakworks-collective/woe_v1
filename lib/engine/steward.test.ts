@@ -11,7 +11,7 @@ import {
   removeStandingOrder,
 } from "./steward";
 import { newEmpire } from "./newEmpire";
-import { EngineError, level, researchLevel, type Player } from "./types";
+import { EngineError, level, type Player } from "./types";
 
 function charterHolder(): Player {
   const p = newEmpire({ id: "p1", name: "Test", race: "human" });

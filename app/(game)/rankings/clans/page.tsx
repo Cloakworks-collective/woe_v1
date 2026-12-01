@@ -4,15 +4,15 @@ import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
-import { ACTION_INFO, ARMY_FLOORS, HOLD_CLOCKS, WONDER_MAX_LEVEL } from "@/lib/constants";
-import { memberCap, regularTroops } from "@/lib/engine";
+import { ACTION_INFO, ARMY_FLOORS, CLAN_FOUNDING_GOLD, HOLD_CLOCKS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "@/lib/constants";
+import { areAllied, memberCap, regularTroops, wonderHoldsClock } from "@/lib/engine";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
 import { MS_PER_HOUR, clanHold, clanScore } from "@/lib/server/world";
+import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const PAGE_SIZE = 30;
 
 export default async function ClanRanksPage({
@@ -59,17 +59,17 @@ export default async function ClanRanksPage({
       {enemyClans.length > 0 && (
         <Panel title="War Front — bombard your rivals" info={ACTION_INFO.clanBombard} guide="/guide#clans">
           <p className="panel-lede">
-            You are at war. Wheel your crewed trebuchets against the works of any clan below — 10 action
-            turns per strike, cracking the target toward its 50% floor. Every strike hands them one revenge.
+            You are at war. Once an enemy&apos;s Beacon grace is spent, wheel your crewed trebuchets against
+            their works: 10 action turns a bombardment, cracking the work toward its 50% floor.
           </p>
-          <ClanBombardTargets enemies={enemyClans} turnsAvailable={me.turnsAvailable} path="/rankings/clans" />
+          <ClanBombardTargets mine={myClan!} enemies={enemyClans} tick={world.meta.tickNumber} turnsAvailable={me.turnsAvailable} path="/rankings/clans" />
         </Panel>
       )}
 
       <Panel title="Clan Ranks — the banners of the age">
         {clans.length === 0 ? (
           <p style={{ fontSize: 14.5 }}>
-            No banners fly yet. <Link href="/clan">Found the first clan</Link> (50,000 gold).
+            No banners fly yet. <Link href="/clan">Found the first clan</Link> ({fmt(CLAN_FOUNDING_GOLD)} gold).
           </p>
         ) : (
           <>
@@ -103,6 +103,8 @@ export default async function ClanRanksPage({
                         {me.clanId === c.id && <span style={{ color: "var(--pos)" }}> (yours)</span>}
                         {warClanIds.has(c.id) ? (
                           <span style={{ color: "var(--warn)", fontWeight: 700 }}> 🎯 your enemy</span>
+                        ) : areAllied(myClan, c, world.meta.tickNumber) ? (
+                          <span style={{ color: "var(--pos)", fontWeight: 700 }}> 🤝 your ally</span>
                         ) : (
                           c.wars.length > 0 && <span style={{ color: "var(--warn)" }}> ⚔ at war</span>
                         )}
@@ -132,7 +134,9 @@ export default async function ClanRanksPage({
                   ? ` (below the ${fmt(ARMY_FLOORS.CLAN)} regular floor — clocks frozen)`
                   : (top.c.buildings.wonderLevel ?? 0) < WONDER_MAX_LEVEL
                     ? ` (Wonder ${top.c.buildings.wonderLevel ?? 0}/${WONDER_MAX_LEVEL} — clocks frozen until it is finished)`
-                    : ""}
+                    : !wonderHoldsClock(top.c)
+                      ? ` (Wonder cracked below ${Math.round(WONDER_CLOCK_MIN_HEALTH * 100)}% health — clocks stopped until it is mended)`
+                      : ""}
                 . ⚔ marks a clan at war.
               </p>
             )}

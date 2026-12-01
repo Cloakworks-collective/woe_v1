@@ -2,14 +2,13 @@ import { Btn } from "./Btn";
 import Link from "next/link";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { Pills } from "@/components/Pills";
-import { AllyStrikeDialog } from "@/components/AllyStrikeDialog";
 import { ATTACK_MODE_INFO, SCOUT_OPS, SPY_OPS } from "@/lib/constants";
 import {
   allModesBlocked,
   covertBlocked,
   defaultMode,
   modeBlocked,
+  truceBreakWarning,
   type TargetState,
 } from "@/lib/constants/attackGating";
 
@@ -42,13 +41,9 @@ export function TargetActions({
   last,
   hint,
   only,
-  allyClanName,
   path = "/rankings",
 }: {
   target: { id: string; name: string };
-  /** Their clan's name, when it is allied with yours. Routes the strike through
-   *  the treachery confirmation instead of the ordinary one. */
-  allyClanName?: string;
   path?: string;
   revengeOpen: boolean;
   guild: number;
@@ -61,11 +56,12 @@ export function TargetActions({
    *  War Council (lib/constants/attackGating) so the two can never disagree. */
   state?: TargetState;
   /** Your last covert order per arm — a repeat is one click, not three. */
-  last?: { scoutOp?: string; scoutAgents?: number; spyOp?: string; spyAgents?: number };
+  last?: { scoutOp?: string; scoutAgents?: number; scoutTurns?: number; spyOp?: string; spyAgents?: number; spyTurns?: number };
   hint?: string;
 }) {
   const t: TargetState = state ?? { revengeOpen };
   const covertStop = covertBlocked(t);
+  const spyStop = covertBlocked(t, "spy");
   // Re-open on the last order, but only while it is still unlocked.
   const lastScout = SCOUT_OPS.find((o) => o.id === last?.scoutOp && lodge >= o.level)?.id ?? "";
   const lastSpy = SPY_OPS.find((o) => o.id === last?.spyOp && guild >= o.level)?.id ?? "";
@@ -107,39 +103,47 @@ export function TargetActions({
 
             <div className="act-section">
               <span className="act-head">Send the army</span>
-              {t.allied && allyClanName ? (
-                <AllyStrikeDialog target={target} allyClanName={allyClanName} state={t} path={path} />
-              ) : (
+              {t.truceWith && !marchStop && (
+                <p className="act-hint act-truce">
+                  <span aria-hidden="true">🗡</span> {truceBreakWarning(t.truceWith)}
+                </p>
+              )}
                 <CmdForm name="attack" path={path} inline={false}>
                   <input type="hidden" name="targetId" value={target.id} />
-                  <Pills
+                  {t.truceWith && <input type="hidden" name="breakTruce" value="1" />}
+                  {/* One dropdown, not four buttons. A kind you cannot use
+                      stays in the list, greyed, with its reason beside it —
+                      Revenge until someone has struck you. */}
+                  <select
                     name="mode"
-                    ariaLabel={`Attack mode against ${target.name}`}
+                    aria-label={`Kind of attack against ${target.name}`}
+                    className="act-select"
                     defaultValue={defaultMode(t)}
-                    options={(["raid", "siege", "revenge", "bombard"] as const).map((m) => {
+                  >
+                    {(["raid", "siege", "bombard", "revenge"] as const).map((m) => {
                       const why = modeBlocked(m, t);
-                      return {
-                        value: m,
-                        label: m === "siege" ? "Castle" : m[0].toUpperCase() + m.slice(1),
-                        title: why ?? ATTACK_MODE_INFO[m].tip,
-                        disabled: Boolean(why),
-                      };
+                      const label = m === "siege" ? "Castle attack" : m[0].toUpperCase() + m.slice(1);
+                      return (
+                        <option key={m} value={m} disabled={Boolean(why)} title={why ?? ATTACK_MODE_INFO[m].tip}>
+                          {label}
+                          {why ? ` — ${why.replace(/\.$/, "").toLowerCase()}` : ""}
+                        </option>
+                      );
                     })}
-                  />
+                  </select>
                   <ReqTip
                     down
                     heading={`Strike ${target.name}`}
-                    body="March your army in the mode picked above — raid for loot, siege to wreck buildings, bombard to break walls from afar, or take a revenge blow. Costs 10 action turns."
+                    body="March your army in the kind of attack picked above — raid for goods, castle attack for gold, bombard to breach the wall and burn the town, or take a revenge blow. Costs 10 action turns."
                   >
                     <Btn
                       className={marchStop ? "btn btn-no act-go" : "btn act-go"}
                       disabled={Boolean(marchStop)}
                     >
-                      Strike — 10 turns
+                      {t.truceWith && !marchStop ? "Break the truce and strike" : "Strike — 10 turns"}
                     </Btn>
                   </ReqTip>
                 </CmdForm>
-              )}
             </div>
           </div>
 
@@ -155,9 +159,7 @@ export function TargetActions({
       </details>
       )}
 
-      {/* Rangers. Open, safe, never intercepted — the whole intelligence
-          service, and the only thing standing between your storehouses and
-          someone else's knives. */}
+      {/* Scouts: they read a realm and are never caught. */}
       {(!only || only === "scout") && (
       <details className="act act-ranger">
         <summary className={covertStop ? "act-btn is-off" : "act-btn"} title={covertStop ?? `Scout ${target.name}`}>
@@ -172,13 +174,16 @@ export function TargetActions({
               </p>
             )}
             <div className="act-section">
-              <span className="act-head">Send the rangers</span>
-              <p className="act-note">Open, safe — and they always come home.</p>
+              <span className="act-head">Send the scouts</span>
+              <p className="act-note">
+                Never caught. You choose the scouts and the turns: too few turns and they refuse, too
+                few scouts and the report cannot be trusted. <Link href="/guide#scouting">How scouting works</Link>
+              </p>
               <CmdForm name="covert" path={path} inline={false}>
                 <input type="hidden" name="targetId" value={target.id} />
                 <select name="op" aria-label={`Scout operation against ${target.name}`} className="act-select" defaultValue={lastScout}>
                   <option value="" disabled>
-                    {lodge < 1 ? "No operations — build a Ranger's Lodge" : "Choose what to look for…"}
+                    {lodge < 1 ? "No missions — build a Ranger's Lodge" : "Choose what to look for…"}
                   </option>
                   {SCOUT_OPS.map((op) => (
                     <option key={op.id} value={op.id} disabled={lodge < op.level}>
@@ -190,20 +195,31 @@ export function TargetActions({
                 <div className="act-row">
                   <input
                     name="agents"
-                    placeholder="Rangers"
-                    aria-label="Rangers to send"
+                    placeholder="Scouts"
+                    aria-label="Scouts to send"
                     defaultValue={last?.scoutAgents ? String(last.scoutAgents) : ""}
                     size={6}
                     inputMode="numeric"
                     className="act-input"
+                    required
+                  />
+                  <input
+                    name="turns"
+                    placeholder="Turns"
+                    aria-label="Spy turns to give them"
+                    defaultValue={last?.scoutTurns ? String(last.scoutTurns) : ""}
+                    size={6}
+                    inputMode="numeric"
+                    className="act-input"
+                    required
                   />
                   <ReqTip
                     down
                     heading={`Scout ${target.name}`}
-                    body="Rangers work in the open and always come home. Map the Siege Train is the one worth remembering: a rival's engines never appear on the ladder, so this is the only way to learn whether a bombardment is coming. Costs spy turns, not action turns."
+                    body="Pick a mission, a number of scouts and a number of spy turns. A bigger or better-watched realm needs more scouts. A harder mission costs more turns for each scout. Give too few turns and they refuse to ride; send too few scouts and they come back with nothing. Either way some turns are lost. Turns above the least they will ride for stand in for scouts."
                   >
                     <Btn className={covertStop ? "btn btn-no act-go" : "btn act-go"} disabled={Boolean(covertStop)}>
-                      Send rangers
+                      Send scouts
                     </Btn>
                   </ReqTip>
                 </div>
@@ -214,30 +230,38 @@ export function TargetActions({
       </details>
       )}
 
-      {/* Shadows. They go over the wall: they do the damage, and being caught
-          names you. Both arms spend from the same pool of spy turns, so
-          watching a rival and robbing them compete for one purse. */}
+      {/* Spies: over the wall, and a caught one names you. Both arms spend
+          from the same pool of spy turns. */}
       {(!only || only === "spy") && (
       <details className="act act-shadow">
-        <summary className={covertStop ? "act-btn is-off" : "act-btn"} title={covertStop ?? `Send spies against ${target.name}`}>
+        <summary className={spyStop ? "act-btn is-off" : "act-btn"} title={spyStop ?? `Send spies against ${target.name}`}>
           🗡 Spy
         </summary>
         <div className="act-menu" role="menu">
           <Crown eyebrow="Shadow order" name={target.name} />
           <div className="act-body">
-            {covertStop && (
+            {spyStop && (
               <p className="act-blocked">
-                <span aria-hidden="true">🔒</span> {covertStop}
+                <span aria-hidden="true">🔒</span> {spyStop}
               </p>
             )}
             <div className="act-section">
-              <span className="act-head">Send the shadows</span>
-              <p className="act-note">Over the wall. If one is taken, they learn your name.</p>
+              <span className="act-head">Send the spies</span>
+              <p className="act-note">
+                Over the wall, to burn, steal and break. You choose the spies and the turns. If one
+                is caught, they learn your name. <Link href="/guide#shadows">How spying works</Link>
+              </p>
+              {t.truceWith && !spyStop && (
+                <p className="act-hint act-truce">
+                  <span aria-hidden="true">🗡</span> A truce stands with {t.truceWith}. Spies may go, and if one is
+                  caught the truce is broken and the marks are yours.
+                </p>
+              )}
               <CmdForm name="covert" path={path} inline={false}>
                 <input type="hidden" name="targetId" value={target.id} />
                 <select name="op" aria-label={`Spy operation against ${target.name}`} className="act-select" defaultValue={lastSpy}>
                   <option value="" disabled>
-                    {guild < 1 ? "No operations — build a Shadow Guild" : "Choose an operation…"}
+                    {guild < 1 ? "No missions — build a Shadow Guild" : "Choose a mission…"}
                   </option>
                   {SPY_OPS.map((op) => (
                     <option key={op.id} value={op.id} disabled={guild < op.level}>
@@ -255,13 +279,24 @@ export function TargetActions({
                     size={6}
                     inputMode="numeric"
                     className="act-input"
+                    required
+                  />
+                  <input
+                    name="turns"
+                    placeholder="Turns"
+                    aria-label="Spy turns to give them"
+                    defaultValue={last?.spyTurns ? String(last.spyTurns) : ""}
+                    size={6}
+                    inputMode="numeric"
+                    className="act-input"
+                    required
                   />
                   <ReqTip
                     down
                     heading={`Send spies against ${target.name}`}
-                    body="Their rangers stand watch, and how many of yours get through is decided by weight of numbers on both sides — so send enough. Only the survivors do the damage. A clean run stays anonymous; if even one is taken, they learn who sent them and the revenge window opens. Cost in spy turns scales with how many you commit."
+                    body="Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over half refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at three times the least, nobody is caught. One caught spy names you and opens their revenge."
                   >
-                    <Btn className={covertStop ? "btn btn-no act-go" : "btn act-go"} disabled={Boolean(covertStop)}>
+                    <Btn className={spyStop ? "btn btn-no act-go" : "btn act-go"} disabled={Boolean(spyStop)}>
                       Send spies
                     </Btn>
                   </ReqTip>

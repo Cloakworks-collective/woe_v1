@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MAX_FIELD_LEVEL, MEDICINE, MERCENARIES } from "../constants";
-import { fieldHospital, noMercFallen, type MercFallen } from "./combat/model";
+import { fieldHospital, type MercFallen } from "./combat/model";
 import { newEmpire } from "./newEmpire";
 import { resolveBattle } from "./combat/battle";
 import { seededRng } from "./rng";
@@ -32,14 +32,6 @@ const fell = (line: MercFallen["line"], engineers = 0): MercFallen => ({
   engineers,
   regularLine: {},
   regularEngineers: 0,
-});
-
-/** The same, for regulars of your own. */
-const fellOwn = (regularLine: MercFallen["line"], regularEngineers = 0): MercFallen => ({
-  line: {},
-  engineers: 0,
-  regularLine,
-  regularEngineers,
 });
 
 describe("fieldHospital — how many come back", () => {

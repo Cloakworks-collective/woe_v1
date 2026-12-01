@@ -19,6 +19,7 @@ export function StandingOrder<K extends string>({
   path,
   current,
   options,
+  held,
 }: {
   icon: string;
   title: string;
@@ -30,6 +31,9 @@ export function StandingOrder<K extends string>({
   path: string;
   current: K;
   options: Record<K, { name: string; does: string }>;
+  /** Stood down: the choices grey out and cannot be pressed, and the badge
+   *  reads this instead of the choice (the sally's aim while the gates are shut). */
+  held?: string;
 }) {
   const keys = Object.keys(options) as K[];
   return (
@@ -38,10 +42,10 @@ export function StandingOrder<K extends string>({
         <span className="order-name">
           {icon} {title}
         </span>
-        <span className="order-state is-on">{options[current].name}</span>
+        <span className={`order-state${held ? "" : " is-on"}`}>{held ?? options[current].name}</span>
       </div>
       {why && <p className="order-why">{why}</p>}
-      <div className="order-choices">
+      <div className={`order-choices${held ? " is-held" : ""}`}>
         {keys.map((key) => {
           const on = key === current;
           return (
@@ -49,7 +53,7 @@ export function StandingOrder<K extends string>({
               <input type="hidden" name={field} value={key} />
               <Btn
                 className={`order-choice${on ? " on" : ""}`}
-                disabled={on}
+                disabled={on || !!held}
                 aria-pressed={on}
                 title={on ? "This order is in force" : `Order: ${options[key].name}`}
               >

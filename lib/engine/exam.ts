@@ -61,7 +61,7 @@ export function currentQuestionIndex(p: Player): number | null {
   return i < EXAM.length ? i : null;
 }
 
-export class ExamError extends Error {}
+class ExamError extends Error {}
 
 /**
  * Record one answer and advance.

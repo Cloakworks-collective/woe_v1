@@ -40,7 +40,7 @@ export default async function ChroniclePage({
       <LearnLink href="/guide#revenge">Struck? How to take effective revenge</LearnLink>
       <Panel
         title={`The Chronicle of ${p.name} — as the scribes have set it down`}
-        info="Your own tidings and battles. For the wider realm — clan wars and who is falling upon whom — ride to the World News."
+        info="Your own tidings and battles. For the wider realm — clan wars and who is falling upon whom — ride to the World Chronicle."
       >
         <span id="tidings" />
         {inbox.length === 0 ? (
@@ -55,7 +55,11 @@ export default async function ChroniclePage({
                 // intelligence desk. One rule for every kind of tiding, so a
                 // covert finding is linked exactly the way a battle already was
                 // rather than being pasted into the feed.
-                const href = eventHref(item.event);
+                // …unless it is a battle whose report has gone off file.
+                const expired =
+                  (item.event.type === "battleResult" || item.event.type === "attacked") &&
+                  !battleReportOnFile(world, item.tick);
+                const href = expired ? undefined : eventHref(item.event);
                 return (
                   <li key={tidings.start + i} className={`chron-row tone-${eventTone(item.event)}`}>
                     <ToneGlyph tone={eventTone(item.event)} icon={eventIcon(item.event)} />

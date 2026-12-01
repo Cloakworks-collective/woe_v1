@@ -58,7 +58,7 @@ export const CATEGORIES: Category[] = [
     label: "Spies & Scouts",
     icon: "🗝",
     blurb:
-      "The shadow war. Scouts are the whole intelligence arm AND the only defence against spies — a watch that outweighs the knives sent at it turns them back outright, and shortens whatever the rest manage to plant. Spies are the whole destruction arm, and a party fills from the hired before it touches your own. Both spend from one scarce pool of spy turns, so watching a rival and robbing them compete for the same purse.",
+      "The shadow war. Scouts read a rival and are never caught; at home they are the watch, which makes a realm harder to scout and makes enemy spies need bigger parties and lose more people. Spies burn, steal and break, and one caught spy names the sender. Both are ordered the same way (a mission, how many, how many turns) and both spend from one pool of spy turns.",
     groups: ["Covert"],
   },
   {
@@ -79,7 +79,7 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
-export const categoryOf = (group: string): string | undefined =>
+const categoryOf = (group: string): string | undefined =>
   CATEGORIES.find((c) => c.groups.includes(group))?.key;
 
 // ── Curves ──────────────────────────────────────────────────────────────────
@@ -256,13 +256,13 @@ export const CURVES: CurveMeta[] = [
   {
     key: "WORKER_OUTPUT_CURVE",
     label: "Worker output",
-    yUnit: "units / turn (at 0% tax)",
+    yUnit: "units / worker / turn (at 0% tax)",
     xLabel: "building level",
     xMin: 1,
     xMax: 10,
     xStep: 1,
     group: "Economy",
-    desc: "How much one fully-staffed production building makes per turn at each level (and, in a research building, the points one scholar generates). Everything downstream — gold via tax, upkeep you can afford, army size — rides on this line.",
+    desc: "What ONE worker makes per turn at each level of their production building. Workers are unlimited, so a building's output is this times the hands you assign. Scholars are on their own curve (Scholar output). Nothing you own costs gold to keep, so what this line pays for is what you build and raise.",
   },
   {
     key: "CARAVAN_DELIVERY_CURVE",
@@ -273,19 +273,19 @@ export const CURVES: CurveMeta[] = [
     xMax: 10,
     xStep: 1,
     group: "Market",
-    desc: "How long a caravan spends on the road before its goods hit the Bazaar, by Market Square level. A level-1 market is a slow country road (100 turns); a maxed one is nearly instant. This is the reward for investing in your market — faster trades mean you catch price swings others miss.",
-    note: "Engine floors delivery at 10 turns.",
+    desc: `How long a caravan spends on the road before its goods hit the Bazaar, by Market Square level. A level-1 market is a slow country road (${C.caravanDeliveryTurnsAt(1)} turns); a maxed one takes ${C.caravanDeliveryTurnsAt(10)}. This is the reward for investing in your market — faster trades mean you catch price swings others miss.`,
+    note: `Engine floors delivery at ${C.CARAVAN_DELIVERY_MIN_TURNS} turns.`,
   },
   {
     key: "WALL_HP_CURVE",
     label: "Wall health",
-    yUnit: "× defence (fraction)",
+    yUnit: "health",
     xLabel: "wall level",
     xMin: 0,
     xMax: 10,
     xStep: 1,
     group: "War",
-    desc: "The extra defensive strength your walls lend the garrison, as a fraction added on top of raw troop defence. At 0.5 your defenders fight as if half again as strong. Raise this to make turtling viable; lower it to keep offence king.",
+    desc: `How much punishment a wall absorbs before it is rubble, by level: ${evalCurve(C.WALL_HP_CURVE, 1).toLocaleString("en-US")} for a Timber Palisade, ${evalCurve(C.WALL_HP_CURVE, 10).toLocaleString("en-US")} for the Citadel. This is all a wall level buys in battle — the defence edge is the same at every level (see Wall defence edge). Damage stays until it is repaired. Raise this and sieges run longer; lower it and walls fall faster.`,
   },
   {
     key: "WALLS_SCORE_CURVE",
@@ -363,7 +363,7 @@ export const SCALARS: ScalarMeta[] = [
   { key: "ERA_PEACE_DAYS", label: "Era peace", unit: "days", group: "Time & pacing", value: C.ERA_PEACE_DAYS, min: 0, step: 1, desc: "Opening days of an age during which no one can be attacked — a grace window for everyone to find their feet before the war begins." },
   { key: "NEWCOMER_SHIELD_HOURS", label: "Newcomer shield", unit: "hours", group: "Time & pacing", value: C.NEWCOMER_SHIELD_HOURS, min: 0, step: 1, desc: "How long a freshly-founded empire is protected from attack after joining, so latecomers aren't farmed the moment they arrive." },
   // Economy
-  { key: "GOLD_PER_CIVILIAN_AT_FULL_TAX", label: "Gold per civilian at 100% tax", unit: "gold / turn", group: "Economy", value: C.GOLD_PER_CIVILIAN_AT_FULL_TAX, min: 0, step: 5, desc: "Gold each civilian yields per turn if you tax at the maximum. Your actual take scales with your chosen tax rate — higher tax means more gold now but slower growth and rising unrest." },
+  { key: "GOLD_PER_CIVILIAN_AT_FULL_TAX", label: "Gold per civilian at 100% tax", unit: "gold / turn", group: "Economy", value: C.GOLD_PER_CIVILIAN_AT_FULL_TAX, min: 0, step: 5, desc: "Gold each civilian yields per turn if you tax at the maximum. Your actual take scales with your chosen tax rate — higher tax means more gold now and less from every worker." },
   { key: "DEFAULT_TAX_RATE", label: "Default tax rate", unit: "%", group: "Economy", value: C.DEFAULT_TAX_RATE, min: 0, max: 1, step: 0.05, pct: true, desc: "The tax rate a new empire starts on before the ruler adjusts it." },
   { key: "FOOD_UPKEEP_PER_PERSON", label: "Food upkeep", unit: "food / person / turn", group: "Economy", value: C.FOOD_UPKEEP_PER_PERSON, min: 0, step: 0.05, desc: "Food eaten per head each turn — civilians and troops alike. Run out and starvation begins, so farms must keep pace with population." },
   { key: "GOLD_COST_SHARE", label: "Building gold share", unit: "×", group: "Economy", value: C.GOLD_COST_SHARE, min: 0, max: 2, step: 0.05, pct: true, desc: "How much gold a building costs relative to its material cost. At 0.5, gold is half the stone/wood bill — a second currency check on top of raw resources." },
@@ -372,11 +372,11 @@ export const SCALARS: ScalarMeta[] = [
   // cost (mercenaryPricing.test.ts pins that). A single flat price used to sit
   // here and quoted a footman's fee for a horseman.
   { key: "MERC_PRICE_MULTIPLE", label: "Sellsword price multiple", unit: "× raised cost", group: "Mercenaries", value: C.MERC_PRICE_MULTIPLE, min: 1, step: 0.5, desc: "What hiring costs against raising, in gold. Every arm's sellsword price is this multiple of what the same soldier costs to train — so repricing a troop should reprice its mercenary too. Sellswords bring no population and no training time; this is where that convenience is paid for." },
-  { key: "MERC_PRICE_FOOTMAN", label: "Sellsword price — footman (light)", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.footman, min: 0, step: 50, desc: "Up-front gold for one light hired footman. Sellswords need no training time and no population — instant strength you rent, at a premium, and paid every turn thereafter." },
+  { key: "MERC_PRICE_FOOTMAN", label: "Sellsword price — footman (light)", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.footman, min: 0, step: 50, desc: "Up-front gold for one light hired footman. Sellswords need no training time and no population — instant strength you buy outright, at a premium. There is no wage." },
   { key: "MERC_PRICE_ARCHER", label: "Sellsword price — archer (light)", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.archer, min: 0, step: 50, desc: "Up-front gold for one light hired archer." },
   { key: "MERC_PRICE_CAVALRY", label: "Sellsword price — cavalry (light)", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.cavalry, min: 0, step: 50, desc: "Up-front gold for one light hired horseman — dearer than the foot arms, as raised cavalry is." },
   { key: "MERC_PRICE_ENGINEER", label: "Sellsword price — engineer", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.engineer, min: 0, step: 50, desc: "Hired engine crews. Untiered — they come as they come." },
-  { key: "MERC_PRICE_SPY", label: "Sellsword price — spy", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.spy, min: 0, step: 50, desc: "Hired knives, capped at a third of your own spies and taken first when a mission is intercepted." },
+  { key: "MERC_PRICE_SPY", label: "Sellsword price — spy", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.spy, min: 0, step: 50, desc: "Hired knives, capped at three for every seven of your own spies and taken first when a mission is intercepted." },
   { key: "MERC_PRICE_SCOUT", label: "Sellsword price — scout", unit: "gold", group: "Mercenaries", value: C.MERC_PRICE_BY_ARM.scout, min: 0, step: 50, desc: "Hired rangers. They stand the same watch as your own against incoming spies." },
   { key: "MERC_UPKEEP_GOLD_PER_TURN", label: "Mercenary upkeep (retired)", unit: "gold / turn", group: "Mercenaries", value: C.MERC_UPKEEP_GOLD_PER_TURN, min: 0, step: 1, desc: "RETIRED — held at 0 and no longer read by the tick. Sellswords are bought outright with a one-time price; what limits them is the cap tying their number to the regulars of the same arm, not a wage." },
   // Market
@@ -403,7 +403,7 @@ export const SCALARS: ScalarMeta[] = [
   { key: "SCHOLARSHIP_SWITCH", label: "Scholarship — switch relief / level", unit: "points of loss", group: "Research", value: C.SCHOLARSHIP.SWITCH_LOSS_PER_LEVEL, min: 0, max: 1, step: 0.01, pct: true, desc: "How many percentage points this research takes off the penalty for re-pointing your scholars. The REAL product of the field: at mastery you may change your mind for nothing, which with sixteen fields competing for a few dozen slots is worth more than speed." },
 
   { key: "MAX_FIELD_LEVEL", label: "Max research level / field", unit: "levels", group: "Research", value: C.MAX_FIELD_LEVEL, min: 1, step: 1, desc: "How high a single research field can be taken before it's maxed." },
-  { key: "EFFECT_PER_LEVEL", label: "Research effect / level", unit: "%", group: "Research", value: C.EFFECT_PER_LEVEL, min: 0, max: 1, step: 0.05, pct: true, desc: "The bonus each research level grants in its field (e.g. +production, +combat). Multiplies out across levels, so a maxed field is a major edge." },
+  { key: "EFFECT_PER_LEVEL", label: "Research effect / level", unit: "%", group: "Research", value: C.EFFECT_PER_LEVEL, min: 0, max: 1, step: 0.05, pct: true, desc: `The bonus each research level grants in most fields (e.g. +production, +combat). Linear: +${Math.round(C.EFFECT_PER_LEVEL * 100)}% a level, +${Math.round(C.EFFECT_PER_LEVEL * C.MAX_FIELD_LEVEL * 100)}% at level ${C.MAX_FIELD_LEVEL}. A few fields carry their own rate.` },
   { key: "RESEARCH_SWITCH_LOSS", label: "Research switch loss", unit: "% of progress", group: "Research", value: C.RESEARCH_SWITCH_LOSS, min: 0, max: 1, step: 0.05, pct: true, desc: "Progress forfeited if you abandon a study mid-way to chase another — the cost of indecision." },
   // Combat
   { key: "MERC_SHARE", label: "Sellswords' share of a shared rank", unit: "%", group: "Combat", value: C.CASUALTY_SPLIT.MERC_SHARE, min: 0, max: 1, step: 0.05, pct: true, desc: "Where hired blades and your own people stand in the SAME rank, how much of what lands there the hired take. Ranks die cheapest first and completely, so sellswords in a cheaper rank shield everything above them whatever this is; this only decides the split inside a rank they share with your regulars." },
@@ -425,10 +425,10 @@ export const SCALARS: ScalarMeta[] = [
   { key: "BOMBARD_INTENSITY", label: "Bombardment weight", unit: "\u00d7 volleys", group: "Combat", value: C.BOMBARD_INTENSITY, min: 1, step: 1, desc: "How heavily one bombardment lands, in volleys\u2019 worth of stone. Bombard is a single exchange like every other attack; this is the multiplier that makes a barrage a barrage." },
   { key: "REVENGE_WINDOW_HOURS", label: "Revenge window", unit: "hours", group: "Combat", value: C.REVENGE_WINDOW_HOURS, min: 0, step: 1, desc: "How long after being attacked you may strike back with revenge bonuses — the clock on getting even." },
   { key: "WALL_REPAIR_COST_FACTOR", label: "Wall repair cost factor", unit: "× damage", group: "Combat", value: C.WALL_REPAIR_COST_FACTOR, min: 0, max: 1, step: 0.05, pct: true, desc: "Cost to mend walls, as a fraction of the resources they represent per point of damage — cheaper to repair than to rebuild from scratch." },
-  { key: "BUILDING_INTEGRITY_FLOOR", label: "Bombard integrity floor", unit: "%", group: "Combat", value: C.BUILDING_INTEGRITY_FLOOR, min: 0, max: 1, step: 0.05, pct: true, desc: "How far bombardment can knock a building's integrity down — it can be crippled but never smashed below this floor in one campaign." },
+  { key: "BUILDING_INTEGRITY_FLOOR", label: "Bombard integrity floor", unit: "%", group: "Combat", value: C.BUILDING_INTEGRITY_FLOOR, min: 0, max: 1, step: 0.05, pct: true, desc: "How far bombardment can knock a building's integrity down — it can be crippled but never smashed below this floor, however long the shelling goes on." },
   // Growth-adjacent
-  { key: "HOUSING_PER_HEARTHSTEAD", label: "Beds per Hearthstead", unit: "beds", group: "Growth", value: C.HOUSING_PER_HEARTHSTEAD, min: 1, step: 1, desc: "Civilians housed per level of Hearthstead. Population can only grow into available beds — build ahead of the growth curve or newcomers are turned away." },
-  { key: "TROOPS_PER_MUSTER_HALL", label: "Beds per Muster Hall", unit: "troops", group: "Growth", value: C.TROOPS_PER_MUSTER_HALL, min: 1, step: 1, desc: "Soldiers quartered per level of Muster Hall. Your army can't exceed its barracks, so muster capacity gates military size." },
+  { key: "HOUSING_PER_HEARTHSTEAD", label: "Beds per Hearthstead", unit: "beds", group: "Growth", value: C.HOUSING_PER_HEARTHSTEAD, min: 1, step: 1, desc: "Civilians housed per Hearthstead. Population can only grow into available beds — build ahead of the growth curve or newcomers are turned away." },
+  { key: "TROOPS_PER_MUSTER_HALL", label: "Beds per Muster Hall", unit: "troops", group: "Growth", value: C.TROOPS_PER_MUSTER_HALL, min: 1, step: 1, desc: "Soldiers quartered per Muster Hall. Your army can't exceed its barracks, so muster capacity gates military size." },
   // Action turns
   { key: "ATTACK_COST", label: "Attack cost", unit: "action turns", group: "Action turns", value: C.ACTION_TURNS.ATTACK_COST, min: 0, step: 1, desc: "Action turns spent to launch one attack. Action turns are the rate-limit on aggression — you can't march endlessly." },
   // The covert clock (SPY_TURNS) is tuned under Covert, not here. ONE SLIDER
@@ -438,17 +438,16 @@ export const SCALARS: ScalarMeta[] = [
   { key: "TURNS_PER_GAME_TURN", label: "Action turns regained / turn", unit: "action turns", group: "Action turns", value: C.ACTION_TURNS.PER_GAME_TURN, min: 0, step: 1, desc: "Action turns you recover each tick — the refill rate that decides how often you can act. Its covert counterpart, spy turns at half this rate, is tuned under Covert." },
   { key: "TURNS_CAP", label: "Action turn cap", unit: "action turns", group: "Action turns", value: C.ACTION_TURNS.CAP, min: 1, step: 10, desc: "Maximum action turns you can bank, so stepping away doesn't let them pile up without limit." },
   // ── Siege (the rework) ──────────────────────────────────────────────
-  { key: "TREBUCHET_POWER", label: "Trebuchet power", unit: "pwr", group: "Siege", value: C.SIEGE_GEAR.trebuchets.power, min: 1, step: 25, desc: "THE ANCHOR of the whole siege model. Every other siege number is fitted around it: 40 crewed trebuchets, a mid-game attacker, ten bombards to level a Citadel. Raise it and every wall in the world falls faster." },
-  { key: "TREBUCHET_HEALTH", label: "Trebuchet health", unit: "pwr", group: "Siege", value: C.SIEGE_GEAR.trebuchets.health, min: 1, step: 50, desc: "How much counter-battery fire an engine absorbs before it is wreckage. Half the reason a bombard is a grind rather than a single volley." },
-  { key: "COUNTER_ENGINE_HEALTH", label: "Tower Catapult health", unit: "pwr", group: "Siege", value: C.SIEGE_COUNTERS.counter_engine.health, min: 1, step: 50, desc: "Emplaced and sturdy — twice a trebuchet's. This is the other half: a battery that survives long enough to shoot back is what turns ten bombards into twenty." },
+  { key: "TREBUCHET_POWER", label: "Trebuchet power", unit: "pwr", group: "Siege", value: C.SIEGE_GEAR.trebuchets.power, min: 1, step: 25, desc: "The stone-thrower every siege turns on — the only engine that reaches walls, buildings and the Battlements alike. Raise it and every wall in the world falls faster." },
+  { key: "TREBUCHET_HEALTH", label: "Trebuchet health", unit: "health", group: "Siege", value: C.SIEGE_GEAR.trebuchets.health, min: 1, step: 50, desc: "How much counter-battery fire an engine absorbs before it is wreckage. Half the reason a bombard is a grind rather than a single volley." },
+  { key: "COUNTER_ENGINE_HEALTH", label: "Tower Catapult health", unit: "health", group: "Siege", value: C.SIEGE_COUNTERS.counter_engine.health, min: 1, step: 50, desc: `Lighter than a trebuchet — ${C.SIEGE_COUNTERS.counter_engine.health.toLocaleString("en-US")} against ${C.SIEGE_GEAR.trebuchets.health.toLocaleString("en-US")}. Tower Catapults win the duel by shooting first and by their emplacement edge, not by being harder to break.` },
   { key: "TREB_VS_WALL", label: "Trebuchet accuracy vs walls", unit: "%", group: "Siege", value: C.EFFECTIVENESS.trebuchets.walls, min: 0, max: 1, step: 0.05, pct: true, desc: "How much of a trebuchet's power finds masonry. Low on purpose — trebuchets are inaccurate, and that inaccuracy is precisely what makes the battering ram (100%) the wall-breaker and leaves room for Siegecraft's accuracy half to matter." },
   { key: "SIEGE_DESTROYED_BELOW", label: "Engine wreck threshold", unit: "%", group: "Siege", value: C.SIEGE_DESTROYED_BELOW, min: 0, max: 1, step: 0.05, pct: true, desc: "An engine battered below this share of its health is destroyed outright rather than repairable. Everything above it is worn but mendable." },
   { key: "SIEGE_REPAIR_COST_FACTOR", label: "Engine repair cost", unit: "× build cost", group: "Siege", value: C.SIEGE_REPAIR_COST_FACTOR, min: 0, max: 1, step: 0.05, desc: "Mending an engine against building one anew. At a third, rebuilding costs three times repairing — which is what makes an online defender who mends between volleys genuinely hard to grind down." },
-  { key: "SIEGE_SALVAGE_VALUE", label: "Engine resale", unit: "% of cost", group: "Siege", value: C.SIEGE_SALVAGE_VALUE, min: 0, max: 1, step: 0.05, pct: true, desc: "What selling an engine back returns. The pressure valve when the treasury runs dry mid-campaign." },
+  { key: "SIEGE_SALVAGE_VALUE", label: "Engine resale", unit: "% of cost", group: "Siege", value: C.SIEGE_SALVAGE_VALUE, min: 0, max: 1, step: 0.05, pct: true, desc: "What selling an engine back returns. Only engines in full repair can be sold. The pressure valve when the treasury runs dry mid-campaign." },
   { key: "ENGINEER_RISK_TRIGGER", label: "Crews at risk once engines lose", unit: "% of their health", group: "Siege", value: C.ENGINEER_RISK.TRIGGER, min: 0, max: 1, step: 0.05, pct: true, desc: "How much of one kind of crewed engine's health a battle must take before any of its crews die. Below this, a scratch kills nobody." },
   { key: "ENGINEER_RISK_COVER", label: "Troops needed per engineer", unit: "troops", group: "Siege", value: C.ENGINEER_RISK.COVER, min: 0, step: 1, desc: "An army must number this many troops for every engineer (hired and raised alike) or its crews are uncovered — and die at several times the rate." },
   { key: "ENGINEER_RISK_UNCOVERED", label: "Uncovered crews die at", unit: "× the chance", group: "Siege", value: C.ENGINEER_RISK.UNCOVERED, min: 1, step: 0.5, desc: "How much higher the share of crews killed is when there is no army to speak of around them." },
-  { key: "GIVE_UP_LOSS", label: "Battery falls silent after losing", unit: "%", group: "Siege", value: C.ARTILLERY_DUEL.GIVE_UP_LOSS, min: 0, max: 1, step: 0.05, pct: true, desc: "A defending battery stops answering only when this much of it is wreckage AND what remains is outgunned. Requiring BOTH is deliberate: it means you cannot reach the give-up state without first being ground down to it, so keeping no counters is never a cheap way to opt out of the duel." },
   { key: "WALL_EDGE_BASE", label: "Wall defence edge", unit: "%", group: "Siege", value: C.WALL_EDGE.BASE, min: 0, max: 2, step: 0.05, pct: true, desc: "What ANY standing wall gives its defenders. Flat by design — a wall is a wall. Wall LEVEL buys health, not a bigger bonus." },
   { key: "TROOPS_PER_TOWER", label: "Troops per siege tower", unit: "troops", group: "Siege", value: C.WALL_EDGE.TROOPS_PER_TOWER, min: 1, step: 10, desc: "A siege tower puts this many men on the parapet in formation, against a ladder's thirty and a grapple's ten. Whoever is carried over fights with no wall bonus against them." },
   { key: "REVENGE_BLOODLUST", label: "Revenge bloodlust", unit: "%", group: "Siege", value: C.REVENGE_BLOODLUST, min: 0, max: 2, step: 0.05, pct: true, desc: "Extra damage an AVENGING host deals, additive into the bonus pool. The only damage bonus in the game bought with nothing — no research, no building, no gold: you earn it by being hit. It matters more than it sounds, because a revenge cannot be answered with a yield and takes no loot, so this is the dial that decides whether the payment in dead regulars is ever actually collected." },
@@ -479,29 +478,37 @@ export const SCALARS: ScalarMeta[] = [
   // ── The shadow war ──────────────────────────────────────────────────
   { key: "SPY_TURNS_RATE", label: "Spy turns / game turn", unit: "spy turns", group: "Covert", value: C.SPY_TURNS.PER_GAME_TURN, min: 0, step: 1, desc: "The covert clock, deliberately half the army's rate (144/day against 288). Spies AND scouts both spend from it — every turn spent watching a rival is a turn not spent robbing them." },
   { key: "SPY_TURNS_CEILING", label: "Spy turn ceiling", unit: "spy turns", group: "Covert", value: C.SPY_TURNS.CAP, min: 1, step: 10, desc: "About a day and a half of banking. One deep operation can spend the lot, which is what makes espionage something you plan rather than spam." },
-  { key: "INTERCEPT_AT_PARITY", label: "Intercepted at equal strength", unit: "%", group: "Covert", value: C.INTERCEPTION.AT_PARITY, min: 0, max: 1, step: 0.05, pct: true, desc: "The share of agents a watch stops when both sides are equally strong, before the operation's own detection multiplier. THE dial of the shadow war: everything about how many agents to commit hangs off it. Untested against real play." },
-  { key: "INTERCEPT_MAX", label: "Interception ceiling", unit: "%", group: "Covert", value: C.INTERCEPTION.MAX, min: 0, max: 1, step: 0.05, pct: true, desc: "Ceiling on how many of a party the watch can lay hands on in one night. It caps the GRAB, not the outcome — a watch that outweighs the knives outright turns them back whatever this reads, and half of everyone grabbed slips free besides." },
   { key: "ENGINEER_CAP", label: "Engine crews cap", unit: "% of regulars in the line", group: "Siege", value: C.ENGINEER_CAP, min: 0, max: 1, step: 0.01, pct: true, desc: "Engineers of your own, as a share of the regular footmen, archers and cavalry you field: at 5%, a thousand regulars carry fifty crews. Tied to the army rather than the realm so a siege park cannot outgrow the host it marches with. Hired crews sit on top, at the usual hire ratio." },
   { key: "SIEGE_STOCK_RATIO", label: "Engines kept per crewed one", unit: "×", group: "Siege", value: C.SIEGE_STOCK_RATIO, min: 1, step: 0.5, desc: "How many engines of a type you may hold against what your engineers could actually man, counted SEPARATELY for the offensive train and the defensive battery. Without it the yard is a bank: engines are bought with resources and sold on the black market, so a realm at a punishing tax rate could pour income into trebuchets it never meant to crew and break them out again later, beyond the reach of tax or raid." },
-  { key: "PREPARATION_PER_MULTIPLE", label: "Preparation per extra multiple of turns", unit: "%", group: "Covert", value: C.PREPARATION.PER_EXTRA_MULTIPLE, min: 0, max: 2, step: 0.05, pct: true, desc: "An operation's turn cost is a MINIMUM. Commit more and the surplus buys the knives time — reconnoitred routes, bribed gatemen, a night of their choosing — which multiplies what the party is worth against the watch and at the work. Doubling the turns on a raid that failed half the time stops it failing, for a third fewer men lost. Spies only: a scouting party already spends its turns on people." },
-  { key: "PREPARATION_MAX", label: "…capped at", unit: "%", group: "Covert", value: C.PREPARATION.MAX, min: 0, max: 3, step: 0.25, pct: true, desc: "Patience is worth a great deal and then it is worth nothing more. Past this you are waiting where you could be working, and the spy-turn budget is the same one the rangers draw from." },
-  { key: "REGULAR_SPY_POWER", label: "Your own spy vs a hired one", unit: "×", group: "Covert", value: C.REGULAR_SPY_POWER, min: 1, step: 0.5, desc: "What one of your own knives is worth against a bought one, against the watch AND at the work. Written this way round on purpose: the sellsword is the baseline and your own are the multiplier, so this RAISES what a regular achieves rather than taxing a hireling. It is a temptation, and it has teeth because a party fills from the HIRED first — the only way to get your own people into an operation is to send enough to exhaust the hire pool, which is also exactly how you put them in danger." },
-  { key: "SLIP_THROUGH", label: "Grabbed agents who get away", unit: "%", group: "Covert", value: C.SLIP_THROUGH, min: 0, max: 1, step: 0.05, pct: true, desc: "Being laid hands on is not being taken. One number for everyone — a hand closing on a shoulder in the dark does not first ask who was paying. This is the single largest thing standing between a spy corps and annihilation: without it a heavy watch simply deleted an infiltration. Agents who slip still finish the job, and a raid where they all get away leaves no body to name you." },
-  { key: "REFUSAL_RATE", label: "Guild master refuses above", unit: "% grabbed", group: "Covert", value: C.REFUSAL_RATE, min: 0, max: 1, step: 0.05, pct: true, desc: "Agents are people. Told to walk into a realm so watched that this share of them would be seized, they decline — and declining is free, since it is judged on nominal odds before a turn is spent. It reads the GRAB rather than the losses, because slipping caps actual losses near 45% and any threshold above that could never fire. It is also the only signal in the game about how heavy another realm's watch is: no scout operation reports it." },
-  { key: "SCOUT_TURNS_PER_RANGER", label: "Turns per ranger sent", unit: "spy turns", group: "Covert", value: C.SCOUT_MISSION.TURNS_PER_SCOUT, min: 0, step: 0.5, desc: "A flat rate whatever they are looking at. The extra turns a deeper mission demands come from needing more PEOPLE, not from a second rate — so for rangers, turns and bodies are one dial rather than two." },
-  { key: "SCOUT_POP_SCALE", label: "Population that doubles a scout mission", unit: "souls", group: "Covert", value: C.SCOUT_MISSION.POP_SCALE, min: 100, step: 500, desc: "Counting a giant's granaries is an expedition; counting a neighbour's is an afternoon. A mission needs its base head-count times (1 + their population ÷ this), so reading a great power costs most of a day's covert budget and reading a neighbour costs an hour." },
-  { key: "SCOUT_PATHFINDING_RELIEF", label: "Pathfinding cuts the party by", unit: "% / level", group: "Covert", value: C.SCOUT_MISSION.PATHFINDING_RELIEF, min: 0, max: 0.5, step: 0.05, pct: true, desc: "The field's only job on OFFENCE. It promised '+20% to recon' for a long time while scout power was computed for the defender alone and never for your own missions; it now buys down the rangers a party needs, which is the same promise made true." },
-  { key: "SCOUT_MIN_FILL", label: "Below this a party cannot finish", unit: "% of what it needs", group: "Covert", value: C.SCOUT_MISSION.MIN_FILL, min: 0, max: 1, step: 0.05, pct: true, desc: "Rangers are never caught, so the price of coming up short is a vaguer answer rather than a funeral — but there has to be a floor, or there is no such thing as sending too few. Below it they come home with nothing but the bill." },
-  { key: "RECON_FUZZ", label: "How wide a short-handed report reads", unit: "± % at zero fill", group: "Covert", value: C.RECON_FUZZ, min: 0, max: 2, step: 0.05, pct: true, desc: "Every figure a party brings back narrows toward the truth as it is better manned, and reads exactly when fully manned. The range is NOT centred on the truth — a centred one would let anyone read the midpoint and have perfect intelligence for half the rangers, which is the whole thing this exists to stop." },
-  { key: "INFILTRATION_SCALE", label: "Survivors for a full-length effect", unit: "spies", group: "Covert", value: C.COVERT_EFFECTS.INFILTRATION_SCALE, min: 1, step: 5, desc: "How many knives must get through to buy the full duration of unrest or doubt. Below it the effect is proportionally shorter. It used to be flat — one spy over the wall and a hundred bought exactly the same day of ruin, which made sizing an infiltration pointless." },
-  { key: "MIN_DURATION_FRACTION", label: "Shortest a landed effect can run", unit: "% of its base", group: "Covert", value: C.COVERT_EFFECTS.MIN_DURATION_FRACTION, min: 0, max: 1, step: 0.05, pct: true, desc: "A defender only just outmatched was taking fourteen minutes of unrest: an alarm in the inbox and nothing wrong by the time they looked, which reads as a bug rather than a near-miss. With a floor there are only two outcomes and both are legible — it bounced, or you felt it." },
+  { key: "REGULAR_SPY_POWER", label: "Your own spy vs a hired one", unit: "×", group: "Covert", value: C.REGULAR_SPY_POWER, min: 1, step: 0.5, desc: "What one of your own spies is worth against a hired one, for strength and at the work. A party fills from the hired first, so your own go only when you send more than you have hired, which is also when they start to be at risk." },
+  { key: "SPY_TURNS_PER_LEVEL", label: "Turns per spy, per mission level", unit: "spy turns", group: "Covert", value: C.SPYING.TURNS_PER_LEVEL, min: 0, step: 0.05, desc: "Double a scout's. The minimum turns for a party is spies sent × this × the mission's level. Offer fewer and the spies refuse." },
+  { key: "SPY_WASTED_TURNS", label: "A refusal costs at least", unit: "spy turns", group: "Covert", value: C.SPYING.WASTED.TURNS, min: 0, step: 1, desc: "Or half the turns offered, whichever is more. Spies refuse for too few turns, or when more than half of them would be caught." },
+  { key: "SPY_PATIENCE_POWER", label: "Power per extra multiple of turns", unit: "%", group: "Covert", value: C.SPYING.PATIENCE.POWER, min: 0, max: 2, step: 0.05, pct: true, desc: "Turns above the minimum raise the party's power, for strength and at the work: twice the power at three times the minimum, beyond which turns are not taken." },
+  { key: "SPY_PATIENCE_DEATHS", label: "Fewer caught per extra multiple of turns", unit: "%", group: "Covert", value: C.SPYING.PATIENCE.DEATHS, min: 0, max: 0.5, step: 0.05, pct: true, desc: "At three times the minimum nobody is caught, so nobody is named. The turn bank is the brake on how large a clean raid can be." },
+  { key: "SPY_TRADECRAFT", label: "Tradecraft, per level", unit: "%", group: "Covert", value: C.SPYING.TRADECRAFT_PER_LEVEL, min: 0, max: 1, step: 0.05, pct: true, desc: "Added to what each spy does, and the share caught is divided by the same factor: level 5 doubles the work and halves the dead." },
+  { key: "SPY_DEATHS_PER_LEVEL", label: "Spies caught at full strength, per mission level", unit: "%", group: "Covert", value: C.SPYING.DEATHS.PER_LEVEL, min: 0, max: 0.1, step: 0.005, pct: true, desc: "2% on the easiest mission, 20% on the hardest. Sending more than is needed never takes it lower." },
+  { key: "SPY_DEATHS_SHORTFALL", label: "Added for a party with no strength", unit: "%", group: "Covert", value: C.SPYING.DEATHS.SHORTFALL, min: 0, max: 1, step: 0.05, pct: true, desc: "In proportion in between: a party at 70% strength adds three tenths of this." },
+  { key: "SPY_REFUSE_ABOVE", label: "Spies refuse when this share would be caught", unit: "%", group: "Covert", value: C.SPYING.DEATHS.REFUSE_ABOVE, min: 0, max: 1, step: 0.05, pct: true, desc: "Judged after Tradecraft, patience, war and a hunting watch, so a learned service will go where a new one will not." },
+  { key: "SPY_HIRED_SHARE", label: "A caught spy is a hired one", unit: "% of the time", group: "Covert", value: C.SPYING.DEATHS.HIRED_SHARE, min: 0, max: 1, step: 0.05, pct: true, desc: "While a hired spy is left in the party. Your own are never wholly safe once they go." },
+  { key: "SPY_DEATHS_WAR", label: "Spies caught in a clan war", unit: "×", group: "Covert", value: C.SPYING.DEATHS.WAR, min: 1, step: 0.1, desc: "And wall and engine damage is doubled. Nothing else changes in a war." },
+  { key: "SPY_WATCH_MAX", label: "The most a watch multiplies the spies needed", unit: "×", group: "Covert", value: C.SPYING.WATCH.MAX, min: 1, step: 0.5, desc: "Their scouts add up to 1.75 (half of it at 200 scouts), doubled on the missions their standing order names and cut by a fifth on the rest. Their Lodge adds 0.025 a level and their Pathfinding 0.05 a level." },
+  { key: "SPY_BANKED", label: "Banked goods and gold take", unit: "× the spies", group: "Covert", value: C.SPYING.BANKED_SPIES, min: 1, step: 0.5, desc: "Spies take what lies outside first. A storehouse or the vault can be emptied, but it takes three times the spies." },
+  { key: "SPY_WALL_FLOOR", label: "Spies cannot take a wall below", unit: "% health", group: "Covert", value: C.SPYING.WALL_FLOOR, min: 0, max: 1, step: 0.05, pct: true, desc: "The same line a bombardment stops at." },
+  { key: "SPY_STOLEN_RESEARCH", label: "Stolen research, at most", unit: "% of the levels you hold", group: "Covert", value: C.SPYING.STOLEN_RESEARCH_MAX, min: 0, max: 1, step: 0.05, pct: true, desc: "Theft can add to your own research and never replace it." },
+  { key: "SCOUT_AT_MOST", label: "Most scouts any realm needs", unit: "scouts", group: "Covert", value: C.SCOUTING.SCOUTS_AT_MOST, min: 1, step: 5, desc: "Scouts needed = this × population ÷ (population + the half-way population), before the target's watch. It climbs fast for small realms and flattens for large ones, so no realm ever needs more than this many before its watch is counted." },
+  { key: "SCOUT_POP_HALF", label: "Population needing half of that", unit: "people", group: "Covert", value: C.SCOUTING.POP_HALF, min: 100, step: 100, desc: "The bend in the curve. A realm of this size needs half the most-scouts figure; one three times the size needs three quarters." },
+  { key: "SCOUT_TURNS_PER_LEVEL", label: "Turns per scout, per mission level", unit: "spy turns", group: "Covert", value: C.SCOUTING.TURNS_PER_LEVEL, min: 0, step: 0.05, desc: "A mission's level (1 to 10) is the Lodge level that unlocks it and the multiplier on this rate. The minimum turns for a party is scouts sent × this × level. Offer fewer and the scouts refuse." },
+  { key: "SCOUT_RESEARCH_RELIEF", label: "Pathfinding cuts the turns by", unit: "% / level", group: "Covert", value: C.SCOUTING.RESEARCH_RELIEF, min: 0, max: 0.19, step: 0.01, pct: true, desc: "Your own Pathfinding makes every scout cheaper in turns." },
+  { key: "SCOUT_LODGE_RELIEF", label: "Ranger's Lodge cuts the scouts by", unit: "% / level", group: "Covert", value: C.SCOUTING.LODGE_RELIEF, min: 0, max: 0.09, step: 0.005, pct: true, desc: "Your own Lodge makes every mission need fewer scouts. All ten levels count." },
+  { key: "SCOUT_EXTRA_TURNS_RELIEF", label: "Double turns cut the scouts by", unit: "%", group: "Covert", value: C.SCOUTING.EXTRA_TURNS_RELIEF, min: 0, max: 0.9, step: 0.05, pct: true, desc: "Turns above the minimum stand in for scouts: at double the minimum the need falls by this much, and in proportion in between. Turns beyond double are not taken." },
+  { key: "SCOUT_WATCH_SCOUTS", label: "Watch: most their scouts add", unit: "%", group: "Covert", value: C.SCOUTING.WATCH.SCOUTS_MAX, min: 0, max: 2, step: 0.05, pct: true, desc: "The target's watch multiplies the scouts you need. Their scouts add up to this much, approached as scouts ÷ (scouts + 50): fifty scouts give half of it." },
+  { key: "SCOUT_WATCH_LODGE", label: "Watch: per level of their Lodge", unit: "%", group: "Covert", value: C.SCOUTING.WATCH.PER_LODGE_LEVEL, min: 0, max: 0.5, step: 0.005, pct: true, desc: "All ten levels count." },
+  { key: "SCOUT_WATCH_RESEARCH", label: "Watch: per level of their Pathfinding", unit: "%", group: "Covert", value: C.SCOUTING.WATCH.PER_RESEARCH_LEVEL, min: 0, max: 0.5, step: 0.01, pct: true, desc: "With the Lodge and the scouts, a fully watched realm needs twice the scouts of an unwatched one." },
+  { key: "SCOUT_SWING", label: "Luck on reliability", unit: "± points", group: "Covert", value: C.SCOUTING.SWING, min: 0, max: 0.3, step: 0.01, pct: true, desc: "Reliability is scouts sent ÷ scouts needed, moved up to this far either way." },
+  { key: "SCOUT_MIN_RELIABILITY", label: "Below this the mission fails", unit: "% reliable", group: "Covert", value: C.SCOUTING.MIN_RELIABILITY, min: 0, max: 1, step: 0.05, pct: true, desc: "A report can be wrong on every line by (100% − reliability). Below this there is no report at all." },
+  { key: "SCOUT_WASTED_TURNS", label: "A refusal or failure costs at least", unit: "spy turns", group: "Covert", value: C.SCOUTING.WASTED.TURNS, min: 0, step: 1, desc: "Or half the turns offered, whichever is more. Nobody is ever caught." },
   { key: "COVERT_CAP_PER_ARM", label: "Spies (or scouts) cap", unit: "% of population", group: "Covert", value: C.COVERT_CAPS.PER_ARM, min: 0, max: 1, step: 0.01, pct: true, desc: "Ceiling on each arm as a share of your WHOLE PEOPLE — civilians and regular military, sellswords never. It bounds how many of your OWN may be knives; hired ones sit on top under the ordinary hire ratio. Six hundred rangers therefore means a realm of twelve thousand souls, and a realm that large deserves to be near untouchable." },
   { key: "COVERT_CAP_COMBINED", label: "Both arms together cap", unit: "% of population", group: "Covert", value: C.COVERT_CAPS.COMBINED, min: 0, max: 1, step: 0.01, pct: true, desc: "You cannot be a realm of nothing but knives and rangers — somebody has to farm." },
-  { key: "UNDERMINE_CAP", label: "Undermining cap", unit: "% of wall", group: "Covert", value: C.COVERT_EFFECTS.UNDERMINE_CAP, min: 0, max: 1, step: 0.01, pct: true, desc: "Hard cap on what spies can do to a wall in one mission. Deliberately tiny: if agents could meaningfully breach masonry, the entire siege economy — trebuchets, engineers, repairs, the artillery duel — would be pointless. A nuisance, not a siege." },
-  { key: "STEAL_RESEARCH_CAP", label: "Research levels stealable per era", unit: "levels", group: "Covert", value: C.COVERT_EFFECTS.STEAL_RESEARCH_LEVELS_PER_ERA, min: 0, step: 1, desc: "Stolen levels are COPIED — the victim keeps theirs and loses only the secret. Capped so theft can supplement doing the work but never replace it." },
-  { key: "COVERT_LUCK", label: "Shadow-war luck swing", unit: "± %", group: "Covert", value: C.COVERT_LUCK_SWING, min: 0, max: 1, step: 0.05, pct: true, desc: "Twice the battle swing — infiltration is a chancier business than a shield wall." },
-  { key: "GUILD_BONUS", label: "Shadow Guild / level", unit: "%", group: "Covert", value: C.GUILD_BONUS_PER_LEVEL, min: 0, max: 1, step: 0.05, pct: true, desc: "Additive bonus to your spies' strength per Guild level." },
-  { key: "LODGE_BONUS", label: "Rangers Lodge / level", unit: "%", group: "Covert", value: C.LODGE_BONUS_PER_LEVEL, min: 0, max: 1, step: 0.05, pct: true, desc: "Additive bonus to your scouts' strength per Lodge level — both the intelligence they bring back and the watch they stand." },
   // Victory
   { key: "CUMULATIVE_HOURS", label: "Crown hold — cumulative", unit: "hours", group: "Victory", value: C.HOLD_CLOCKS.CUMULATIVE_HOURS, min: 1, step: 1, desc: "Total hours at #1 (need not be consecutive) required to win the age as Grand Overlord." },
   { key: "STREAK_HOURS", label: "Crown hold — unbroken streak", unit: "hours", group: "Victory", value: C.HOLD_CLOCKS.STREAK_HOURS, min: 1, step: 1, desc: "Consecutive hours you must hold #1 without being knocked off — the harder half of the crown condition." },
@@ -522,12 +529,12 @@ export interface RefTable {
   wide?: boolean;
 }
 
-export const REF_TABLES: RefTable[] = [
+const REF_TABLES: RefTable[] = [
   {
     key: "training",
     title: "Troop training",
     group: "Units",
-    desc: "Resource cost to train one LIGHT unit of each type. Medium units cost ×2 and heavy ×4 (see the tier table). Time and beds apply on top.",
+    desc: "Resource cost to train one LIGHT unit of each type. Medium units cost ×2 and heavy ×4 (see the tier table). Training is instant; each soldier needs a Muster Hall bed.",
     headers: ["Unit", "Gold", "Wood", "Ore"],
     rows: (["footman", "archer", "cavalry", "siegeEngineer", "spy", "scout"] as const).map((u) => {
       const c = C.TRAINING_COSTS[u];
@@ -546,7 +553,7 @@ export const REF_TABLES: RefTable[] = [
     key: "unitstats",
     title: "Unit power & health, by tier",
     group: "Units",
-    desc: "Every arm at every tier, before race, research, the war-works and the wall. Given outright rather than scaled from a light unit, because the arms do not share a shape: an archer's power climbs steeply while its health barely moves, and a footman's does the reverse. Footmen are the line — least power, most health. Archers hit hardest at every tier and die soonest, and a standing wall halves their fire. Cavalry carry a footman's health with most of an archer's power, and cost accordingly.",
+    desc: "Every arm at every tier, before race, research, the war-works and the wall. Given outright rather than scaled from a light unit, because the arms do not share a shape: an archer's power climbs steeply while its health barely moves, and a footman's does the reverse. Footmen are the line — least power, most health. Archers hit hardest at every tier and die soonest. Cavalry carry a footman's health with most of an archer's power, and cost accordingly.",
     headers: ["Unit", "Power", "Health"],
     rows: [
       ...(["footman", "archer", "cavalry"] as const).flatMap((u) =>
@@ -574,7 +581,7 @@ export const REF_TABLES: RefTable[] = [
     key: "siege",
     title: "Siege gear — cost & crew",
     group: "War",
-    desc: "Offensive engines used to break walls and buildings. Each needs resources to build and a number of crew (drawn from your army) to operate in the field.",
+    desc: "Offensive engines used to break walls and buildings. Each needs resources to build and a crew of engineers to work it in the field. Rams also need troops to push them.",
     headers: ["Engine", "Power", "Health", "Gold", "Wood", "Ore", "Crew"],
     rows: (Object.keys(C.SIEGE_GEAR) as (keyof typeof C.SIEGE_GEAR)[]).map((k) => {
       const g = C.SIEGE_GEAR[k];
@@ -586,29 +593,30 @@ export const REF_TABLES: RefTable[] = [
     title: "The Battlements",
     group: "War",
     desc: "A wall's defences. Wall Engines are crewed by engineers and wear under fire; Wall Works and Wall Stores need no engineers; the stores are ammunition, spent when thrown. Each needs an Engine Yard of the listed level.",
-    headers: ["Piece", "Kind", "Power", "Health", "Gold", "Crew", "Yard level"],
+    headers: ["Piece", "Kind", "Power", "Health", "Gold", "Wood", "Stone", "Ore", "Crew", "Yard level"],
     rows: (Object.keys(C.SIEGE_COUNTERS) as (keyof typeof C.SIEGE_COUNTERS)[]).map((k) => {
       const c = C.SIEGE_COUNTERS[k];
-      return [c.name, c.group, c.power, c.health, c.gold, c.crew, c.foundryLevel];
+      return [c.name, c.group, c.power, c.health, c.gold, c.wood, c.stone, c.ore, c.crew, c.foundryLevel];
     }),
   },
   {
     key: "xp",
     title: "Battle experience bands",
     group: "Combat",
-    desc: "Experience is a LEDGER, not a pool: credited for the men you kill, debited for the men you lose, with no ceiling. Picking on the much weaker costs you points outright; beating somebody stronger pays double or treble.",
+    desc: "Experience lives in your veterans. You are paid for the men you kill and lose the share that falls with your own. Picking on the much weaker costs you points outright; beating somebody stronger pays double or treble.",
     headers: ["Situation", "Points"],
     rows: [
       ["Per enemy casualty (either side)", `+${C.EXPERIENCE.PER_CASUALTY}`],
-      ["Per enemy REGULAR \u2014 attacker only", `+${C.EXPERIENCE.ATTACKER_PER_REGULAR} more (withheld from defenders so an army cannot be fed to a friend)`],
-      ["Per regular of your OWN lost", `\u2212${C.EXPERIENCE.PER_REGULAR_LOST}, never scaled`],
-      ["Discharging instead of dying", `\u00d7${C.EXPERIENCE.DISCHARGE_FACTOR} of that`],
+      ["Per enemy VETERAN regular \u2014 attacker only", `+${C.EXPERIENCE.ATTACKER_PER_VETERAN} more (recruits and sellswords pay the base rate)`],
+      ["Your own veterans lost", "the same share of your points, never scaled"],
+      ["Sending veterans home", `\u00d7${C.EXPERIENCE.DISCHARGE_FACTOR} of that share`],
+      ["A regular is a recruit for", `${C.EXPERIENCE.RECRUIT_HOURS}h \u2014 no bonus, nothing to lose`],
       ["Won \u2014 attacking / defending", `\u00d7${C.EXPERIENCE.WON_ATTACK} / \u00d7${C.EXPERIENCE.WON_DEFENCE}`],
       ["Lost the field", `\u00d7${C.EXPERIENCE.LOST}`],
       ["They surrendered", "nothing, to either side \u2014 nobody fought"],
       ["Punching up (\u00d71.25\u20131.75 score)", "\u00d72 \u2192 \u00d73"],
       ["Bullying (under \u00d70.5 score)", "NEGATIVE \u2014 the more you massacre, the more you lose"],
-      ["Ceiling per battle", `+${C.EXPERIENCE.MAX_PER_BATTLE.toLocaleString("en-US")}`],
+      ["Ceiling per battle", `${Math.round(C.EXPERIENCE.CAP_SHARE * 100)}% of your own points, never under ${C.EXPERIENCE.CAP_FLOOR.toLocaleString("en-US")}`],
       ["Attack refused above", `\u00d7${C.ATTACK_REFUSAL_RATIO} score ratio`],
       ["Buys +100% power and health at", `${C.EXPERIENCE.POINTS_FOR_DOUBLE.toLocaleString("en-US")} points \u2014 and keeps going past it`],
     ],
@@ -617,7 +625,7 @@ export const REF_TABLES: RefTable[] = [
     key: "loot",
     title: "Loot",
     group: "Combat",
-    desc: "What a successful raid carries home. You take a fraction of the loser's exposed resources, boosted against big targets and floored against small ones so bullying the weak pays little.",
+    desc: "What a won raid or castle attack carries home. A raid takes goods and a castle attack takes gold — never both — and a bombardment or a revenge takes nothing. You take a share of what the loser holds outside their stores, raised against big targets and cut against small ones so bullying the weak pays little.",
     headers: ["Setting", "Value"],
     rows: [
       ["Raid, won (peace)", `up to ${Math.round(C.LOOT.PEACE_CEILING * 100)}% of exposed GOODS`],
@@ -631,23 +639,78 @@ export const REF_TABLES: RefTable[] = [
   },
   {
     key: "hall",
-    title: "Clan Hall — cap & shelter",
+    title: "Clan Hall — members, officers & shelter",
     group: "Clans",
-    desc: "The Clan Hall's level sets how many members a clan may hold and how much of a member's tax penalty the clan absorbs — bigger halls mean bigger, better-sheltered clans.",
-    headers: ["Hall level", "Member cap", "Tax penalty felt"],
-    rows: C.HALL.map((h) => [h.level, h.memberCap, `${Math.round(h.taxPenaltyFelt * 100)}%`]),
+    desc: "The Clan Hall's level sets how many members a clan holds, how many Officers it seats beside the Leader and Vice, and how much of the production penalty of their own tax rate members feel.",
+    headers: ["Hall level", "Members", "Officers", "Tax penalty felt"],
+    rows: C.HALL.map((h) => [h.level, h.memberCap, h.officers, `${Math.round(h.taxPenaltyFelt * 100)}%`]),
+  },
+  {
+    key: "clanStorage",
+    title: "Clan Storage — what it holds",
+    group: "Clans",
+    desc: `Per resource, by level. It holds ${C.CLAN_STORAGE.DEEP_MULTIPLE}× as much from level ${C.CLAN_STORAGE.DEEP_FROM_LEVEL}, and always ${C.CLAN_STORAGE.GOLD_MULTIPLE}× as much gold, so the dearest works fit in the pool they are paid from.`,
+    headers: ["Level", "Each resource", "Gold", "Cost: gold", "Cost: each of wood, stone, ore"],
+    rows: Array.from({ length: C.CLAN_STORAGE.MAX_LEVEL }, (_, i) => {
+      const cost = C.clanWorkCost("storage", i + 1)!;
+      return [i + 1, C.clanStorageHolds(i + 1, "wood"), C.clanStorageHolds(i + 1, "gold"), cost.gold, cost.each];
+    }),
+  },
+  {
+    key: "clanWorks",
+    title: "Clan Hall, Wonder & Beacon — costs",
+    group: "Clans",
+    desc: `Paid from Clan Storage first; the one who gives the order makes up the rest. A clan work has ${C.CLAN_BUILDING_HEALTH_MULTIPLE}× the health of a ruler's building of its level, and revenge for a bombarded work is ${C.CLAN_REVENGES_PER_BOMBARD} strikes.`,
+    headers: ["Work", "Level", "Gold", "Each of wood, stone, ore", "Gives"],
+    rows: [
+      ...C.HALL.slice(1).map((h) => ["Hall", h.level, C.clanWorkCost("hall", h.level)!.gold, C.clanWorkCost("hall", h.level)!.each, `${h.memberCap} members`]),
+      ...[1, 2, 3].map((l) => [
+        "Wonder", l, C.clanWorkCost("wonder", l)!.gold, C.clanWorkCost("wonder", l)!.each,
+        `−${Math.round(C.WONDER_DISCOUNT_PER_LEVEL * l * 100)}% war costs, −${Math.round(C.WONDER_RESEARCH_DISCOUNT_PER_LEVEL * l * 100)}% research`,
+      ]),
+      ...[1, 2, 3].map((l) => [
+        "Beacon", l, C.clanWorkCost("beacon", l)!.gold, C.clanWorkCost("beacon", l)!.each,
+        `${C.beaconGraceHours(l)}h grace, +${Math.round(C.CLAN_BEACON.WATCH_PER_LEVEL * l * 100)}% watch`,
+      ]),
+    ],
+  },
+  {
+    key: "clanTax",
+    title: "Moving goods — what is lost",
+    group: "Clans",
+    desc: `All of it is burned. On top, each untrustworthy mark the receiver carries adds ${Math.round(C.TRUST.TAX_PER_POINT * 100)}%, up to ${Math.round(C.TRUST.TAX_CAP * 100)}%: their own marks inside the clan, their own and their clan's from outside it.`,
+    headers: ["Wonder level", "Withdrawal from Storage", "Gift between members", "Gift from an allied clan"],
+    rows: C.CLAN_TAX.GIFT_BY_WONDER.map((_, l) => [
+      l,
+      `${Math.round(C.withdrawTaxAtWonder(l) * 100)}%`,
+      `${Math.round(C.giftTaxAtWonder(l) * 100)}%`,
+      `${Math.round(C.CLAN_TAX.OUTSIDE_GIFT * 100)}%`,
+    ]),
   },
   {
     key: "war",
-    title: "Clan war",
+    title: "Clan war, truce & alliance",
     group: "Clans",
-    desc: "Rules for a declared clan war: both sides hit harder, victory needs a lead in net regular kills, the loser pays tribute, and a truce follows so wars don't loop forever.",
+    desc: "A declared war makes both sides hit harder once each side's Beacon grace is spent. A clan scores the regulars it kills in its own attacks. The war is won by a lead in that score; a truce that holds, or 72 quiet hours, ends it with no winner.",
     headers: ["Setting", "Value"],
     rows: [
       ["Damage bonus (both ways)", `+${Math.round(C.WAR.DAMAGE_BONUS * 100)}%`],
-      ["Net kills to win", C.WAR.NET_REGULAR_KILLS_TO_WIN],
-      ["Tribute rate", `${Math.round(C.WAR.TRIBUTE_RATE * 100)}%`],
-      ["Truce", `${C.WAR.TRUCE_HOURS}h`],
+      ["Lead in attacking kills to win", C.WAR.NET_REGULAR_KILLS_TO_WIN],
+      ["Experience the losers give up", `${Math.round(C.WAR.XP_TRANSFER * 100)}%, split equally among the winners`],
+      ["Reparations", `${Math.round(C.WAR.TRIBUTE_RATE * 100)}% of each loser's yield for ${C.WAR.TRIBUTE_TURNS / C.TICKS_PER_HOUR}h, no ceiling`],
+      ["Who pays", `members, and anyone who left in the last ${C.WAR.LOSER_LOOKBACK_HOURS}h`],
+      ["Ends in peace after quiet", `${C.WAR.STALE_HOURS}h, no winner`],
+      ["No new war after one ends", `${C.WAR.NO_REDECLARE_HOURS}h`],
+      ["Truce: no blow can land", `${C.TRUCE.HARD_HOURS}h`],
+      ["Truce: becomes peace", `${C.TRUCE.TOTAL_HOURS}h`],
+      ["Truce: lapses if it cannot start", `${C.TRUCE.QUEUE_HOURS}h`],
+      ["No new truce after one is broken", `${C.TRUCE.AFTER_BREAK_DAYS} days`],
+      ["Marks for breaking a truce", `clan ${C.TRUST.CLAN_POINTS_PER_BREAK}, ruler ${C.TRUST.MEMBER_POINTS_PER_BREAK}`],
+      ["Alliances a clan may hold", C.ALLIANCE.MAX],
+      ["Alliance: notice to end", `${C.ALLIANCE.ENDING_HOURS}h`],
+      ["No alliance after a war", `${C.ALLIANCE.AFTER_WAR_DAYS} days`],
+      ["Aid to an ally: sender's daily limit", `${C.OUTSIDE_AID.PER_ERA_DAY.toLocaleString("en-US")} × era day (gold ×${C.OUTSIDE_AID.GOLD_MULTIPLE})`],
+      ["Aid from outside: era total per ruler", `${C.OUTSIDE_AID.ERA_TOTAL.toLocaleString("en-US")} (gold ×${C.OUTSIDE_AID.GOLD_MULTIPLE})`],
     ],
   },
   {
@@ -670,7 +733,7 @@ export const REF_TABLES: RefTable[] = [
 ];
 
 /** Group order for rendering within a category. */
-export const GROUP_ORDER = [
+const GROUP_ORDER = [
   "Growth",
   "Economy",
   "Market",
@@ -698,4 +761,3 @@ export const tablesInCategory = (cat: string): RefTable[] => REF_TABLES.filter((
 /** Groups present in a category, in GROUP_ORDER. */
 export const groupsInCategory = (cat: string): string[] => GROUP_ORDER.filter((g) => categoryOf(g) === cat);
 
-export const fmtNum = (n: number) => n.toLocaleString("en-US");

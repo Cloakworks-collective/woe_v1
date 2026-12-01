@@ -265,7 +265,7 @@ function campaignSection(seeds: number[]): { section: Section; bleed: number; de
     },
     findings: [
       `Across ${STRIKES} strikes the attacker loses ${num(aLost)} regulars to the defender's ${num(dLost)} — a ${bleed.toFixed(1)}× bleed, from two armies that started identical on open ground with no wall between them.`,
-      `Experience after ${STRIKES} strikes: attacker ${num(at(STRIKES - 1, (s) => s.aXp))} points (+${(at(STRIKES - 1, (s) => s.aXp) / EXPERIENCE.POINTS_FOR_DOUBLE * 100).toFixed(2)}%), defender ${num(at(STRIKES - 1, (s) => s.dXp))} (+${(at(STRIKES - 1, (s) => s.dXp) / EXPERIENCE.POINTS_FOR_DOUBLE * 100).toFixed(2)}%). The ledger credits casualties inflicted at ${EXPERIENCE.PER_CASUALTY} a head and debits your own regulars at ${EXPERIENCE.PER_REGULAR_LOST}; a surrender pays neither side.`,
+      `Experience after ${STRIKES} strikes: attacker ${num(at(STRIKES - 1, (s) => s.aXp))} points (+${(at(STRIKES - 1, (s) => s.aXp) / EXPERIENCE.POINTS_FOR_DOUBLE * 100).toFixed(2)}%), defender ${num(at(STRIKES - 1, (s) => s.dXp))} (+${(at(STRIKES - 1, (s) => s.dXp) / EXPERIENCE.POINTS_FOR_DOUBLE * 100).toFixed(2)}%). The ledger credits casualties inflicted at ${EXPERIENCE.PER_CASUALTY} a head and takes the share of your experience that fell with your veterans; a surrender pays neither side.`,
       `${EXPERIENCE.POINTS_FOR_DOUBLE.toLocaleString("en-US")} points buys +100% to power AND health, so this campaign moved the pair ${Math.abs(at(STRIKES - 1, (s) => s.dXp) - at(STRIKES - 1, (s) => s.aXp)) / EXPERIENCE.POINTS_FOR_DOUBLE * 100 < 1 ? "less than a point" : "a real amount"} apart.`,
     ],
   };
@@ -300,14 +300,12 @@ function experienceSection(seeds: number[]): { section: Section; bigWin: number 
         "raid",
         { rng: rngFor(s), battleId: "xp", tick: 1 },
       );
-      // Whether the CEILING bound, which is not the same as whether the net
-      // came out large: the cap applies to the award before the debit for your
-      // own dead is taken off. Reconstruct the gross to ask the real question.
-      const debit = lossesTotal(o.report.attackerLosses) * EXPERIENCE.PER_REGULAR_LOST;
+      // Both armies march in with no experience, so nothing is lost with the
+      // dead and the ceiling is its floor.
       return {
         atk: o.attacker.army.experiencePoints,
         def: o.defender.army.experiencePoints,
-        capped: o.attacker.army.experiencePoints + debit >= EXPERIENCE.MAX_PER_BATTLE ? 1 : 0,
+        capped: o.attacker.army.experiencePoints >= EXPERIENCE.CAP_FLOOR ? 1 : 0,
       };
     });
     // And an even fight, where the defender usually holds — the "good winning
@@ -344,7 +342,7 @@ function experienceSection(seeds: number[]): { section: Section; bigWin: number 
     table: {
       columns: ["Def size", "Attacker, won", "Defender, lost", "Defender, held", "Ceiling bound"],
       rows,
-      note: `+${EXPERIENCE.PER_CASUALTY} an enemy casualty, +${EXPERIENCE.ATTACKER_PER_REGULAR} more per REGULAR for the attacker only, −${EXPERIENCE.PER_REGULAR_LOST} per regular of your own. Ceiling ${EXPERIENCE.MAX_PER_BATTLE.toLocaleString("en-US")} a battle.`,
+      note: `+${EXPERIENCE.PER_CASUALTY} an enemy casualty, +${EXPERIENCE.ATTACKER_PER_VETERAN} more per VETERAN regular for the attacker only. You lose the share of your experience that matches the share of your veterans who fell. Ceiling: ${Math.round(EXPERIENCE.CAP_SHARE * 100)}% of your own experience a battle, and never less than ${EXPERIENCE.CAP_FLOOR.toLocaleString("en-US")}.`,
     },
     findings: [
       `${EXPERIENCE.POINTS_FOR_DOUBLE.toLocaleString("en-US")} points is +100% to power AND health. At this pace a ruler fighting hard — ten winning attacks and twenty defences a day — reaches it in roughly ${Math.round(daysToDouble)} days, and +20% in about ${Math.round(daysToDouble / 5)}.`,

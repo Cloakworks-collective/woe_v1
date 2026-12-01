@@ -107,9 +107,3 @@ export function advisor(key: AdvisorKey): Advisor {
 export function advisorHref(key: AdvisorKey): string {
   return `/advisors#${key}`;
 }
-
-/** Their portrait, in the viewer's own people. Every race carries all four, so
- *  this always resolves — see scripts/ui-kit.py's sibling art in public/art. */
-export function advisorArt(key: AdvisorKey, race: string): string {
-  return `advisors/${race}/${key}`;
-}

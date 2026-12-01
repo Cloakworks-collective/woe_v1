@@ -34,10 +34,10 @@ import {
   RACES,
   RACE_NAMES,
   SIEGE_GEAR,
-  GUILD_BONUS_PER_LEVEL,
   STAMINA,
   STORAGE_BUILDING,
   VACATION_DAYS_PER_ERA,
+  WAR,
   VACATION_TICKS_PER_ERA,
   VACATION_TAX_FACTOR,
   VACATION_PRODUCTION_FACTOR,
@@ -57,6 +57,7 @@ import {
   buildingIntegrity,
   civilians,
   crewGear,
+  covertCap,
   foodUpkeepPerTurn,
   level,
   shelterCapacity,
@@ -67,27 +68,27 @@ import {
   rankingScore,
   settlementTitle,
   structureIntegrity,
-  taxIncomePerTurn,
   totalPopulation,
   unbankedGold,
   unstored,
   vacantHousing,
+  reparationsPaidBy,
   vacationAwayTicks,
   wallManning,
   growthBreakdown,
   guardRatio,
-  type GameEvent,
   type Resource,
   veterancyBonus,
+  researchDiscount,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Command" };
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
-const GEAR_KEYS = ["ropes", "ladders", "rams", "ballistae", "trebuchets"] as const;
+const GEAR_KEYS = ["ropes", "ladders", "rams", "ballistae", "siege_towers", "trebuchets"] as const;
 const WEAPON_NAME: Record<(typeof GEAR_KEYS)[number], string> = Object.fromEntries(
   WAR_FOUNDRY_LADDER.filter((s) => s.gearKey).map((s) => [s.gearKey!, s.name]),
 ) as Record<(typeof GEAR_KEYS)[number], string>;
@@ -106,7 +107,6 @@ export default async function CommandView({
   const { err, ok } = await searchParams;
   const { world, player: p } = await getGame();
   const rates = productionRates(p);
-  const foodNet = rates.food - foodUpkeepPerTurn(p);
   // The Counting House & storehouses as one model. Every "Bank" is bank-all: it
   // stores the most the vault can take (min of loose stock and remaining room).
   // A bombarded store shelters less (capacity × integrity) and its overflow
@@ -178,6 +178,8 @@ export default async function CommandView({
     ? rates.food - foodUpkeepPerTurn(p)
     : Math.floor(rates.food * VACATION_PRODUCTION_FACTOR) - foodUpkeepPerTurn(p);
   const awayHours = vacationAwayTicks(p, world.meta.tickNumber) / TICKS_PER_HOUR;
+  // War reparations this ruler is still paying (a lost clan war).
+  const paying = reparationsPaidBy(world.clans, p.id, world.meta.tickNumber);
   // The bridge between realm ticks and real instants. The realm's day boundary
   // is an accident of when the world was seeded, so "turn 84" tells a player
   // nothing about whether they will be awake for it — everything the dawn
@@ -256,8 +258,7 @@ export default async function CommandView({
                 note={
                   <>
                     Only what a besieger outside your gate could see. <b>Not counted</b>: gold, food
-                    and goods, housing and civilian buildings, your offensive siege train, and your
-                    spies.
+                    and goods, housing and civilian buildings, and your offensive siege train.
                   </>
                 }
               >
@@ -348,7 +349,9 @@ export default async function CommandView({
                 {p.onVacation
                   ? `Away ${awayHours.toFixed(1)}h · ${vacationDaysLeft.toFixed(1)} of ${VACATION_DAYS_PER_ERA} vacation-days left`
                   : p.vacationQueued
-                    ? "Queued — begins when revenge windows close"
+                    ? paying.length > 0
+                      ? "Queued — begins when your war reparations are paid"
+                      : "Queued — begins when revenge windows close"
                     : vacationBudgetSpent
                       ? "No vacation-days left this era"
                       : `${vacationDaysLeft.toFixed(1)} of ${VACATION_DAYS_PER_ERA} vacation-days left this era`}
@@ -363,7 +366,9 @@ export default async function CommandView({
         <Panel title="Tax &amp; Production — the realm's pulse">
           {/* The dial and every figure it governs share one piece of state, so
               the trade-off moves as you drag rather than after a reload. */}
-          <TaxAndRates player={p} />
+          {/* The dial only projects income, food and settlers. Leave the bulky
+              ledgers out of what is sent to the browser for it. */}
+          <TaxAndRates player={{ ...p, covertLog: undefined, recentAttackers: [], revengeUsed: [] }} />
         </Panel>
 
         {/* Settlers, on their own. This used to sit under the tax dial inside a
@@ -602,7 +607,7 @@ export default async function CommandView({
       </Panel>
 
       <Panel title="The Collegium — your research">
-        <ResearchView player={p} />
+        <ResearchView player={p} discount={researchDiscount(p.clanId ? world.clans[p.clanId] : undefined)} />
       </Panel>
 
       <div className="panel-row">
@@ -666,25 +671,25 @@ export default async function CommandView({
               icon={<Art path="units/spy" size={46} title="Spies" race={p.race} />}
               label="Spies"
               value={fmt(p.army.spies)}
-              sub={`unlimited — Guild L${level(p, "shadow_guild")} missions +${Math.round(level(p, "shadow_guild") * GUILD_BONUS_PER_LEVEL * 100)}%`}
+              sub={`up to ${fmt(covertCap(p, "spy"))} of your own`}
             />
             <StatTile
               icon={<Art path="units/scout" size={46} title="Scouts" race={p.race} />}
               label="Scouts"
               value={fmt(p.army.scouts)}
-              sub={`the only thing standing between your storehouses and their spies`}
+              sub={`up to ${fmt(covertCap(p, "scout"))} of your own. They are your only guard against spies`}
             />
             <StatTile
               icon={<BuildingArt id="shadow_guild" level={level(p, "shadow_guild")} size={46} title="Shadow Guild" integrity={structureIntegrity(p, "shadow_guild")} />}
               label="Shadow Guild"
               value={`level ${level(p, "shadow_guild")}`}
-              sub="steal ledgers, sabotage, torch stores"
+              sub="one spy mission per level, and stronger spies"
             />
             <StatTile
               icon={<BuildingArt id="rangers_lodge" level={level(p, "rangers_lodge")} size={46} title="Ranger's Lodge" integrity={structureIntegrity(p, "rangers_lodge")} />}
               label="Ranger's Lodge"
               value={`level ${level(p, "rangers_lodge")}`}
-              sub="recon rivals; catch their spies"
+              sub="one scouting mission per level, and a stronger watch"
             />
           </div>
           <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 8, marginBottom: 0 }}>
@@ -699,6 +704,17 @@ export default async function CommandView({
           </p>
         </Panel>
       </div>
+
+      {paying.length > 0 && (
+        <Panel title="Paying war reparations">
+          <p style={{ margin: 0, fontSize: 14.5 }}>
+            {Math.round(WAR.TRIBUTE_RATE * 100)}% of what your realm makes each turn goes to{" "}
+            <b>{paying.map((x) => x.to.name).join(", ")}</b> for{" "}
+            {Math.max(1, Math.ceil((Math.max(...paying.map((x) => x.reparation.endsAtTick)) - world.meta.tickNumber) / TICKS_PER_HOUR))}h
+            more. You cannot go on vacation until it ends. <Link href="/clan/war">See what you owe</Link>.
+          </p>
+        </Panel>
+      )}
 
       {revengeOpen.length > 0 && (
         <Panel title="⚔ Revenge windows open">

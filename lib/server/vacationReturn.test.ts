@@ -69,7 +69,7 @@ describe("cmd:vacation — the coming-home shield", () => {
     w.meta.eraStartedAtTick = -100_000; // the era peace is not what we are testing
 
     for (const op of ["map_siege", "torch_stores"]) {
-      const r = applyOneCommand(w, "A", "covert", { targetId: "B", op, agents: 5 }).result;
+      const r = applyOneCommand(w, "A", "covert", { targetId: "B", op, agents: 5, turns: 20 }).result;
       expect(r.ok, op).toBe(false);
       expect(r.message, op).toMatch(/away from the world/i);
     }

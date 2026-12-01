@@ -1,7 +1,7 @@
-// Clan works, explained. Three cards — Storage, Hall, Wonder — each showing
-// what it grants NOW, an integrity bar (with a repair when cracked), and what
-// the NEXT level buys plus its pool cost. Read-only for outsiders; leadership
-// gets Build/Repair buttons (editable). Shared by /clan and /clan/[id].
+// Clan works, explained. Four cards — Storage, Hall, Beacon, Wonder — each
+// showing what it gives NOW, a health bar (with a repair when cracked), and
+// what the NEXT level buys and costs. Read-only for outsiders; leadership gets
+// Build/Repair buttons (editable). Shared by /clan/works and /clan/[id].
 
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
@@ -10,135 +10,165 @@ import { DamagedArt } from "@/components/DamagedArt";
 import { Info } from "@/components/Info";
 import { ResIcon } from "@/components/ResIcon";
 import {
-  BUILD_COSTS,
-  CLAN_BUILDING_INFO,
-  clanArtStage,
-  HALL,
-  STORAGE_CAP_PER_LEVEL,
   CLAN_BEACON,
+  CLAN_BUILDING_INFO,
+  CLAN_STORAGE,
+  CLAN_WORK_MAX,
+  CLAN_WORKS,
+  HALL,
+  WITHDRAW_MULTIPLE,
+  WONDER_CLOCK_MIN_HEALTH,
+  WONDER_DISCOUNT_PER_LEVEL,
   WONDER_REQUIRES_STORAGE,
+  WONDER_RESEARCH_DISCOUNT_PER_LEVEL,
+  beaconGraceHours,
+  clanArtStage,
+  clanStorageHolds,
+  clanWorkCost,
+  giftTaxAtWonder,
+  withdrawTaxAtWonder,
+  type ClanWork,
 } from "@/lib/constants";
-import { beaconGraceHours } from "@/lib/constants/clans";
-import { clanBuildFunding, clanRepairCost, wonderDiscount, type Clan, type Player } from "@/lib/engine";
+import {
+  clanBuildFunding,
+  clanRepairCost,
+  worksLevel,
+  type Clan,
+  type ClanFunding,
+  type Player,
+} from "@/lib/engine";
+import { fmt } from "@/lib/format";
 
 /** The four resources a clan work is paid in, in the order they're quoted. */
 const WORK_RES = ["gold", "wood", "stone", "ore"] as const;
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-type Which = "storage" | "hall" | "wonder" | "beacon";
-const MAX: Record<Which, number> = { storage: 10, hall: 4, wonder: 3, beacon: CLAN_BEACON.MAX_LEVEL };
-
 /** What a given level grants, in one line. */
-function effect(which: Which, level: number): string {
+function effect(which: ClanWork, level: number): string {
   if (which === "storage") {
-    return level <= 0 ? "No shared vault yet" : `Pool holds ${fmt(STORAGE_CAP_PER_LEVEL * level)} of each resource`;
+    return level <= 0
+      ? "No shared pool yet"
+      : `Holds ${fmt(clanStorageHolds(level, "wood"))} of each resource and ${fmt(clanStorageHolds(level, "gold"))} gold`;
   }
   if (which === "hall") {
     const h = HALL[level - 1];
-    return `${h.memberCap} member cap · members feel ${pct(h.taxPenaltyFelt)} of the tax penalty`;
+    return `${h.memberCap} members · ${h.officers} Officer${h.officers === 1 ? "" : "s"} · members feel ${pct(h.taxPenaltyFelt)} of the tax penalty`;
   }
   if (which === "beacon") {
     // Level 0 still grants the base grace — the horns sound for everyone.
-    return `${beaconGraceHours(level)}h of peacetime grace after war is declared on you`;
+    const watch = CLAN_BEACON.WATCH_PER_LEVEL * level;
+    return `${beaconGraceHours(level)}h of grace when war is declared on you${watch > 0 ? ` · members' watch +${pct(watch)}` : ""}`;
   }
-  return level <= 0 ? "No discount yet" : `−${pct(0.1 * level)} on war costs (mercs, troops, siege)`;
+  return level <= 0
+    ? "No discount yet"
+    : `−${pct(WONDER_DISCOUNT_PER_LEVEL * level)} war costs · −${pct(WONDER_RESEARCH_DISCOUNT_PER_LEVEL * level)} research · gift levy ${pct(giftTaxAtWonder(level))}`;
 }
 
 /**
  * What this work does for the PEOPLE IN THE CLAN, in plain points.
  *
  * `effect()` above answers "what is this level worth"; this answers "why would
- * a member care", which is the question the card was not answering. Shown on
- * the card and reused inside the ⓘ, so the two can never drift apart.
+ * a member care". Shown on the card and reused inside the ⓘ, so the two can
+ * never drift apart.
  */
-function benefits(which: Which, level: number, clan: Clan): string[] {
+function benefits(which: ClanWork, level: number): string[] {
   if (which === "storage") {
-    const cap = STORAGE_CAP_PER_LEVEL * level;
     return [
       level > 0
-        ? `A shared pool holding ${fmt(cap)} of each resource that any member may draw on.`
-        : "Unlocks the shared pool — until it is raised, the clan cannot hold anything at all.",
-      "Members withdraw up to 3× what they have ever deposited, so it rewards giving.",
-      "Pays for every other work on this page — build and repair spending ignores the 3× cap.",
-      "Gates the Wonder: levels 4 / 7 / 10 unlock Wonder 1 / 2 / 3.",
+        ? `A shared pool any member may draw on: ${fmt(clanStorageHolds(level, "wood"))} of each resource, ${fmt(clanStorageHolds(level, "gold"))} gold.`
+        : "Opens the shared pool. Until it is raised the clan can hold nothing at all.",
+      `Members may take up to ${WITHDRAW_MULTIPLE}× what they have given. Paying toward a work counts as giving.`,
+      `It holds twice as much from level ${CLAN_STORAGE.DEEP_FROM_LEVEL}, and always twice as much gold as goods.`,
+      "Pays for every other work first. Gates the Wonder: levels 4 / 7 / 10 unlock Wonder 1 / 2 / 3.",
+      "Cracked: it holds less. What is inside stays, but nothing more goes in.",
     ];
   }
   if (which === "hall") {
     const h = HALL[level - 1];
     return [
-      `Seats ${h.memberCap} banners — the cap on how many empires can fly this one.`,
-      `Softens the clan tax penalty: members feel ${pct(h.taxPenaltyFelt)} of it, keeping the rest of their gold.`,
+      `Holds ${h.memberCap} members, and seats ${h.officers} Officer${h.officers === 1 ? "" : "s"} beside the Leader and Vice.`,
+      `Softens the production penalty of your own tax rate: members feel ${pct(h.taxPenaltyFelt)} of it.`,
       "Every member feels this the moment it is raised — no opt-in, no upkeep.",
+      "Cracked: it shelters less tax. It still holds as many members.",
     ];
   }
   if (which === "beacon") {
     return [
-      `Watchfires that hold a declared war at PEACETIME rates for ${beaconGraceHours(level)}h.`,
-      "During the grace, blows against your members do normal damage and take normal loot — no doubling, no 100% plunder.",
-      "Measured from the declaration and it protects YOUR side only, whatever the enemy has built.",
-      "Burn higher than your enemy and you strike at full war rates while they still cannot — the drum you beat first.",
+      `After war is declared on you, blows against your members land at peacetime rates for ${beaconGraceHours(level)}h, and your works cannot be bombarded.`,
+      level > 0
+        ? `Every member's watch against scouts and spies is ${pct(CLAN_BEACON.WATCH_PER_LEVEL * level)} wider, on top of their own and past its ceiling.`
+        : `Each level widens every member's watch against scouts and spies by ${pct(CLAN_BEACON.WATCH_PER_LEVEL)}.`,
+      "The grace guards YOUR side only: burn higher than your enemy and you strike at war rates while they still cannot.",
+      "Cracked: it adds fewer hours and less watch. The first 6 hours are never lost.",
     ];
   }
   return [
     level > 0
-      ? `Every member pays ${pct(0.1 * level)} less for mercenaries, troop training and siege gear.`
-      : "Not yet raised — no discount for anyone.",
-    "Applies to every member automatically, on every purchase, for the whole age.",
-    "The heaviest work on the clan score, and a statement the whole server can read.",
+      ? `Every member pays ${pct(WONDER_DISCOUNT_PER_LEVEL * level)} less for mercenaries, troops and siege gear, and ${pct(WONDER_RESEARCH_DISCOUNT_PER_LEVEL * level)} less for research.`
+      : "Not yet raised. No discount for anyone.",
+    `Less is lost when goods move: ${pct(giftTaxAtWonder(level))} of a gift between members, ${pct(withdrawTaxAtWonder(level))} of a withdrawal.`,
+    `Complete, it is the price of the clan victory clock, and must stand at ${pct(WONDER_CLOCK_MIN_HEALTH)} health to hold it.`,
     "Needs deep Storage first: levels 4 / 7 / 10.",
+    "Cracked: every one of these gives less.",
   ];
 }
 
-function buildCost(which: Which, next: number): { gold: number; each: number } {
-  if (which === "storage") return BUILD_COSTS.storage(next);
-  if (which === "hall") return BUILD_COSTS.hall[next]!;
-  if (which === "beacon") return BUILD_COSTS.beacon[next]!;
-  return BUILD_COSTS.wonder[next]!;
+/** "500 gold, 250 wood" for one side of a funding split. */
+function share(of: ClanFunding["own"]): string {
+  return WORK_RES.filter((r) => of[r] > 0)
+    .map((r) => `${fmt(of[r])} ${r}`)
+    .join(", ");
 }
+
+/** What the builder must add from their own purse. */
+const ownShare = (funding: ClanFunding): string => share(funding.own);
 
 function Card({
   which,
   clan,
-  level,
-  integrity,
   editable,
   path,
   builder,
 }: {
-  which: Which;
+  which: ClanWork;
   clan: Clan;
-  level: number;
-  integrity: number;
   editable: boolean;
   path: string;
   builder?: Player;
 }) {
   const info = CLAN_BUILDING_INFO[which];
-  const maxed = level >= MAX[which];
+  const level = worksLevel(clan, which);
+  const integrity = clan.buildings.integrity[which] ?? 1;
+  const maxed = level >= CLAN_WORK_MAX[which];
   const next = level + 1;
-  const cost = maxed ? null : buildCost(which, next);
+  const cost = maxed ? null : clanWorkCost(which, next);
   const cracked = integrity < 1 && level > 0;
   const repair = clanRepairCost(clan, which);
+  const points = benefits(which, level);
 
   // Wonder gating on Storage depth.
   const reqStorage = which === "wonder" && !maxed ? WONDER_REQUIRES_STORAGE[next as 1 | 2 | 3] : 0;
   const reqMet = which !== "wonder" || maxed || clan.buildings.storageLevel >= reqStorage;
 
-  // The pool is spent first; the builder tops up the rest from their own stores.
+  // Storage is spent first; the builder makes up the rest from their own purse.
   const funding = cost && builder ? clanBuildFunding(clan, builder, cost) : null;
-  const topUp = funding ? WORK_RES.filter((r) => funding.own[r] > 0) : [];
+  const mending = cracked && builder ? clanBuildFunding(clan, builder, repair) : null;
+  const paying = (f: ClanFunding | null) =>
+    f && ownShare(f)
+      ? `Storage pays first. It falls short, so ${ownShare(f)} would come from YOUR OWN stores, loose goods before vaulted. That counts as a gift to the clan.`
+      : "Paid from Clan Storage.";
 
   const buildDisabled = cracked
-    ? "Cracked — mend it to full before raising it higher."
+    ? "Cracked. Mend it to full before raising it higher."
     : !cost
       ? "Already at its zenith."
-      : funding && !funding.affordable
-        ? "The pool and your own stores together can't cover this yet."
-        : !reqMet
-          ? `Requires Clan Storage L${reqStorage} first.`
+      : !reqMet
+        ? `Requires Clan Storage L${reqStorage} first.`
+        : funding && !funding.affordable
+          ? "Storage and your own stores together can't cover this yet."
           : undefined;
+  const repairDisabled = mending && !mending.affordable ? "Storage and your own stores together can't cover the repair yet." : undefined;
 
   return (
     <div className={`clanwork${cracked ? " is-cracked" : ""}`}>
@@ -158,14 +188,9 @@ function Card({
         <span className="clanwork-meta">
           <span className="clanwork-lvl">
             Lv {level}
-            <span className="clanwork-lvl-max"> / {MAX[which]}</span>
+            <span className="clanwork-lvl-max"> / {CLAN_WORK_MAX[which]}</span>
           </span>
-          <Info
-            tip={info.tip}
-            title={info.title}
-            bullets={benefits(which, level, clan)}
-            guide="/guide#clans"
-          />
+          <Info tip={info.tip} title={info.title} bullets={points} guide="/guide#clans" />
         </span>
       </div>
 
@@ -174,15 +199,15 @@ function Card({
       {/* The same points the ⓘ carries, on the face of the card — a benefit you
           have to hover to discover is a benefit most players never find. */}
       <ul className="clanwork-perks">
-        {benefits(which, level, clan).map((b) => (
+        {points.map((b) => (
           <li key={b}>{b}</li>
         ))}
       </ul>
 
       {level > 0 && (
-        <div className="clanwork-integ" title={`${pct(integrity)} integrity`}>
+        <div className="clanwork-integ" title={`${pct(integrity)} health`}>
           <span className={`clanwork-integ-fill${cracked ? " is-cracked" : ""}`} style={{ width: `${Math.round(integrity * 100)}%` }} />
-          <span className="clanwork-integ-label">{cracked ? `cracked — ${pct(integrity)} integrity` : "whole"}</span>
+          <span className="clanwork-integ-label">{cracked ? `cracked — ${pct(integrity)} health` : "whole"}</span>
         </div>
       )}
 
@@ -191,12 +216,14 @@ function Card({
           <input type="hidden" name="which" value={which} />
           <ReqTip
             heading={`Repair the ${info.title}`}
-            body="Mend it back to full integrity, restoring its effect. Paid from the clan pool."
-            rows={[{ icon: <ResIcon kind="gold" size={16} />, label: "Gold (from pool)", need: repair.gold, have: clan.storage.gold }]}
-            note={`Plus ${fmt(repair.each)} of every other resource, from the pool.`}
-            disabledReason={clan.storage.gold < repair.gold ? "The clan pool is short on gold to mend it." : undefined}
+            body="Mend it back to full health, restoring everything it gives."
+            rows={[{ icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: repair.gold, have: clan.storage.gold + (mending?.own.gold ?? 0) }]}
+            note={`Plus ${fmt(repair.each)} each of wood, stone and ore. ${paying(mending)}`}
+            disabledReason={repairDisabled}
           >
-            <Btn className="btn btn-repair">🔧 Repair ({fmt(repair.gold)}g + {fmt(repair.each)} each)</Btn>
+            <Btn className={repairDisabled ? "btn btn-no" : "btn btn-repair"} disabled={Boolean(repairDisabled)}>
+              🔧 Repair ({fmt(repair.gold)}g + {fmt(repair.each)} each)
+            </Btn>
           </ReqTip>
         </CmdForm>
       )}
@@ -210,20 +237,20 @@ function Card({
               <span className="clanwork-next-arrow">→ Lv {next}:</span> {effect(which, next)}
             </div>
             <div className="clanwork-next-cost">
-              {fmt(cost!.gold)}g + {fmt(cost!.each)} each · pool first
+              {fmt(cost!.gold)}g{cost!.each > 0 && ` + ${fmt(cost!.each)} each`} · Storage first
               {which === "wonder" && !reqMet && <span className="clanwork-req"> · needs Storage L{reqStorage}</span>}
             </div>
-            {topUp.length > 0 && (
+            {funding && !funding.affordable ? (
               <div className="clanwork-topup">
-                The pool falls short — you would add{" "}
-                {topUp.map((r, i) => (
-                  <span key={r}>
-                    {i > 0 && ", "}
-                    <b>{fmt(funding!.own[r])}</b> {r === "gold" ? "gold" : r}
-                  </span>
-                ))}{" "}
-                from your own treasury.
+                Storage and your own stores together are short by <b>{share(funding.short)}</b>.
               </div>
+            ) : (
+              funding &&
+              ownShare(funding) && (
+                <div className="clanwork-topup">
+                  Storage falls short. You would add <b>{ownShare(funding)}</b> from your own stores.
+                </div>
+              )
             )}
             {editable && (
               <CmdForm name="clanBuild" path={path}>
@@ -231,16 +258,8 @@ function Card({
                 <ReqTip
                   heading={`${info.title} → Lv ${next}`}
                   body={effect(which, next)}
-                  rows={[
-                    { icon: <ResIcon kind="gold" size={16} />, label: "Gold (from pool)", need: cost!.gold, have: clan.storage.gold },
-                  ]}
-                  note={
-                    topUp.length > 0
-                      ? `The pool is spent first; whatever it can't cover comes out of YOUR OWN treasury — ${topUp
-                          .map((r) => `${fmt(funding!.own[r])} ${r}`)
-                          .join(", ")}.`
-                      : `Plus ${fmt(cost!.each)} of every other resource, paid from the clan pool.${which === "wonder" ? ` Requires Clan Storage L${reqStorage}.` : ""}`
-                  }
+                  rows={[{ icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: cost!.gold, have: clan.storage.gold + (funding?.own.gold ?? 0) }]}
+                  note={`${cost!.each > 0 ? `Plus ${fmt(cost!.each)} each of wood, stone and ore. ` : ""}${paying(funding)}${which === "wonder" ? ` Requires Clan Storage L${reqStorage}.` : ""}`}
                   disabledReason={buildDisabled}
                 >
                   <Btn className={buildDisabled ? "btn btn-no" : "btn"} disabled={Boolean(buildDisabled)}>
@@ -265,16 +284,14 @@ export function ClanWorks({
   clan: Clan;
   editable?: boolean;
   path?: string;
-  /** The viewer, when they may build — used to quote the pool/own-purse split. */
+  /** The viewer, when they may build — used to quote the Storage/own-purse split. */
   builder?: Player;
 }) {
-  const common = { clan, editable, path, builder };
   return (
     <div className="clanworks">
-      <Card which="storage" level={clan.buildings.storageLevel} integrity={clan.buildings.integrity.storage} {...common} />
-      <Card which="hall" level={clan.buildings.hallLevel} integrity={clan.buildings.integrity.hall} {...common} />
-      <Card which="beacon" level={clan.buildings.beaconLevel ?? 0} integrity={clan.buildings.integrity.beacon ?? 1} {...common} />
-      <Card which="wonder" level={clan.buildings.wonderLevel} integrity={clan.buildings.integrity.wonder} {...common} />
+      {CLAN_WORKS.map((which) => (
+        <Card key={which} which={which} clan={clan} editable={editable} path={path} builder={builder} />
+      ))}
     </div>
   );
 }

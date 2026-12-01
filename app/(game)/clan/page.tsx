@@ -1,3 +1,4 @@
+import { ladderScores } from "@/lib/server/ladder";
 import { Btn } from "@/components/Btn";
 import Link from "next/link";
 import { Art } from "@/components/Art";
@@ -11,16 +12,42 @@ import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { ResIcon } from "@/components/ResIcon";
-import { CHURN, HALL, WAR } from "@/lib/constants";
-import { canAdmit, hasRequested, invitedTo, isRefused, memberCap, wonderDiscount } from "@/lib/engine";
+import { ReparationsOut } from "@/components/ClanWarSpoils";
+import { ACTION_INFO, CHURN, CLAN_FOUNDING_GOLD, TICKS_PER_HOUR, WAR } from "@/lib/constants";
+import {
+  beaconWatch,
+  canAdmit,
+  clanRevengeAgainst,
+  hallPenaltyFactor,
+  hasRequested,
+  invitedTo,
+  isRefused,
+  liveReparations,
+  memberCap,
+  purseGold,
+  reparationsEndAt,
+  reparationsPaidBy,
+  truceStage,
+  wonderDiscount,
+} from "@/lib/engine";
 import { clanBadges, getClanView, isClanLeadership } from "@/lib/server/clanView";
 import { clanScore } from "@/lib/server/world";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Clan" };
 
-export const dynamic = "force-dynamic";
+/** A word for where a truce stands, for the war bar. */
+function truceLabel(stage: string): string {
+  return stage === "hard" || stage === "soft"
+    ? ", at truce"
+    : stage === "queued"
+      ? ", truce agreed"
+      : stage === "offered"
+        ? ", truce on offer"
+        : "";
+}
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+export const dynamic = "force-dynamic";
 
 export default async function ClanHallPage({
   searchParams,
@@ -34,8 +61,11 @@ export default async function ClanHallPage({
     // No tab strip here on purpose — tabs to pages that don't apply to you are
     // worse than a long page. Bannerless players get the joining flow, whole.
     const invitations = Object.values(world.clans).filter((c) => invitedTo(c, p.id));
+    const stillPaying = reparationsPaidBy(world.clans, p.id, tick);
     const joinBlocked = (c: (typeof invitations)[number]) =>
-      (p.clanJoinableAtTick ?? 0) > tick
+      reparationsEndAt(world.clans, c.id, tick)
+        ? "This clan is paying war reparations and takes nobody in until they end."
+        : (p.clanJoinableAtTick ?? 0) > tick
         ? `On cooldown — you can join again at turn ${p.clanJoinableAtTick}.`
         : p.clanDepartures >= CHURN.MAX_DEPARTURES_PER_ERA
           ? "Twice departed — no clan will have you until the era turns."
@@ -47,11 +77,20 @@ export default async function ClanHallPage({
       <>
         <Flash err={err} ok={ok} />
         <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
+        {stillPaying.length > 0 && (
+          <Panel title="Reparations you are paying" info={ACTION_INFO.clanReparations} guide="/guide#clans">
+            <p className="panel-lede">
+              The clan you left lost a war within {WAR.LOSER_LOOKBACK_HOURS} hours of your going. Leaving did not
+              outrun it.
+            </p>
+            <ReparationsOut owed={stillPaying} playerId={p.id} tick={tick} path="/clan" />
+          </Panel>
+        )}
         <Panel title="No Banner Yet">
           <p style={{ fontSize: 14.5, marginBottom: 8 }}>
-            You march alone. A clan pools resources in a shared vault, shelters every member from part of
-            their tax, discounts war for all, and can win the age together. Found your own (50,000 gold) or
-            petition an existing banner below.
+            You march alone. A clan pools resources in a shared Storage, shelters every member from part of
+            their tax, discounts war for all, and can win the age together. Found your own ({fmt(CLAN_FOUNDING_GOLD)}{" "}
+            gold) or petition an existing banner below.
             {p.clanDepartures > 0 &&
               ` You have departed ${p.clanDepartures}/${CHURN.MAX_DEPARTURES_PER_ERA} times this era.`}
             {(p.clanJoinableAtTick ?? 0) > tick &&
@@ -62,11 +101,11 @@ export default async function ClanHallPage({
             <ReqTip
               heading="Found a clan"
               body="Raise your own banner — a clan you lead. Members pool resources in a shared store and fight your wars together."
-              rows={[{ icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: 50000, have: p.gold }]}
-              note="You become its leader; others may petition to join."
-              disabledReason={p.gold < 50000 ? "Not enough gold — founding a clan costs 50,000." : undefined}
+              rows={[{ icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: CLAN_FOUNDING_GOLD, have: purseGold(p) }]}
+              note="You become its leader, with a Hall that holds 4. Others may petition to join."
+              disabledReason={purseGold(p) < CLAN_FOUNDING_GOLD ? `Not enough gold. Founding a clan costs ${fmt(CLAN_FOUNDING_GOLD)}.` : undefined}
             >
-              <Btn className="btn">Found (50k gold)</Btn>
+              <Btn className="btn">Found ({fmt(CLAN_FOUNDING_GOLD)} gold)</Btn>
             </ReqTip>
           </CmdForm>
         </Panel>
@@ -197,15 +236,20 @@ export default async function ClanHallPage({
   }
 
   const isLeadership = isClanLeadership(clan, p.id);
-  const score = clanScore(world, clan);
-  const rank = Object.values(world.clans).map((c) => clanScore(world, c)).filter((s) => s > score).length + 1;
+  const scores = ladderScores(world);
+  const score = clanScore(world, clan, scores);
+  const rank = Object.values(world.clans).map((c) => clanScore(world, c, scores)).filter((s) => s > score).length + 1;
 
-  // A live clan-bombardment revenge our banner may still deliver.
-  const pendingRev =
-    clan.pendingRevenge && tick <= clan.pendingRevenge.expiresAtTick && clan.pendingRevenge.memberSnapshot.includes(p.id)
-      ? clan.pendingRevenge
-      : undefined;
-  const revengeAgainst = pendingRev ? world.clans[pendingRev.againstClanId] : undefined;
+  // Reparations: what a won war is paying us, and whether a lost one has shut the gate.
+  const reparationsIn = liveReparations(clan, tick);
+  const owedUntil = reparationsEndAt(world.clans, clan.id, tick);
+  const owedHours = owedUntil ? Math.max(1, Math.ceil((owedUntil - tick) / TICKS_PER_HOUR)) : 0;
+  const leaving = (clan.pendingExits ?? []).find((x) => x.id === p.id);
+
+  // Revenges for bombarded works that this ruler may still deliver.
+  const revenges = Object.keys(clan.clanRevenges ?? {})
+    .map((id) => ({ against: world.clans[id], r: clanRevengeAgainst(clan, id, tick) }))
+    .filter((x) => x.against && x.r?.memberSnapshot.includes(p.id));
 
   return (
     <>
@@ -230,12 +274,24 @@ export default async function ClanHallPage({
             </div>
             <div className="clan-stat">
               <span className="clan-stat-label">Tax shelter</span>
-              <span className="clan-stat-value">members feel {Math.round((HALL[clan.buildings.hallLevel - 1]?.taxPenaltyFelt ?? 1) * 100)}%</span>
+              <span className="clan-stat-value">members feel {Math.round(hallPenaltyFactor(clan) * 100)}%</span>
             </div>
             <div className="clan-stat">
               <span className="clan-stat-label">War discount</span>
               <span className="clan-stat-value">−{Math.round(wonderDiscount(clan) * 100)}%</span>
             </div>
+            {beaconWatch(clan) > 0 && (
+              <div className="clan-stat">
+                <span className="clan-stat-label">Shared watch</span>
+                <span className="clan-stat-value">+{Math.round(beaconWatch(clan) * 100)}%</span>
+              </div>
+            )}
+            {(clan.trustPoints ?? 0) > 0 && (
+              <div className="clan-stat">
+                <span className="clan-stat-label">Untrustworthy</span>
+                <span className="clan-stat-value" style={{ color: "var(--warn)" }}>⚑ {clan.trustPoints}</span>
+              </div>
+            )}
             <div className="clan-stat">
               <span className="clan-stat-label">War record</span>
               <span className="clan-stat-value">
@@ -259,7 +315,8 @@ export default async function ClanHallPage({
               return (
                 <span key={w.clanId}>
                   {i > 0 && " · "}
-                  <b>{world.clans[w.clanId]?.name ?? "?"}</b> (net {net >= 0 ? "+" : ""}{net}/{WAR.NET_REGULAR_KILLS_TO_WIN})
+                  <b>{world.clans[w.clanId]?.name ?? "?"}</b> (lead {net >= 0 ? "+" : "−"}{fmt(Math.abs(net))}/{fmt(WAR.NET_REGULAR_KILLS_TO_WIN)}
+                  {truceLabel(truceStage(clan, world.clans[w.clanId], tick))})
                 </span>
               );
             })}
@@ -267,12 +324,24 @@ export default async function ClanHallPage({
             <Link href="/clan/war">the War Front →</Link>
           </div>
         )}
-        {pendingRev && (
+        {reparationsIn.length > 0 && (
           <div className="clan-warbar clan-warbar-rev">
-            ⚔ Your banner holds <b>one revenge strike</b> against {revengeAgainst?.name ?? "the aggressor"} for
-            bombarding your works — claim it from the <Link href="/rankings">ladder</Link> (first member to strike takes it).
+            🏆 Reparations are flowing into your Storage from{" "}
+            <b>{reparationsIn.map((r) => r.fromClanName).join(", ")}</b>. <Link href="/clan/war">See what has come in →</Link>
           </div>
         )}
+        {owedHours > 0 && (
+          <div className="clan-warbar">
+            Your clan lost a war and is paying reparations for {owedHours}h more. Nobody may join, leave or be
+            removed until then. <Link href="/clan/war">See what you owe →</Link>
+          </div>
+        )}
+        {revenges.map(({ against, r }) => (
+          <div key={against!.id} className="clan-warbar clan-warbar-rev">
+            ⚔ Your clan holds <b>{r!.strikes} revenge{r!.strikes === 1 ? "" : "s"}</b> against {against!.name} for
+            bombarding your works. Deliver one on any of their members from <Link href={`/clan/${against!.id}`}>their roster</Link>.
+          </div>
+        ))}
       </Panel>
 
       {/* ── The gate — petitions & invitations (Leader/Vice only) ─────── */}
@@ -294,11 +363,28 @@ export default async function ClanHallPage({
             <ClanManage world={world} clan={clan} viewerId={p.id} path="/clan" />
           </details>
         )}
+        {leaving ? (
+          <CmdForm name="clanStay" path="/clan">
+            <input type="hidden" name="targetId" value={p.id} />
+            <p style={{ fontSize: 14, margin: "8px 0 4px" }}>
+              {leaving.byId
+                ? `You will be removed from ${clan.name} when its reparations are paid, in about ${owedHours}h.`
+                : `You will leave ${clan.name} when its reparations are paid, in about ${owedHours}h.`}
+            </p>
+            {!leaving.byId && <Btn className="btn">Stay after all</Btn>}
+          </CmdForm>
+        ) : (
         <CmdForm name="clanLeave" path="/clan">
           <ReqTip
             heading="Leave the clan"
-            body={`Abandon ${clan.name}. You forfeit every resource you have deposited into the pool, and can't join another clan for 48 hours.`}
-            note={clan.leaderId === p.id && clan.members.length > 1 ? "As Leader you must pass the mantle first (Manage roster → Crown)." : "A departure also counts against your per-era limit."}
+            body={`Abandon ${clan.name}. Everything you gave stays in its Storage, the reports you shared go with you, and you can't join another clan for 48 hours.`}
+            note={
+              owedHours
+                ? `${clan.name} is paying war reparations. You will leave when they end, in about ${owedHours} hours, and may change your mind until then.`
+                : clan.leaderId === p.id && clan.members.length > 1
+                  ? "As Leader you must pass the mantle first (Manage roster → Crown)."
+                  : "A departure also counts against your per-era limit."
+            }
             disabledReason={clan.leaderId === p.id && clan.members.length > 1 ? "Pass the leadership to another member before leaving." : undefined}
           >
             <Btn className="btn" style={{ background: "linear-gradient(#a8853f,#7c5426)", borderColor: "#4e3113", marginTop: 8 }}>
@@ -306,6 +392,7 @@ export default async function ClanHallPage({
             </Btn>
           </ReqTip>
         </CmdForm>
+        )}
       </Panel>
     </>
   );

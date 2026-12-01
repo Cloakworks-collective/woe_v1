@@ -12,6 +12,10 @@ import {
   retakeExam,
   assignWorkers,
   atWar,
+  beaconWatch,
+  holdsRevenge,
+  mayDeliverClanRevenge,
+  spendClanRevenge,
   chatLimitProblem,
   clanMuted,
   giftToMember,
@@ -20,7 +24,6 @@ import {
   unmuteClanMember,
   warIsHot,
   worksLevel,
-  type ClanWorks,
   bankGold,
   bankResource,
   build,
@@ -31,7 +34,6 @@ import {
   queueBuild,
   queueResearch,
   removeStandingOrder,
-  buildClanBuilding,
   dismissMercenaries,
   hireMercenaries,
   buySiegeGear,
@@ -49,7 +51,6 @@ import {
   withdrawJoinRequest,
   areAllied,
   acceptAlliance,
-  breakAllianceByTreachery,
   crewGear,
   declareWar,
   declineAlliance,
@@ -59,14 +60,12 @@ import {
   departOnVacation,
   returnFromVacation,
   isLeadership,
-  repairClanBuilding,
   setMemberRole,
   transferLeadership,
   depositToClan,
   dischargeSpecialists,
   dischargeTroops,
   trainTroops,
-  military,
   newClan,
   postOrder,
   buyFromMarket,
@@ -84,9 +83,15 @@ import {
   repairSiege,
   sellSiege,
   setSortie,
-  setSiegeStance,
+  setSallyOrder,
+  setScoutOrder,
+  setArcherOrder,
+  setTrebuchetOrder,
+  setBombardOrder,
+  setTownAim,
   setCatapultOrder,
   setFirePotOrder,
+  setFirePotsHeld,
   setParapetOrder,
   setRecruitHour,
   repairWalls,
@@ -107,13 +112,12 @@ import {
   withdrawFromClan,
   wonderDiscount,
   type AttackMode,
-  type ClanBuilding,
   type Player,
   type Resource,
   type UnitLosses,
 } from "../engine";
 import {
-  FOUNDING_MEMBERS,
+  WAR,
   TICKS_PER_HOUR,
   VACATION_DAYS_PER_ERA,
   VACATION_REATTACK_COOLDOWN_TICKS,
@@ -122,16 +126,16 @@ import {
   VACATION_TICKS_PER_ERA,
 } from "../constants";
 import type { Race } from "../constants/races";
+import { covertOp } from "../constants/espionage";
 import { EXAM_REWARD } from "@/lib/constants";
 import { dmChannel, pushBattle, pushChronicle, pushInbox, pushMessage, type World } from "./store";
+import { num, str, type CommandResult } from "./args";
+
+export type { CommandResult };
+import { NOT_A_CLAN_COMMAND, TRUCE_WARNING, clanCommand } from "./clanCommands";
+import { breakTheTruce, heldByReparations, settleVictory, strikeGate } from "./clanWorld";
 import { ERA_PEACE_TICKS, REQUEST_CATCH_UP_CAP, REVENGE_WINDOW_TICKS, commitWithRetry, revengePendingOn, runDueTicks, updateCrown } from "./world";
 import { forwardCommand, worldServiceEnabled } from "./worldClient";
-
-export interface CommandResult {
-  ok: boolean;
-  message?: string;
-  battleId?: string;
-}
 
 function regularKills(l: UnitLosses): number {
   return l.footmen + l.archers + l.cavalry + l.engineers;
@@ -251,28 +255,6 @@ export async function runCommand(
   return commitWithRetry<CommandResult>((world) => applyOneCommand(world, playerId, name, args));
 }
 
-const CLAN_WORKS: ReadonlySet<string> = new Set(["storage", "hall", "wonder", "beacon"]);
-function clanWorksArg(v: unknown): ClanWorks {
-  const w = String(v ?? "");
-  if (!CLAN_WORKS.has(w)) throw new EngineError("which", "No such clan work");
-  return w as ClanWorks;
-}
-
-/**
- * EVERY numeric command argument comes through here, so this is where the NaN
- * class of bug dies. Math.floor(Number(garbage)) is NaN, NaN sails through
- * Math.max and every < comparison, and one unguarded engine path let it reach
- * a stored ledger — after which that ledger was broken forever. Most engine
- * functions guard with Number.isInteger; this makes the one that forgets
- * harmless.
- */
-const num = (v: unknown) => {
-  const n = Math.floor(Number(v));
-  if (!Number.isFinite(n)) throw new EngineError("value", "A number is required.");
-  return n;
-};
-const str = (v: unknown) => String(v ?? "");
-
 /**
  * Found a new empire — ONE per account per age.
  *
@@ -377,7 +359,7 @@ function dispatch(
       return put(trainSiegeEngineers(player, num(args.count)).player), undefined;
     case "trainTroops":
       return (
-        put(trainTroops(player, args.type as never, args.tier as never, num(args.count)).player),
+        put(trainTroops(player, args.type as never, args.tier as never, num(args.count), tick).player),
         undefined
       );
     case "dischargeSpies":
@@ -499,12 +481,24 @@ function dispatch(
       return put(sellSiege(player, args.type as never, num(args.count)).player), undefined;
     case "setSortie":
       return put(setSortie(player, str(args.enabled) === "true").player), undefined;
-    case "setSiegeStance":
-      return put(setSiegeStance(player, str(args.stance)).player), undefined;
+    case "setTrebuchetOrder":
+      return put(setTrebuchetOrder(player, str(args.order)).player), undefined;
+    case "setBombardOrder":
+      return put(setBombardOrder(player, str(args.order)).player), undefined;
+    case "setTownAim":
+      return put(setTownAim(player, str(args.aim)).player), undefined;
+    case "setArcherOrder":
+      return put(setArcherOrder(player, str(args.order)).player), undefined;
+    case "setScoutOrder":
+      return put(setScoutOrder(player, str(args.order)).player), undefined;
+    case "setSallyOrder":
+      return put(setSallyOrder(player, str(args.order)).player), undefined;
     case "setCatapultOrder":
       return put(setCatapultOrder(player, str(args.order)).player), undefined;
     case "setFirePotOrder":
       return put(setFirePotOrder(player, str(args.order)).player), undefined;
+    case "setFirePotsHeld":
+      return put(setFirePotsHeld(player, str(args.held) === "true").player), undefined;
     case "setParapetOrder":
       return put(setParapetOrder(player, str(args.order)).player), undefined;
 
@@ -538,46 +532,65 @@ function dispatch(
       if (target.onVacation)
         throw new EngineError("vacation", "They are away from the world and cannot be touched.");
 
-      // Clan war doubles what sabotage achieves (COVERT_WAR_MULTIPLIER).
+      // A clan war doubles wall and engine damage and catches more spies
+      // (SPYING). Formally at war is not enough: the target's Beacon may still
+      // be sounding, in which case their people take peacetime damage.
       const targetClan = target.clanId ? world.clans[target.clanId] : undefined;
-      // Formally at war is not enough — the target's Beacon may still be
-      // sounding, in which case their people take peacetime damage.
       const covertWar = warIsHot(clan, targetClan, tick);
-      // Turns are OPTIONAL and always at least the operation's minimum — the
-      // engine floors it. Anything above buys preparation (PREPARATION).
-      const offered = args.turns === undefined || args.turns === null || args.turns === ""
-        ? undefined
-        : num(args.turns);
+      const spying = covertOp(str(args.op))?.arm === "spy";
+      // Scouts only look, so no alliance or truce stops them. Spies are a
+      // blow like any other: refused against an ally and in a truce's first
+      // day. After that they may try their luck, and a truce ends only if one
+      // of them is caught.
+      const gate = spying ? strikeGate(world, player, target, tick) : undefined;
+      if (gate?.refuse) throw new EngineError("clan", gate.refuse);
+      // The ruler names the turns, for scouts and spies alike. Too few and the
+      // party refuses, which is theirs to learn.
+      if (args.turns === undefined || args.turns === null || args.turns === "")
+        throw new EngineError("turns", "Say how many spy turns they may take.");
+      const offered = num(args.turns);
       const r = runCovertOp(
         player, target, str(args.op), num(args.agents), tick, Math.random, covertWar, offered,
+        beaconWatch(targetClan),
+      );
+      // A caught spy opens a revenge window exactly as an attack does — and
+      // like an attack, drops the entries whose window has already shut, so
+      // the list cannot grow for the whole age.
+      r.defender.recentAttackers = r.defender.recentAttackers.filter(
+        (x) => tick - x.tick <= REVENGE_WINDOW_TICKS,
       );
       // Remember the order so the consoles can open on it next time.
       if (r.op.arm === "scout") {
         r.attacker.lastScoutOp = r.op.id;
-        r.attacker.lastScoutAgents = num(args.agents);
+        r.attacker.lastScoutAgents = r.sent;
+        r.attacker.lastScoutTurns = offered;
       } else {
         r.attacker.lastSpyOp = r.op.id;
-        r.attacker.lastSpyAgents = num(args.agents);
+        r.attacker.lastSpyAgents = r.sent;
+        r.attacker.lastSpyTurns = offered;
       }
-      // File the report BEFORE `put`, so what is persisted carries it. The
-      // detail is stored verbatim: a scout report is a snapshot of what was
-      // true when the rangers looked, and it must never silently refresh.
+
+      // File the reports BEFORE the players are stored, so what is persisted
+      // carries them. Everything is stored as it was told: a report is what
+      // was true at the time and must never refresh itself.
+      const mission = { tick, arm: r.op.arm, opId: r.op.id, opName: r.op.name, intercepted: r.intercepted, exposed: r.exposed };
       const reportId = randomUUID();
       recordCovert(
         r.attacker,
         {
+          ...mission,
           id: reportId,
-          tick,
-          arm: r.op.arm,
-          opId: r.op.id,
-          opName: r.op.name,
+          side: "sent",
           targetId: target.id,
           targetName: target.name,
           sent: r.sent,
-          intercepted: r.intercepted,
-          exposed: r.exposed,
           detail: r.detail,
           facts: r.facts,
+          outcome: r.outcome,
+          story: r.story,
+          seal: r.seal,
+          reliability: r.reliability,
+          strength: r.strength,
           turnsSpent: r.turnsSpent,
           resourcesDestroyed: r.resourcesDestroyed,
           resourcesStolen: r.resourcesStolen,
@@ -585,9 +598,34 @@ function dispatch(
         },
         tick,
       );
+      // The other side of a spy mission that crossed the wall. It names the
+      // sender only if a spy was caught, and never says how many came.
+      const sufferedId = r.suffered ? randomUUID() : undefined;
+      if (r.suffered && sufferedId) {
+        recordCovert(
+          r.defender,
+          {
+            ...mission,
+            id: sufferedId,
+            side: "suffered",
+            targetId: r.exposed ? player.id : "",
+            targetName: r.exposed ? player.name : "",
+            sent: 0,
+            turnsSpent: 0,
+            outcome: "done",
+            ...r.suffered,
+            resourcesDestroyed: r.resourcesDestroyed,
+            resourcesStolen: r.resourcesStolen,
+            gearDestroyed: r.gearDestroyed,
+          },
+          tick,
+        );
+      }
       put(r.attacker);
-      // Counter-ops act on your OWN realm, so the "defender" is you.
-      if (r.defender.id !== player.id) world.players[target.id] = r.defender;
+      world.players[target.id] = r.defender;
+      if (gate?.breaksTruce && r.exposed && clan && targetClan) {
+        breakTheTruce(world, r.attacker, clan, targetClan, tick, `is caught with spies inside ${target.name}`);
+      }
 
       if (!r.exposed && ((r.resourcesDestroyed ?? 0) > 0 || (r.gearDestroyed ?? 0) > 0)) {
         const records = world.eraRecords ?? (world.eraRecords = newEraRecords());
@@ -596,38 +634,26 @@ function dispatch(
           gearDestroyed: r.gearDestroyed,
         });
       }
-      // The right EVENT for the arm. Both used to arrive as "spyReport", which
-      // is why the scoutReport line in eventLine never fired — and why a scout
-      // report was coloured and worded as though shadows had gone over a wall.
-      // Both carry the report id, so the tiding is a one-line summary with a
-      // link rather than a wall of figures nobody reads in a feed.
+      // One tiding each, a line and a link to the report.
       pushInbox(
         world,
         player.id,
         r.op.arm === "scout"
           ? { type: "scoutReport", targetName: target.name, detail: r.detail, reportId, opId: r.op.id }
-          : {
-              type: "spyReport",
-              op: r.op.name,
-              targetName: target.name,
-              caught: r.exposed,
-              detail: r.detail,
-              reportId,
-              opId: r.op.id,
-            },
+          : { type: "spyReport", op: r.op.name, targetName: target.name, caught: r.exposed, detail: r.detail, reportId, opId: r.op.id },
       );
-      if (r.exposed) {
-        // Being caught names you — that is the whole risk of going over a wall.
-        pushInbox(world, target.id, {
-          type: "spiesCaught",
-          attackerName: player.name,
-          executed: r.intercepted,
-          op: r.op.name,
-        });
-      } else if (r.victimDetail) {
-        pushInbox(world, target.id, { type: "sabotaged", detail: r.victimDetail });
+      if (r.suffered) {
+        pushInbox(
+          world,
+          target.id,
+          r.exposed
+            ? { type: "spiesCaught", attackerName: player.name, executed: r.intercepted, op: r.op.name, detail: r.suffered.detail, reportId: sufferedId, opId: r.op.id }
+            : { type: "sabotaged", detail: r.suffered.detail, reportId: sufferedId, opId: r.op.id },
+        );
       }
-      return { ok: true, message: r.detail };
+      // A refusal names the least the party will go for; that is how a ruler
+      // learns the price, so it goes on the page and not only in the log.
+      return { ok: true, message: r.outcome === "refused" || r.outcome === "failed" ? r.story : r.detail };
     }
 
     // ── The Grand Bazaar ──────────────────────────────────────────────
@@ -702,318 +728,6 @@ function dispatch(
       };
     }
 
-    // ── Clans ─────────────────────────────────────────────────────────
-    case "clanCreate": {
-      if (player.clanId) throw new EngineError("clan", "You already march under a banner");
-      const nameStr = str(args.name).trim().slice(0, 40);
-      if (nameStr.length < 3) throw new EngineError("name", "A clan needs a proper name");
-      if (Object.values(world.clans).some((c) => c.name.toLowerCase() === nameStr.toLowerCase()))
-        throw new EngineError("name", "That banner already flies");
-      // Founding fee = Hall L1 (50k gold). Spec wants 5 founders together;
-      // enforced when real invitations exist — solo founding allowed for now.
-      if (player.gold < 50000) throw new EngineError("gold", "Founding costs 50,000 gold");
-      player.gold -= 50000;
-      const c = newClan(randomUUID(), nameStr, player);
-      player.clanId = c.id;
-      player.everJoinedClan = true; // founding counts — see ARMY_FLOORS
-      world.clans[c.id] = c;
-      put(player);
-      return { ok: true, message: `${nameStr} is founded (${FOUNDING_MEMBERS} founders required at launch).` };
-    }
-    case "clanRequestJoin": {
-      const c = world.clans[str(args.clanId)];
-      if (!c) throw new EngineError("clan", "No such clan");
-      const err = canRequestJoin(player, c, tick);
-      if (err) throw new EngineError("request", err);
-      world.clans[c.id] = requestToJoin(player, c, tick);
-      // Only those who can answer it need to hear about it.
-      for (const id of [c.leaderId, c.viceLeaderId]) {
-        if (id) pushInbox(world, id, { type: "clanEvent", detail: `${player.name} petitions to join ${c.name}.` });
-      }
-      return { ok: true, message: `Your petition has been sent to ${c.name}.` };
-    }
-    case "clanWithdrawRequest": {
-      const c = world.clans[str(args.clanId)];
-      if (!c) throw new EngineError("clan", "No such clan");
-      world.clans[c.id] = withdrawJoinRequest(c, player.id);
-      return { ok: true, message: "Your petition has been withdrawn." };
-    }
-    case "clanAnswerRequest": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const targetId = str(args.targetId);
-      const target = world.players[targetId];
-      if (!target) throw new EngineError("target", "No such empire");
-      if (str(args.accept) === "1") {
-        const r = acceptJoinRequest(target, clan, player.id, tick);
-        put(r.player);
-        world.clans[clan.id] = r.clan;
-        for (const m of r.clan.members) {
-          pushInbox(world, m, { type: "clanEvent", detail: `${target.name} has joined ${clan.name}.` });
-        }
-        return { ok: true, message: `${target.name} now marches under your banner.` };
-      }
-      world.clans[clan.id] = denyJoinRequest(clan, player.id, targetId);
-      pushInbox(world, targetId, {
-        type: "clanEvent",
-        detail: `${clan.name} has refused your petition — you may not ask them again.`,
-      });
-      return { ok: true, message: `${target.name}'s petition is refused.` };
-    }
-    case "clanInvite": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const target = world.players[str(args.targetId)];
-      if (!target) throw new EngineError("target", "No such empire");
-      world.clans[clan.id] = invitePlayer(clan, player.id, target, tick);
-      pushInbox(world, target.id, {
-        type: "clanEvent",
-        detail: `${clan.name} invites you to march under their banner.`,
-      });
-      return { ok: true, message: `${target.name} has been invited.` };
-    }
-    case "clanAcceptInvite": {
-      const c = world.clans[str(args.clanId)];
-      if (!c) throw new EngineError("clan", "No such clan");
-      const err = canJoin(player, c, tick);
-      if (err) throw new EngineError("join", err);
-      const r = acceptInvite(player, c, tick);
-      put(r.player);
-      world.clans[c.id] = r.clan;
-      for (const m of r.clan.members) {
-        if (m !== player.id) {
-          pushInbox(world, m, { type: "clanEvent", detail: `${player.name} has joined ${c.name}.` });
-        }
-      }
-      return { ok: true, message: `You now march under ${c.name}.` };
-    }
-    case "clanDeclineInvite": {
-      const c = world.clans[str(args.clanId)];
-      if (!c) throw new EngineError("clan", "No such clan");
-      world.clans[c.id] = declineInvite(c, player.id);
-      return { ok: true, message: "Invitation declined." };
-    }
-    case "clanLeave": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const r = departClan(player, clan, tick);
-      put(r.player);
-      world.clans[clan.id] = r.clan;
-      return;
-    }
-    case "clanDeposit": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const r = depositToClan(player, clan, args.what as never, num(args.amount));
-      put(r.player);
-      world.clans[clan.id] = r.clan;
-      // Largesse toward the clan vault counts toward "the Generous"/"the Bountiful".
-      const giftRecords = world.eraRecords ?? (world.eraRecords = newEraRecords());
-      recordGiftFeat(giftRecords, player.id, player.name, clanCode(clan.name), str(args.what), num(args.amount));
-      return;
-    }
-    case "clanWithdraw": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const r = withdrawFromClan(player, clan, args.what as never, num(args.amount));
-      put(r.player);
-      world.clans[clan.id] = r.clan;
-      return;
-    }
-    case "clanBuild": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      // Validate rather than cast: an unrecognised `which` used to fall through
-      // to the Wonder branch and quietly build the wrong thing.
-      const r = buildClanBuilding(clan, player, clanWorksArg(args.which));
-      put(r.player);
-      world.clans[clan.id] = r.clan;
-      return;
-    }
-    case "clanRepair": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      world.clans[clan.id] = repairClanBuilding(clan, player.id, clanWorksArg(args.which));
-      return;
-    }
-    case "clanSetRole": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const role = str(args.role);
-      if (role !== "vice" && role !== "officer" && role !== "member") {
-        throw new EngineError("role", "Unknown role");
-      }
-      const target = world.players[str(args.targetId)];
-      const updated = setMemberRole(clan, player.id, str(args.targetId), role);
-      world.clans[clan.id] = updated;
-      if (target) {
-        const titled = role === "member" ? "returned to the ranks" : `named ${role === "vice" ? "Vice-Leader" : "an Officer"}`;
-        pushInbox(world, target.id, { type: "clanEvent", detail: `${clan.name}: you have been ${titled}.` });
-      }
-      return { ok: true, message: "Roster updated." };
-    }
-    case "clanTransferLead": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const target = world.players[str(args.targetId)];
-      world.clans[clan.id] = transferLeadership(clan, player.id, str(args.targetId));
-      for (const m of clan.members) {
-        pushInbox(world, m, {
-          type: "clanEvent",
-          detail: `${target?.name ?? "A new leader"} now leads ${clan.name}.`,
-        });
-      }
-      return { ok: true, message: `You have passed the mantle to ${target?.name ?? "them"}.` };
-    }
-    case "clanKick": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const targetId = str(args.targetId);
-      if (targetId === player.id) throw new EngineError("target", "To depart yourself, use Leave the clan");
-      if (!isLeadership(clan, player.id)) throw new EngineError("rank", "Only leadership may remove members");
-      const target = world.players[targetId];
-      if (!target || target.clanId !== clan.id) throw new EngineError("member", "Not a member of your clan");
-      if (clanRank(clan, player.id) <= clanRank(clan, targetId)) {
-        throw new EngineError("rank", "You can only remove members ranked below you");
-      }
-      const r = departClan(target, clan, tick);
-      put(r.player);
-      world.clans[clan.id] = r.clan;
-      pushInbox(world, target.id, { type: "clanEvent", detail: `You have been removed from ${clan.name}.` });
-      return { ok: true, message: `${target.name} has been removed from the clan.` };
-    }
-    case "clanGift": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const to = world.players[str(args.toId)];
-      if (!to) throw new EngineError("target", "No such empire");
-      const what = str(args.what) as Resource | "gold";
-      const r = giftToMember(player, to, clan, what, num(args.amount));
-      put(r.sender);
-      world.players[to.id] = r.recipient;
-      // Aid is ledgered now (both directions, same book as the vault), so the
-      // clan comes back changed and has to be written or the cap never bites.
-      world.clans[clan.id] = r.clan;
-      pushInbox(world, to.id, {
-        type: "clanEvent",
-        detail: `${player.name} sends you ${r.sent.toLocaleString("en-US")} ${what} in aid.`,
-      });
-      return {
-        ok: true,
-        message: `${r.sent.toLocaleString("en-US")} ${what} sent — ${r.taxed.toLocaleString("en-US")} lost to the levy.`,
-      };
-    }
-    case "clanMute": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      if (!isLeadership(clan, player.id)) {
-        throw new EngineError("rank", "Only leadership may silence a member");
-      }
-      const who = str(args.playerId);
-      if (who === player.id) throw new EngineError("target", "Silence someone other than yourself");
-      if (isLeadership(clan, who)) throw new EngineError("rank", "Leadership cannot be silenced");
-      const days = num(args.days);
-      world.clans[clan.id] = days > 0 ? muteClanMember(clan, who, days, tick) : unmuteClanMember(clan, who);
-      const name = world.players[who]?.name ?? "They";
-      return {
-        ok: true,
-        message: days > 0 ? `${name} is silenced in the hall for ${days} day${days === 1 ? "" : "s"}.` : `${name} may speak again.`,
-      };
-    }
-    case "clanDeclareWar": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      if (clan.leaderId !== player.id && clan.viceLeaderId !== player.id)
-        throw new EngineError("rank", "Only the Leader or Vice may declare war");
-      const target = world.clans[str(args.clanId)];
-      if (!target) throw new EngineError("clan", "No such clan");
-      // Both banners record the war, from the same instant — the Beacon grace
-      // is measured from it and either side may be the one attacked.
-      const declared = declareWar(clan, target, tick);
-      world.clans[clan.id] = declared.clan;
-      world.clans[target.id] = declared.target;
-      for (const m of [...clan.members, ...target.members]) {
-        pushInbox(world, m, { type: "clanEvent", detail: `${clan.name} declares war on ${target.name}!` });
-      }
-      pushChronicle(world, "war", `⚔ ${clan.name} declares WAR upon ${target.name}!`);
-      return;
-    }
-    // ── Alliances ─────────────────────────────────────────────────────
-    // Nothing here PREVENTS an attack on an ally. The pact is a promise, and
-    // what gives a promise weight is that breaking it is public — see the
-    // treachery path in doAttack.
-    case "clanAllyOffer": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const target = world.clans[str(args.clanId)];
-      if (!target) throw new EngineError("clan", "No such clan");
-      const r = offerAlliance(clan, target, player.id, tick);
-      world.clans[clan.id] = r.clan;
-      world.clans[target.id] = r.target;
-      // offerAlliance folds straight into an accept when they had already
-      // offered us — so report what actually happened, not what was asked.
-      const sealed = areAllied(r.clan, r.target);
-      for (const m of target.members) {
-        pushInbox(world, m, {
-          type: "clanEvent",
-          detail: sealed
-            ? `🤝 ${clan.name} accepts your alliance — the banners stand together.`
-            : `🤝 ${clan.name} offers your clan an alliance. Your leadership may answer it.`,
-        });
-      }
-      if (sealed) {
-        for (const m of clan.members) {
-          pushInbox(world, m, {
-            type: "clanEvent",
-            detail: `🤝 Your clan is now allied with ${target.name}.`,
-          });
-        }
-        pushChronicle(world, "clan", `🤝 ${clan.name} and ${target.name} are allied.`);
-      }
-      return {
-        ok: true,
-        message: sealed
-          ? `Alliance sealed with ${target.name}.`
-          : `Alliance offered to ${target.name}.`,
-      };
-    }
-    case "clanAllyAccept": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const target = world.clans[str(args.clanId)];
-      if (!target) throw new EngineError("clan", "No such clan");
-      const r = acceptAlliance(clan, target, player.id);
-      world.clans[clan.id] = r.clan;
-      world.clans[target.id] = r.target;
-      for (const m of [...clan.members, ...target.members]) {
-        pushInbox(world, m, {
-          type: "clanEvent",
-          detail: `🤝 ${clan.name} and ${target.name} are now allied.`,
-        });
-      }
-      pushChronicle(world, "clan", `🤝 ${clan.name} and ${target.name} are allied.`);
-      return { ok: true, message: `Allied with ${target.name}.` };
-    }
-    case "clanAllyDecline": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const fromId = str(args.clanId);
-      world.clans[clan.id] = declineAlliance(clan, fromId, player.id);
-      const from = world.clans[fromId];
-      if (from) {
-        for (const m of from.members) {
-          pushInbox(world, m, {
-            type: "clanEvent",
-            detail: `${clan.name} declines your offer of alliance.`,
-          });
-        }
-      }
-      return { ok: true, message: `Offer from ${from?.name ?? "that clan"} declined.` };
-    }
-    case "clanAllyEnd": {
-      if (!clan) throw new EngineError("clan", "You have no clan");
-      const target = world.clans[str(args.clanId)];
-      if (!target) throw new EngineError("clan", "No such clan");
-      const r = endAlliance(clan, target, player.id);
-      world.clans[clan.id] = r.clan;
-      world.clans[target.id] = r.target;
-      for (const m of [...clan.members, ...target.members]) {
-        pushInbox(world, m, {
-          type: "clanEvent",
-          detail: `🤝 The alliance between ${clan.name} and ${target.name} is ended.`,
-        });
-      }
-      pushChronicle(world, "clan", `🤝 ${clan.name} and ${target.name} go their separate ways — the alliance is ended.`);
-      return { ok: true, message: `Alliance with ${target.name} ended.` };
-    }
-
-    case "clanBombard":
-      return doClanBombard(world, player, str(args.clanId), str(args.which));
-
     // ── Forum ─────────────────────────────────────────────────────────
     case "chat": {
       const body = str(args.body).trim().slice(0, 800);
@@ -1053,8 +767,11 @@ function dispatch(
       return;
     }
 
-    default:
-      throw new EngineError("command", `Unknown command: ${name}`);
+    default: {
+      const r = clanCommand(world, player, name, args);
+      if (r === NOT_A_CLAN_COMMAND) throw new EngineError("command", `Unknown command: ${name}`);
+      return r;
+    }
   }
 }
 
@@ -1118,40 +835,26 @@ function doAttack(
 
   const aClan = attacker.clanId ? world.clans[attacker.clanId] : undefined;
   const dClan = defender.clanId ? world.clans[defender.clanId] : undefined;
-  // TWO different questions, deliberately kept apart:
-  //   clanWar  — are we formally at war? decides what is ALLOWED (validateAttack)
-  //   warHot   — has the defender's Beacon grace run out? decides how HARD the
-  //              blow lands (double damage, 100% loot). See warIsHot.
   const clanWar = atWar(aClan, dClan);
-  const warHot = warIsHot(aClan, dClan, tick);
 
-  // TREACHERY. An alliance never blocks a blow — a pact you physically cannot
-  // break is not a promise, it is a cage. What it does is make the blow cost
-  // something no battle report can undo: the pact is torn up on both sides and
-  // the name goes into the world chronicle, where it stays for the age.
-  //
-  // The player must say so first. `breakAlliance` comes from the confirmation
-  // the console puts in front of them (AllyStrikeDialog); without it the strike
-  // is refused with the warning rather than committed by accident.
-  const allied = areAllied(aClan, dClan);
-  if (allied && String(args.breakAlliance ?? "") !== "1") {
-    throw new EngineError(
-      "ally",
-      `${dClan!.name} is your ALLY. Striking them breaks the alliance and the treachery is written into the world chronicle. Confirm to proceed.`,
-    );
+  // An alliance or a truce may stand between these two banners. An ally
+  // cannot be struck at all; a truce refuses the blow in its first day, and
+  // after that the blow lands and ends it — which the ruler must have been
+  // warned of and confirmed (`breakTruce`, from TruceStrikeDialog).
+  const gate = strikeGate(world, attacker, defender, tick);
+  if (gate.refuse) throw new EngineError("clan", gate.refuse);
+  if (gate.breaksTruce && String(args.breakTruce ?? "") !== "1") {
+    throw new EngineError("truce", TRUCE_WARNING(dClan!.name));
   }
 
-  // Clan-bombardment revenge (spec/clans.md): our clan was bombarded by the
-  // defender's clan, this player was a member at that moment, and the 18h
-  // window is still open. Any such member may deliver the one strike.
-  const rev = aClan?.pendingRevenge;
+  // Clan revenge (spec/clans.md): our clan's work was bombarded by the
+  // defender's clan, this player was a member at that moment, and the window
+  // is still open. Any such member may deliver one of the strikes.
   const clanRevengeAuthorized =
-    mode === "revenge" &&
-    !!rev &&
-    !!dClan &&
-    rev.againstClanId === dClan.id &&
-    rev.memberSnapshot.includes(attacker.id) &&
-    tick <= rev.expiresAtTick;
+    mode === "revenge" && !!dClan && mayDeliverClanRevenge(aClan, dClan.id, attacker.id, tick);
+  // A personal revenge is used first; the clan's is spent only when this
+  // ruler has none of their own to take.
+  const usesClanRevenge = clanRevengeAuthorized && !holdsRevenge(attacker, defender, tick);
 
   const err = validateAttack(attacker, defender, mode, {
     currentTick: tick,
@@ -1163,6 +866,19 @@ function doAttack(
     vacationReattackCooldownTicks: VACATION_REATTACK_COOLDOWN_TICKS,
   });
   if (err) throw new EngineError("attack", err);
+
+  // The truce dies with the blow, BEFORE it is weighed: the war has resumed,
+  // the breaker's clan has thrown its grace away and the other side's starts
+  // afresh, so this very blow lands at peacetime rates.
+  if (gate.breaksTruce && aClan && dClan) {
+    breakTheTruce(world, attacker, aClan, dClan, tick, `strikes ${defender.name}`);
+  }
+  const nowA = attacker.clanId ? world.clans[attacker.clanId] : undefined;
+  const nowD = defender.clanId ? world.clans[defender.clanId] : undefined;
+  //   clanWar  — are we formally at war? decides what is ALLOWED (validateAttack)
+  //   warHot   — has the defender's Beacon grace run out? decides how HARD the
+  //              blow lands (double damage, 100% loot). See warIsHot.
+  const warHot = warIsHot(nowA, nowD, tick);
 
   const battleId = randomUUID();
   const opts = { rng: Math.random, warBonus: warHot, battleId, tick };
@@ -1188,37 +904,15 @@ function doAttack(
   d.revengeUsed = d.revengeUsed.filter((id) => id !== a.id);
   if (mode === "revenge") a.revengeUsed = [...a.revengeUsed, d.id];
 
-  // A clan's single bombardment-revenge is spent by whoever delivers it —
-  // close the whole clan's window. Mutating aClan in place is enough: the
-  // war-kills block below re-clones from it, and it is the live world object.
-  if (clanRevengeAuthorized && aClan) aClan.pendingRevenge = undefined;
+  // One of the clan's revenges is spent by whoever delivers it.
+  if (usesClanRevenge && nowA && dClan) spendClanRevenge(nowA, dClan.id);
 
+  // The breaker's marks were written on the object the gate was handed; the
+  // battle returned a copy made before them.
+  a.trustPoints = attacker.trustPoints;
   world.players[a.id] = a;
   world.players[d.id] = d;
   pushBattle(world, outcome.report);
-
-  // The pact dies with the blow. Done AFTER the battle resolves, not before, so
-  // a strike that was refused for any other reason leaves the alliance intact —
-  // treachery is what LANDED, not what was attempted.
-  if (allied && aClan && dClan) {
-    const torn = breakAllianceByTreachery(aClan, dClan);
-    world.clans[aClan.id] = torn.a;
-    world.clans[dClan.id] = torn.b;
-    for (const m of [...aClan.members, ...dClan.members]) {
-      pushInbox(world, m, {
-        type: "clanEvent",
-        detail: `🗡 TREACHERY — ${a.name} of ${aClan.name} strikes ${d.name} of ${dClan.name}. The alliance is broken.`,
-      });
-    }
-    // The whole world reads this one. An alliance is only worth signing if
-    // breaking it is remembered.
-    pushChronicle(
-      world,
-      "war",
-      `🗡 TREACHERY — ${a.name} of ${aClan.name} strikes their ally ${d.name} of ${dClan.name}. The alliance between ${aClan.name} and ${dClan.name} is broken.`,
-      battleId,
-    );
-  }
 
   // Tally this clash into the age's living War Records (Richest/Bloodiest
   // attacks, Feuds, Wars) — sealed into the history books when the age ends.
@@ -1246,34 +940,12 @@ function doAttack(
   }
 
   // Clan war ledger: regular kills decide wars.
-  if (clanWar && aClan && dClan && mode !== "bombard") {
-    const r = recordWarKills(
-      aClan,
-      dClan,
-      regularKills(outcome.report.defenderLosses),
-      regularKills(outcome.report.attackerLosses),
-      tick,
-    );
-    world.clans[aClan.id] = r.ours;
-    world.clans[dClan.id] = r.theirs;
-    if (r.victory) {
-      for (const m of [...r.ours.members, ...r.theirs.members]) {
-        pushInbox(world, m, {
-          type: "clanEvent",
-          detail: `${r.ours.name} wins the war against ${r.theirs.name}! Tribute flows for a day; a 48-hour truce holds.`,
-        });
-      }
-      pushChronicle(world, "war", `🛡 ${r.ours.name} triumphs in war over ${r.theirs.name} — tribute flows and a truce is imposed.`);
-      // Experience transfer: 5% from every loser to every winner (capped).
-      for (const id of r.theirs.members) {
-        const p = world.players[id];
-        if (p) p.army.experiencePoints = Math.max(0, p.army.experiencePoints * 0.95);
-      }
-      for (const id of r.ours.members) {
-        const p = world.players[id];
-        if (p) p.army.experiencePoints = p.army.experiencePoints * 1.05;
-      }
-    }
+  if (clanWar && nowA && nowD && mode !== "bombard") {
+    // Only the attacker's kills are scored: a defender's are on nobody's tally.
+    const r = recordWarKills(nowA, nowD, regularKills(outcome.report.defenderLosses), tick);
+    world.clans[nowA.id] = r.ours;
+    world.clans[nowD.id] = r.theirs;
+    if (r.won) settleVictory(world, r.ours, r.theirs, r.won, tick);
   }
 
   return { ok: true, battleId, message: `Battle resolved: ${outcome.report.victor}` };
@@ -1320,6 +992,15 @@ function doVacation(world: World, player: Player, away: boolean): CommandResult 
       `You have spent your ${VACATION_DAYS_PER_ERA} days of vacation for this age — there is no hiding now.`,
     );
   }
+  if (heldByReparations(world, p.id, tick)) {
+    p.vacationQueued = true;
+    world.players[p.id] = p;
+    return {
+      ok: true,
+      message:
+        "You are paying war reparations and cannot leave the world until they are paid. Your vacation is queued, and you depart when the last of them ends.",
+    };
+  }
   if (revengePendingOn(world, p.id, tick)) {
     p.vacationQueued = true;
     world.players[p.id] = p;
@@ -1335,82 +1016,5 @@ function doVacation(world: World, player: Player, away: boolean): CommandResult 
     ok: true,
     message:
       "You have gone on vacation — nothing reaches you now: no attack, no revenge, no ranger, no spy. Half tax, a fifth of your production, a third of your research. Settlers keep arriving as long as you have beds for them.",
-  };
-}
-
-/**
- * Clan-building bombardment (spec/clans.md): a war-only artillery strike on an
- * enemy clan's works. Costs 10 turns and crewed trebuchets; grinds the chosen
- * structure toward its 50% floor. The price is a single revenge strike for the
- * whole attacked clan — any member at that moment may deliver it within 18h.
- */
-function doClanBombard(
-  world: World,
-  attacker: Player,
-  targetClanId: string,
-  which: string,
-): CommandResult {
-  const tick = world.meta.tickNumber;
-  const aClan = attacker.clanId ? world.clans[attacker.clanId] : undefined;
-  if (!aClan) throw new EngineError("clan", "You march under no banner");
-  const tClan = world.clans[targetClanId];
-  if (!tClan) throw new EngineError("clan", "No such clan");
-  if (tClan.id === aClan.id) throw new EngineError("clan", "You cannot bombard your own works");
-  if (!atWar(aClan, tClan)) throw new EngineError("war", "You are not at war with that clan");
-  if (which !== "storage" && which !== "hall" && which !== "wonder" && which !== "beacon") {
-    throw new EngineError("target", "Choose a clan building to bombard");
-  }
-  const target = which as ClanBuilding;
-  if (attacker.onVacation) throw new EngineError("vacation", "You are on vacation — come back to the world first");
-  if (attacker.starving) throw new EngineError("starving", "Starving armies will not march");
-  if (tick - world.meta.eraStartedAtTick < ERA_PEACE_TICKS) {
-    throw new EngineError("peace", "The era peace holds — no attacks in the first 5 days");
-  }
-  if (attacker.turnsAvailable < 10) throw new EngineError("turns", "A bombardment costs 10 action turns");
-
-  const buildingLevel = worksLevel(tClan, target);
-  const label = clanBuildingLabel(target);
-  if (buildingLevel <= 0) throw new EngineError("target", `They have raised no ${label} to break`);
-  if (tClan.buildings.integrity[target] <= 0.5) {
-    throw new EngineError("target", `Their ${label} is already cracked to its floor`);
-  }
-  if (crewGear(attacker.army.siegeGear, attacker.army.siegeEngineers).trebuchets <= 0) {
-    throw new EngineError("gear", "You need crewed trebuchets — trebuchets plus engineers to work them");
-  }
-
-  const outcome = resolveClanBombard(attacker, tClan, target, {
-    rng: Math.random,
-    battleId: randomUUID(),
-    tick,
-  });
-
-  const a = outcome.attacker;
-  a.turnsAvailable -= 10;
-  a.onVacation = false;
-  a.shieldUntilTick = Math.min(a.shieldUntilTick, tick);
-
-  const damaged = outcome.clan;
-  // The price: the whole clan (as it stands now) gets ONE revenge strike.
-  damaged.pendingRevenge = {
-    againstClanId: aClan.id,
-    memberSnapshot: [...damaged.members],
-    expiresAtTick: tick + REVENGE_WINDOW_TICKS,
-  };
-
-  world.players[a.id] = a;
-  world.clans[damaged.id] = damaged;
-
-  const pct = Math.round(outcome.integrityLost * 100);
-  for (const m of damaged.members) {
-    pushInbox(world, m, {
-      type: "clanEvent",
-      detail: `${a.name} of ${aClan.name} bombards your ${label} (−${pct}%). Your clan may strike one revenge against them — first to draw blood claims it (18h).`,
-    });
-  }
-  pushChronicle(world, "war", `🎯 ${aClan.name} bombards the ${label} of ${damaged.name} (−${pct}%).`);
-
-  return {
-    ok: true,
-    message: `Your trebuchets crack the ${damaged.name} ${label} for −${pct}% integrity — expect their revenge.`,
   };
 }

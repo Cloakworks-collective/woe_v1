@@ -16,7 +16,8 @@ import {
   RESEARCH_GUIDE,
   RESEARCH_INFO,
   WORK_QUEUE_CAP,
-  researchOrdinalCost,
+  researchCost,
+  researchOutputAtLevel,
 } from "@/lib/constants";
 import type { ResearchField, ResearchFieldMeta } from "@/lib/constants/research";
 import {
@@ -27,14 +28,14 @@ import {
   researchSwitchLoss,
   totalResearchLevels,
   type Player,
+  researchDiscount,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Research" };
 
 export const dynamic = "force-dynamic";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 // 1 turn = 10 minutes. Turn a turn-count into a "~N turns (~Xh Ym)" ETA label.
 function etaLabel(turns: number): string {
@@ -88,7 +89,9 @@ export default async function ResearchPage({
   searchParams: Promise<{ err?: string; ok?: string }>;
 }) {
   const { err, ok } = await searchParams;
-  const { player: p } = await getGame();
+  const { world, player: p } = await getGame();
+  // The Clan Wonder takes a share off every level's price.
+  const discount = researchDiscount(p.clanId ? world.clans[p.clanId] : undefined);
   const collegium = level(p, "collegium");
   const rate = researchRate(p);
   const active = p.research.activeField;
@@ -96,7 +99,7 @@ export default async function ResearchPage({
   // (totalDone + 1)-th research you undertake, and each is dearer than the last.
   const totalDone = totalResearchLevels(p);
   const nextOrdinal = totalDone + 1;
-  const nextCost = researchOrdinalCost(nextOrdinal);
+  const nextCost = researchCost(nextOrdinal, discount);
   const ordinalSuffix = (n: number) => {
     const t = n % 100;
     if (t >= 11 && t <= 13) return "th";
@@ -180,7 +183,7 @@ export default async function ResearchPage({
           <b>Every field is researchable at any time</b> — the Collegium sets only the <b>speed</b>,
           not the ceiling: a small library still learns anything, it just crawls. Scholars are{" "}
           <b>unlimited</b>, and each Collegium level lifts how much research every one of them makes
-          (50/turn at L1 up to 500 at L10). But research grows <b>progressively dearer</b> — each
+          ({researchOutputAtLevel(1)}/turn at L1 up to {researchOutputAtLevel(10)} at L10). But research grows <b>progressively dearer</b> — each
           level you earn, in any field, makes the next cost more — so the{" "}
           <b>order you research in is the strategy</b>.
           Scholars study one field at a time, and{" "}
@@ -208,7 +211,8 @@ export default async function ResearchPage({
                 </span>
               </>
             ) : null}
-            . The one after: <b>{fmt(researchOrdinalCost(nextOrdinal + 1))}</b>.
+            . The one after: <b>{fmt(researchCost(nextOrdinal + 1, discount))}</b>.
+            {discount > 0 && <> Your Clan Wonder takes <b>{Math.round(discount * 100)}%</b> off both.</>}
           </span>
         </div>
         {rate === 0 && (
@@ -254,7 +258,7 @@ export default async function ResearchPage({
                           >
                             {f.name}
                           </Info>
-                          {!f.ranked && <span className="rnode-shadow-tag">shadow</span>}
+                          {!f.ranked && <span className="rnode-shadow-tag">unranked</span>}
                         </div>
                         <PipTrack fid={fid} lvl={lvl} />
                       </div>

@@ -23,7 +23,7 @@ import { Art, resolveArtPath } from "./Art";
  * The bottom band sits under both mercy floors (40 in peace, 30 in war): an
  * army showing torn armour has already been surrendering for a while.
  */
-export function tiredSuffix(stamina: number): "" | "-worn" | "-spent" {
+function tiredSuffix(stamina: number): "" | "-worn" | "-spent" {
   if (stamina >= STAMINA.ART_WORN_BELOW) return "";
   return stamina >= STAMINA.ART_SPENT_BELOW ? "-worn" : "-spent";
 }
@@ -62,7 +62,7 @@ function hasArt(rel: string): boolean {
  * is against the RESOLVED path, because `units/footman` is not a file — every
  * race has its own, and only some of them are drawn yet.
  */
-export function tiredPath(base: string, stamina: number, race?: string): string {
+function tiredPath(base: string, stamina: number, race?: string): string {
   const want = tiredSuffix(stamina);
   if (!want) return base;
   const resolved = resolveArtPath(base, race);

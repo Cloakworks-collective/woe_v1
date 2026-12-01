@@ -1,12 +1,13 @@
+import { ladderScores } from "@/lib/server/ladder";
 import { RACE_NAMES } from "@/lib/constants";
-import { rankingScore, settlementTitle, totalPopulation } from "@/lib/engine";
+import { settlementTitle, totalPopulation } from "@/lib/engine";
 import { getWorld } from "@/lib/server/world";
 import { adminEnterAs, adminGrant, adminReturnToSelf, adminSetBan, adminSetPremium } from "../actions";
 import { impersonatedPlayerId } from "@/lib/server/admin";
+import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const RES = ["gold", "food", "wood", "stone", "ore"] as const;
 
 const FILTERS = [
@@ -26,7 +27,8 @@ export default async function AdminEmpiresPage({
   const { err, ok, q, only } = await searchParams;
   const world = await getWorld();
   const worn = await impersonatedPlayerId();
-  const players = Object.values(world.players).sort((a, b) => rankingScore(b) - rankingScore(a));
+  const scores = ladderScores(world);
+  const players = Object.values(world.players).sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
 
   const needle = (q ?? "").trim().toLowerCase();
   const ledger = players.filter((p) => {
@@ -110,7 +112,7 @@ export default async function AdminEmpiresPage({
                     <div className="flat-hint">{settlementTitle(p)}</div>
                   </td>
                   <td>{RACE_NAMES[p.race]}</td>
-                  <td className="num">{fmt(rankingScore(p))}</td>
+                  <td className="num">{fmt(scores.get(p.id) ?? 0)}</td>
                   <td className="num">{fmt(totalPopulation(p))}</td>
                   <td>
                     {p.banned && <span className="flat-pill is-banned">banished</span>}

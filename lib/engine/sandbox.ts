@@ -11,7 +11,7 @@ import type { BuildingId } from "../constants/buildings";
 import type { Race } from "../constants/races";
 import { newEmpire } from "./newEmpire";
 import type { CounterType } from "../constants/buildings";
-import type { Player, SiegeGearType, Tier, TroopType } from "./types";
+import type { Player, SiegeGearType } from "./types";
 
 export interface SandboxArmy {
   name: string;
@@ -44,8 +44,6 @@ export interface SandboxArmy {
   gold: number;
   resources: number;
 }
-
-const TIERS: Tier[] = ["light", "medium", "heavy"];
 
 export const EMPTY_ARMY: SandboxArmy = {
   name: "Attacker",
@@ -134,12 +132,6 @@ export function buildSandboxPlayer(a: SandboxArmy, id: string): Player {
   }
   return p;
 }
-
-/** Total headcount of one arm across tiers — for the summary line. */
-export const armTotal = (t: [number, number, number]) => t[0] + t[1] + t[2];
-
-export const TIER_LABELS = TIERS;
-export const ARMS: TroopType[] = ["footman", "archer", "cavalry"];
 
 // ── Scenario fill ───────────────────────────────────────────────────────────
 //

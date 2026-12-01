@@ -4,27 +4,34 @@
 // everyone else sees the same qualitative label as the public ladder.
 //
 // PRESENCE IS CLAN BUSINESS TOO. The Seen column, the Online chip and the
-// row highlight are all shown to members only. Knowing exactly when a banner
-// goes quiet is raiding intelligence: it tells an outsider which four hours to
-// attack in, and it is the difference between losing a war and losing your
-// sleep. Members need it to coordinate; nobody else is entitled to it.
+// row highlight are shown to members and to ALLIED clans, and to nobody else.
+// Knowing exactly when a banner goes quiet is raiding intelligence: it tells an
+// outsider which four hours to attack in. Members and allies need it to
+// coordinate; nobody else is entitled to it.
 //
-// Members can also AID one another here: gold or goods straight from your
-// stores to theirs, skipping the pool but NOT its ledger — aid is written to the
-// same book and capped both ways, and both empires must be within
-// AID_SCORE_BAND of each other on ranking score (see giftToMember). Leadership
-// can silence a member in the hall without stopping them reading it.
+// Rulers can also AID one another here. Inside a clan, aid is written to the
+// same book Storage uses and capped both ways (see giftToMember). To a member
+// of an allied clan it is dearer and bounded by a daily and an era limit (see
+// giftToAlly). Leadership can silence a member in the hall without stopping
+// them reading it.
 
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Art } from "@/components/Art";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { AID_SCORE_BAND, CLAN_GIFT_TAX, CLAN_MUTE_DAYS, RACE_NAMES } from "@/lib/constants";
+import { AID_SCORE_BAND, CLAN_MUTE_DAYS, RACE_NAMES, WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
 import {
+  areAllied,
+  eraDay,
+  giftTax,
   isLeadership,
   military,
-  rankingScore,
+  outsideDailyLimit,
+  outsideEraLimit,
+  outsideGiftTax,
+  outsideSendableNow,
   withinAidBand,
   totalPopulation,
   troopStrengthLabel,
@@ -32,8 +39,7 @@ import {
 } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 import { REVENGE_WINDOW_TICKS, isOnline } from "@/lib/server/world";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+import { fmt } from "@/lib/format";
 
 /** "3m ago" · "5h ago" · "2d ago" · "unknown" — for a clanmate's last sighting. */
 function lastSeenLabel(lastSeenAtMs: number | undefined, now: number): string {
@@ -60,12 +66,17 @@ export function ClanMembers({
   path?: string;
 }) {
   const tick = world.meta.tickNumber;
-  const insider = clan.members.includes(viewerId);
+  const member = clan.members.includes(viewerId);
   // The viewer's own empire, for the ±30% aid band.
   const viewer = world.players[viewerId];
+  const ally = !member && areAllied(viewer?.clanId ? world.clans[viewer.clanId] : undefined, clan, tick);
+  // Members and allies see presence and may send aid; nobody else does.
+  const insider = member || ally;
+  const day = eraDay(tick, world.meta.eraStartedAtTick);
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
   const ranks = new Map(
     Object.values(world.players)
-      .map((p) => ({ id: p.id, score: rankingScore(p) }))
+      .map((p) => ({ id: p.id, score: (ladderScores(world).get(p.id) ?? 0) }))
       .sort((a, b) => b.score - a.score)
       .map((e, i) => [e.id, i + 1]),
   );
@@ -88,7 +99,7 @@ export function ClanMembers({
    *  commonest reason to need help at all. */
   const GIFTABLE = ["gold", "food", "wood", "stone", "ore"] as const;
   const mutedUntil = (id: string) => clan.chatMutedUntilTick?.[id] ?? 0;
-  const canMute = isLeadership(clan, viewerId);
+  const canMute = member && isLeadership(clan, viewerId);
 
   return (
     <>
@@ -99,7 +110,11 @@ export function ClanMembers({
           {" · "}
           <b style={{ color: "var(--warn)" }}>✗</b> recently attacked
           <br />
-          <i>Kept inside the clan — an outsider cannot see when your banners sleep.</i>
+          <i>
+            {member
+              ? "Shared with your clan and its allies. Nobody else can see when your banners sleep."
+              : "You see this because your clans are allied."}
+          </i>
         </p>
       )}
       <table className="tbl">
@@ -133,12 +148,20 @@ export function ClanMembers({
                       <Link href={`/empire/${m.id}`}>{m.name}</Link>
                       {m.id === viewerId && " (you)"}
                       {m.onVacation && " 🏳"}
+                      {insider && (m.trustPoints ?? 0) > 0 && (
+                        <b
+                          style={{ color: "var(--warn)" }}
+                          title={`${m.trustPoints} untrustworthy marks for breaking truces: ${pct(trustTax(m.trustPoints ?? 0))} more is lost on anything sent to them`}
+                        >
+                          {" "}⚑{m.trustPoints}
+                        </b>
+                      )}
                       {role(m.id) && <i> ({role(m.id)})</i>}
                     </span>
                   </span>
                 </td>
                 <td>{RACE_NAMES[m.race]}</td>
-                <td className="num">{insider ? fmt(military(m)) : troopStrengthLabel(m)}</td>
+                <td className="num">{member ? fmt(military(m)) : troopStrengthLabel(m)}</td>
                 <td className="num">{fmt(totalPopulation(m))}</td>
                 <td className="num">{ranks.get(m.id)}</td>
                 {insider && (
@@ -188,8 +211,16 @@ export function ClanMembers({
                             </div>
                             <ReqTip
                               heading={`Send aid to ${m.name}`}
-                              body={`Straight from your stores to theirs — this does not touch the clan pool, but it IS written to the same ledger, capped both ways: you may send triple what you have taken from the banner, and they may be given triple what they have put in. Both empires must also be within ${Math.round(AID_SCORE_BAND * 100)}% of each other's ranking score.`}
-                              note={`Only LOOSE goods can be sent, and ${Math.round(CLAN_GIFT_TAX * 100)}% is lost to the levy on the way. Prop up a member being farmed today — but a second account made only to feed a first cannot reach it.`}
+                              body={
+                                member
+                                  ? `Straight from your stores to theirs. It does not touch Clan Storage, but it is written to the same book and capped both ways: you may send ${WITHDRAW_MULTIPLE}× what you have taken from the clan, and they may be given ${WITHDRAW_MULTIPLE}× what they have put in. Both empires must be within ${pct(AID_SCORE_BAND)} of each other's ranking score.`
+                                  : `Aid to an ally. Today you may send ${fmt(outsideSendableNow(viewer!, "wood", day))} more of each resource and ${fmt(outsideSendableNow(viewer!, "gold", day))} more gold outside your clan (the day's limit is ${fmt(outsideDailyLimit("wood", day))} and ${fmt(outsideDailyLimit("gold", day))}, and grows each day of the era). Nobody may be sent more than ${fmt(outsideEraLimit("wood"))} of a resource or ${fmt(outsideEraLimit("gold"))} gold from outside their clan in an era. Both empires must be within ${pct(AID_SCORE_BAND)} of each other's ranking score.`
+                              }
+                              note={
+                                member
+                                  ? `Only LOOSE goods can be sent. ${pct(giftTax(clan) + trustTax(m.trustPoints ?? 0))} is lost on the way${(m.trustPoints ?? 0) > 0 ? `, ${pct(trustTax(m.trustPoints ?? 0))} of it for their broken truces` : ""}. A Clan Wonder lowers the loss.`
+                                  : `Only LOOSE goods can be sent. ${pct(outsideGiftTax(m, clan))} is lost on the way: half of everything that crosses between clans, plus 1% for every untrustworthy mark they or their clan carry. Both limits count what you send, not what arrives.`
+                              }
                             >
                               <Btn className="btn aid-go">Send</Btn>
                             </ReqTip>

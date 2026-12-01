@@ -1,3 +1,4 @@
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Art } from "@/components/Art";
@@ -5,16 +6,17 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { PublicBattleTable } from "@/components/PublicBattleTable";
 import { WarCouncil } from "@/components/WarCouncil";
-import { RACE_NAMES, SCOUT_OPS } from "@/lib/constants";
-import { level, publicBattle, rankingScore, regularTroops, scoutsNeeded, settlementTitle, troopTotal, veterancyBonus } from "@/lib/engine";
+import { RACE_NAMES } from "@/lib/constants";
+import { level, mayDeliverClanRevenge, publicBattle, regularTroops, settlementTitle, troopTotal, veterancyBonus } from "@/lib/engine";
+import { readableReports } from "@/lib/server/clanView";
+import { clanStanding } from "@/lib/server/clanWorld";
 import { getGame } from "@/lib/server/session";
 import { REVENGE_WINDOW_TICKS } from "@/lib/server/world";
+import { fmt } from "@/lib/format";
 
 export const metadata = { title: "Empire" };
 
 export const dynamic = "force-dynamic";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 export default async function EmpireProfilePage({
   params,
@@ -27,10 +29,9 @@ export default async function EmpireProfilePage({
   if (!p) notFound();
 
   const tick = world.meta.tickNumber;
-  const rank =
-    Object.values(world.players)
-      .map((q) => rankingScore(q))
-      .filter((s) => s > rankingScore(p)).length + 1;
+  const scores = ladderScores(world);
+  const score = scores.get(p.id) ?? 0;
+  const rank = [...scores.values()].filter((s) => s > score).length + 1;
 
   // Whether I may revenge this empire — a personal window, or a clan-bombard
   // window my banner still holds against their clan.
@@ -38,12 +39,10 @@ export default async function EmpireProfilePage({
     (a) => a.playerId === p.id && tick - a.tick <= REVENGE_WINDOW_TICKS && !me.revengeUsed.includes(p.id),
   );
   const myClan = me.clanId ? world.clans[me.clanId] : undefined;
-  const rev = myClan?.pendingRevenge;
-  const clanRevenge =
-    !!rev &&
-    tick <= rev.expiresAtTick &&
-    rev.memberSnapshot.includes(me.id) &&
-    p.clanId === rev.againstClanId;
+  const clanRevenge = !!p.clanId && mayDeliverClanRevenge(myClan, p.clanId, me.id, tick);
+  // An alliance or a truce between our banners: the pipeline's own answer.
+  const standing = p.id === me.id ? { allied: false } : clanStanding(world, me, p, tick);
+  const sharedOnThem = readableReports(world, me).filter((r) => r.record.targetId === p.id).length;
   const revengeOpen = personalRevenge || clanRevenge;
 
   const mine = world.battles
@@ -60,9 +59,26 @@ export default async function EmpireProfilePage({
           </div>
           <dl className="kv" style={{ flex: 1 }}>
             <dt>Ranking</dt>
-            <dd>#{rank} — {fmt(rankingScore(p))} points</dd>
+            <dd>#{rank} — {fmt(score)} points</dd>
             <dt>Clan</dt>
-            <dd>{p.clanId ? (world.clans[p.clanId]?.name ?? "—") : "—"}</dd>
+            <dd>
+              {p.clanId && world.clans[p.clanId] ? (
+                <Link href={`/clan/${p.clanId}`}>{world.clans[p.clanId].name}</Link>
+              ) : (
+                "—"
+              )}
+              {standing.allied && <b style={{ color: "var(--pos)" }}> · 🤝 your ally</b>}
+            </dd>
+            {sharedOnThem > 0 && (
+              <>
+                <dt>Clan reports</dt>
+                <dd>
+                  <Link href={`/clan/reports?on=${p.id}`}>
+                    🗂 {sharedOnThem} shared report{sharedOnThem === 1 ? "" : "s"} on this realm
+                  </Link>
+                </dd>
+              </>
+            )}
             <dt>Battles</dt>
             <dd>
               <span style={{ color: "var(--pos)", fontWeight: 700 }}>{p.battlesWon} wins</span> ·{" "}
@@ -94,16 +110,19 @@ export default async function EmpireProfilePage({
             last={{
               scoutOp: me.lastScoutOp,
               scoutAgents: me.lastScoutAgents,
+              scoutTurns: me.lastScoutTurns,
               spyOp: me.lastSpyOp,
               spyAgents: me.lastSpyAgents,
+              spyTurns: me.lastSpyTurns,
             }}
-            scoutNeeds={Object.fromEntries(SCOUT_OPS.map((op) => [op.id, scoutsNeeded(op, p, me)]))}
             state={{
               shielded: p.shieldUntilTick > tick,
               onVacation: p.onVacation,
               revengeOpen,
               sameClan: Boolean(me.clanId && p.clanId === me.clanId && p.id !== me.id),
               isSelf: p.id === me.id,
+              clanBar: standing.clanBar,
+              truceWith: standing.truceWith,
             }}
           />
         )}
@@ -112,7 +131,7 @@ export default async function EmpireProfilePage({
       <Panel title="Recent battles">
         <PublicBattleTable battles={mine.slice(0, 25)} highlightId={p.id} nowTick={tick} />
         <p style={{ fontSize: 13.5, marginTop: 6 }}>
-          <Link href="/battles">→ the World News feed</Link>
+          <Link href="/battles">→ the World Chronicle</Link>
         </p>
       </Panel>
     </>

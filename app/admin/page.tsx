@@ -1,13 +1,13 @@
+import { ladderScores } from "@/lib/server/ladder";
 import { COVERT_LOG_DAYS, TICKS_PER_HOUR } from "@/lib/constants";
-import { rankingScore } from "@/lib/engine";
 import { storeMode } from "@/lib/server/store";
 import { getWorld } from "@/lib/server/world";
 import { accountStoreMode } from "@/lib/server/accounts";
 import { adminBackfillStorage, adminCloseAge, adminForceTicks, adminSeed, adminSeedWar } from "./actions";
+import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const TICK_MINUTES = 60 / TICKS_PER_HOUR;
 
 function ago(ms: number): string {
@@ -51,7 +51,8 @@ export default async function AdminOverview({
 }) {
   const { err, ok } = await searchParams;
   const world = await getWorld();
-  const players = Object.values(world.players).sort((a, b) => rankingScore(b) - rankingScore(a));
+  const scores = ladderScores(world);
+  const players = Object.values(world.players).sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
 
   // Tick lateness is the single most important signal here: the world only
   // advances when the heartbeat fires, so if it has stopped, nothing else on
@@ -207,7 +208,7 @@ export default async function AdminOverview({
         <p className="flat-hint">
           Tops the roster up to a dozen empires across all six races, then runs raids, castle
           attacks, bombards, revenges and a full covert campaign — every order through the real
-          command pipeline, so the battle reports and the intelligence desk fill with genuine data.
+          command pipeline, so the battle reports and the scout and spy reports fill with genuine data.
           Reports are backdated across the {COVERT_LOG_DAYS}-day window so the ages spread out.
           Safe to run more than once; it adds to what is there.
         </p>

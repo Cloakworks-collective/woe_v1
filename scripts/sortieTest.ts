@@ -24,7 +24,6 @@ import {
   LINE_HOLD,
   MAX_FIELD_LEVEL,
   MERCENARIES,
-  SIEGE_GEAR,
   SORTIE,
 } from "../lib/constants";
 import { resolveBattle, type Player } from "../lib/engine";

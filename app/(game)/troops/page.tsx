@@ -1,12 +1,15 @@
+import Link from "next/link";
 
 import { BareBadge } from "@/components/BareBadge";
 import { Btn } from "@/components/Btn";
+import { AttackOrders } from "@/components/AttackOrders";
+import { BattlementOrders } from "@/components/BattlementOrders";
 import { StandingOrder } from "@/components/StandingOrder";
 import { TiredArt } from "@/components/TiredArt";
 import { CmdForm } from "@/components/CmdForm";
 import { CountInput } from "@/components/CountInput";
 import { Meter } from "@/components/Meter";
-import { ReqTip, type Req } from "@/components/CostTip";
+import { ReqTip, resReqs, type Req } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
@@ -18,12 +21,9 @@ import {
   ACTION_INFO,
   EXPERIENCE,
   MERCENARIES,
-  SIEGE_STANCE,
-  CATAPULT_ORDERS,
-  FIRE_POT_ORDERS,
-  PARAPET,
-  PARAPET_ORDERS,
-  TREBUCHET_ORDERS,
+  SCATTERING,
+  SALLY_ORDERS,
+  SCOUT_ORDERS,
   SORTIE,
   STAMINA,
   TIER_INFO,
@@ -31,6 +31,7 @@ import {
   TROOPS_PER_MUSTER_HALL,
   UNIT_GUIDE,
   UNIT_INFO,
+  TICKS_PER_HOUR,
 } from "@/lib/constants";
 import {
   bareTiers,
@@ -45,6 +46,9 @@ import {
   restAffordablePoints,
   restFoodCost,
   trainingCost,
+  recruitsOf,
+  nextGraduationTick,
+  veteransOf,
   safeDischargeCount,
   troopTotal,
   wonderDiscount,
@@ -54,7 +58,7 @@ import {
   purseGold,
   purseRes,
   veterancyBonus,
-  siegeDelivery,
+  engineerCap,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 
@@ -97,23 +101,6 @@ function CostBits({ cost, mult = 1 }: { cost: Cost; mult?: number }) {
   );
 }
 
-// Resource requirement rows (icon + need vs have) for a hover cost table.
-function resReqs(cost: Cost, have: Cost): Req[] {
-  const order: [ResKind, string][] = [
-    ["wood", "Wood"],
-    ["stone", "Stone"],
-    ["ore", "Ore"],
-    ["gold", "Gold"],
-  ];
-  return order
-    .filter(([k]) => (cost[k as keyof Cost] ?? 0) > 0)
-    .map(([k, label]) => ({
-      icon: <ResIcon kind={k} size={16} />,
-      label,
-      need: cost[k as keyof Cost],
-      have: have[k as keyof Cost],
-    }));
-}
 const PEASANT_ROW = (need: number, have: number): Req => ({
   icon: <span className="costtip-ico">👥</span>,
   label: "Idle peasant",
@@ -139,7 +126,6 @@ export default async function TroopsPage({
   // The siege standing order, and the share it actually buys. Read from the
   // engine's own delivery gate rather than a hardcoded 20%, so Siegecraft moves
   // the copy the moment it moves the number.
-  const siegeShare = siegeDelivery(p, "siege");
 
   // Beds, straight from the engine. The page used to compute this itself as
   // `level × 10 − military`, which ignored the sellswords quartered in the same
@@ -150,6 +136,10 @@ export default async function TroopsPage({
   const quartered = military(p) + mercTotal(p.army.mercenaries);
   const housingFree = level(p, "hearthstead") * 10 - civilians(p);
   const safeDischarge = safeDischargeCount(p);
+  // Recruits: regulars in their first day, who get no veterancy yet.
+  const recruits = recruitsOf(p.army);
+  const graduation = nextGraduationTick(p.army);
+  const recruitHours = graduation ? Math.max(1, Math.ceil((graduation - world.meta.tickNumber) / TICKS_PER_HOUR)) : 0;
   const foundry = level(p, "war_foundry");
   // Loose AND vaulted: `pay` spends the loose pile first and takes the rest
   // from the store, so a check against loose alone blocks purchases the engine
@@ -372,6 +362,15 @@ export default async function TroopsPage({
                       <span className="cost-tier">{t}</span>
                       <span className="cost-have">
                         <b>{fmt(p.army[key][t])}</b>
+                        {recruitsOf(p.army, type, t) > 0 && (
+                          <small
+                            title={`${fmt(recruitsOf(p.army, type, t))} of these are recruits: trained under ${EXPERIENCE.RECRUIT_HOURS} hours ago, with no veterancy bonus yet.`}
+                            style={{ color: "var(--ink-soft)" }}
+                          >
+                            {" "}
+                            ({fmt(recruitsOf(p.army, type, t))} new)
+                          </small>
+                        )}
                         <span className="host-slash">/</span>
                         <b className="host-merc">{fmt(p.army.mercenaries[key][t])}</b>
                       </span>
@@ -444,7 +443,7 @@ export default async function TroopsPage({
                     <span className={`tier-only tier-only-${t}`} key={t}>
                       <ReqTip
                         heading={`Hire ${t} ${label.toLowerCase()} sellswords`}
-                        body="Rent hired blades at the tier picked above — gold only, no peasants, no training time. They die before your own regulars OF THE SAME RANK, earn no veterancy, and count for nothing on the ladder. Hire at the rank you actually want screened: a light blade does nothing for a heavy soldier."
+                        body="Rent hired blades at the tier picked above — gold only, no peasants, no training time. They die before your own regulars OF THE SAME RANK, earn no veterancy, and count at half a regular on the ladder. Hire at the rank you actually want screened: a light blade does nothing for a heavy soldier."
                         rows={[
                           { icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: mercAsk(type, t), have: have.gold },
                           { icon: <span className="costtip-ico">🗡</span>, label: "Room under the cap", need: 1, have: mercRoom(type) },
@@ -474,9 +473,9 @@ export default async function TroopsPage({
                   ))}
                   <ReqTip
                     heading={`Discharge ${label}`}
-                    body="Send these soldiers home to the idle-peasant pool. Their gear is lost — retraining them costs full price again."
+                    body={`Send these soldiers home to the idle-peasant pool. Their gear is lost, and retraining them costs full price again. The newest recruits go first and take no experience with them. Veterans take half their share of your experience: send home a tenth of your veterans and you lose a twentieth of it.`}
                     rows={[{ icon: <span className="costtip-ico">🛏</span>, label: "Empty Hearthstead beds", need: 1, have: Math.max(0, housingFree) }]}
-                    note={`They only leave if a bed stands empty and the 30% guard line holds — ${safeDischarge} safe to discharge now.`}
+                    note={`They only leave if a bed stands empty and the ${Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line holds — ${safeDischarge} safe to discharge now.`}
                   >
                     <Btn
                       name="__cmd"
@@ -570,10 +569,15 @@ export default async function TroopsPage({
                 <CountInput
                   ariaLabel="Engineers to train"
                   size={3}
-                  max={Math.min(p.idlePeasants, musterFree, Math.floor(have.gold / (TRAINING_COSTS.siegeEngineer.gold || 1)))}
+                  max={Math.min(p.idlePeasants, musterFree, Math.max(0, engineerCap(p) - p.army.siegeEngineers), Math.floor(have.gold / (TRAINING_COSTS.siegeEngineer.gold || 1)))}
                 />
                 {(() => {
-                  const canEng = foundry >= 1 && p.idlePeasants >= 1 && musterFree >= 1 && canAfford(TRAINING_COSTS.siegeEngineer);
+                  // The same ceiling the server enforces: one crew of your own for
+                  // every so many regulars (ENGINEER_CAP).
+                  const crewRoom = engineerCap(p) - p.army.siegeEngineers;
+                  const canEng =
+                    foundry >= 1 && p.idlePeasants >= 1 && musterFree >= 1 && crewRoom >= 1 &&
+                    canAfford(TRAINING_COSTS.siegeEngineer);
                   return (
                     <ReqTip
                       heading="Recruit Siege Engineers"
@@ -593,7 +597,9 @@ export default async function TroopsPage({
                               ? "No idle peasants to recruit."
                               : musterFree < 1
                                 ? "No free Muster Hall bed."
-                                : "Not enough gold for even one engineer."
+                                : crewRoom < 1
+                                  ? `Your army carries ${engineerCap(p).toLocaleString("en-US")} crews of your own at most. Raise more troops, or hire crews.`
+                                  : "Not enough gold for even one engineer."
                       }
                     >
                       <Btn className={canEng ? "btn" : "btn btn-no"} disabled={!canEng}>
@@ -638,6 +644,29 @@ export default async function TroopsPage({
                   );
                 })()}
               </CmdForm>
+              {/* Send your own crews home. The same two conditions as a soldier:
+                  an empty Hearthstead bed, and the guard line still holding. */}
+              <CmdForm name="dischargeEngineers" path="/troops">
+                <CountInput ariaLabel="Engineers to discharge" size={3} max={p.army.siegeEngineers} />
+                <ReqTip
+                  heading="Discharge engineers"
+                  body="Send your own engineers home to the idle-peasant pool. Their training is lost — raising them again costs full price."
+                  rows={[
+                    { icon: <span className="costtip-ico">🛠</span>, label: "Engineers of your own", need: 1, have: p.army.siegeEngineers },
+                    { icon: <span className="costtip-ico">🛏</span>, label: "Empty Hearthstead beds", need: 1, have: Math.max(0, housingFree) },
+                  ]}
+                  note={`They only leave if a bed stands empty and the ${Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line holds.`}
+                  disabledReason={p.army.siegeEngineers < 1 ? "You have no engineers of your own." : undefined}
+                >
+                  <Btn
+                    className="btn btn-recall"
+                    disabled={p.army.siegeEngineers < 1}
+                    confirmText="Discharge these engineers? Their training is lost — raising them again costs full price."
+                  >
+                    Discharge
+                  </Btn>
+                </ReqTip>
+              </CmdForm>
               <CmdForm name="dismissMercs" path="/troops">
                 <input type="hidden" name="type" value="engineer" />
                 <input type="hidden" name="tier" value="light" />
@@ -676,7 +705,7 @@ export default async function TroopsPage({
         </div>
 
         <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 10, marginBottom: 0 }}>
-          Hired <b>knives and rangers</b> are mustered at{" "}
+          Hired <b>spies and scouts</b> are mustered at{" "}
           <a href="/train#shadows">Workers &amp; Levy</a>, on the same cards that train your own —
           they cost no population and no barracks bed, so they never belonged in the barracks.
           {discount > 0 && (
@@ -800,11 +829,16 @@ export default async function TroopsPage({
               </li>
               <li>
                 <b>+{EXPERIENCE.PER_CASUALTY}</b> an enemy casualty, and{" "}
-                <b>+{EXPERIENCE.ATTACKER_PER_REGULAR}</b> more per regular if you were the attacker.
+                <b>+{EXPERIENCE.ATTACKER_PER_VETERAN}</b> more per veteran regular if you were the
+                attacker.
               </li>
               <li>
-                <b>−{EXPERIENCE.PER_REGULAR_LOST}</b> for every regular of your own who falls.
-                Veterancy dies with the veterans.
+                Experience lives in your veterans: lose a tenth of them and a tenth of it goes with
+                them. Sending veterans home costs half that share.
+              </li>
+              <li>
+                A regular is a <b>recruit</b> for his first {EXPERIENCE.RECRUIT_HOURS} hours: no
+                bonus, and nothing lost if he falls or is sent home.
               </li>
               <li>
                 Punching up pays <b>double or treble</b>; massacring somebody far beneath you takes
@@ -812,6 +846,15 @@ export default async function TroopsPage({
               </li>
               <li>Sellswords earn none and cost none.</li>
             </ul>
+            <p className="condition-fig">
+              <b>{fmt(veteransOf(p.army))}</b> veterans
+              {recruits > 0 && (
+                <>
+                  {" "}
+                  · <b>{fmt(recruits)}</b> recruits with no bonus yet, the next come of age in {recruitHours}h
+                </>
+              )}
+            </p>
             <p className="condition-fig">
               <b>{fmt(p.army.experiencePoints)}</b> points ·{" "}
               {fmt(
@@ -836,7 +879,7 @@ export default async function TroopsPage({
             <p className="condition-fig">
               <b>{fmt(musterFree)}</b> bed{musterFree === 1 ? "" : "s"} free ·{" "}
               <b>{fmt(safeDischarge)}</b> safe to discharge (capped by {fmt(Math.max(0, housingFree))}{" "}
-              empty Hearthstead bed{housingFree === 1 ? "" : "s"} and the 30% guard line) ·{" "}
+              empty Hearthstead bed{housingFree === 1 ? "" : "s"} and the {Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line) ·{" "}
               <a href="/guide#regulars">📜 saving &amp; killing regulars</a>
             </p>
           </div>
@@ -853,6 +896,17 @@ export default async function TroopsPage({
         info="Doctrine your captains follow without being asked, so a battle fought while you are asleep is still fought your way. Set them once and they hold until you change them."
         guide="/guide#battle"
       >
+        <div className="battlement-group-head">
+          <span className="battlement-group-name">When you attack</span>
+          <span className="battlement-group-does">Four orders your army carries to someone else&rsquo;s wall.</span>
+        </div>
+        <ul className="orders">
+          <AttackOrders p={p} path="/troops#strategy" />
+        </ul>
+        <div className="battlement-group-head" style={{ marginTop: 16 }}>
+          <span className="battlement-group-name">When you are attacked</span>
+          <span className="battlement-group-does">Five orders your garrison follows on your own wall.</span>
+        </div>
         <ul className="orders">
           <li className="order">
             <div className="order-head">
@@ -902,71 +956,40 @@ export default async function TroopsPage({
           </li>
 
           <StandingOrder
-            icon="🎯"
-            title="Where the trebuchets aim — when you besiege"
+            icon="🗡"
+            title="What the sally goes for"
             why={
               <>
-                Trebuchets can only spend their fire once. <b>Balanced</b> sends{" "}
-                {Math.round(siegeShare * 100)}% at their Battlements and the rest at the wall — or
-                the town, once the wall is breached. <b>Duel</b> lays every engine on the
-                Battlements: your accuracy there rises by half, to{" "}
-                {Math.round(Math.min(1, siegeShare * (1 + SIEGE_STANCE.COUNTER_FOCUS_BONUS)) * 100)}%,
-                and nothing reaches the masonry until they are silent. They keep their emplacement
-                edge either way. The same order governs a bombard, a castle attack and a revenge.
+                Only riders who get past the besieger&rsquo;s cavalry and footmen reach the rear.
+                This says what they do there. Wrecked engines and dead engineers cripple the next
+                siege; dead archers thin the army itself.
               </>
             }
-            command="setSiegeStance"
-            field="stance"
-            path="/troops#strategy"
-            current={p.army.siegeStance ?? "balanced"}
-            options={TREBUCHET_ORDERS}
-          />
-          <StandingOrder
-            icon="🏰"
-            title="Where the Tower Catapults aim — when you are besieged"
-            why={
-              <>
-                Their fire is shared across the besieger&rsquo;s trebuchets, ballistae and siege
-                towers; a target that is beaten or absent hands its share to the others.
-              </>
-            }
-            command="setCatapultOrder"
+            command="setSallyOrder"
             field="order"
             path="/troops#strategy"
-            current={p.army.catapultOrder ?? "duel"}
-            options={CATAPULT_ORDERS}
+            current={p.army.sallyOrder ?? "both"}
+            options={SALLY_ORDERS}
+            held={p.army.sortieEnabled ? undefined : "Gates shut"}
           />
+          <BattlementOrders p={p} path="/troops#strategy" />
           <StandingOrder
-            icon="🔥"
-            title="What the Fire Pots are thrown at"
+            icon="👁"
+            title="What your scouts guard"
             why={
               <>
-                Ten pots burn one siege tower or one ram, and every pot thrown is spent. Buy and
-                stock them in <a href="/siege?tab=defense">The Battlements</a>.
+                Your {fmt(p.army.scouts + p.army.mercenaries.scouts)} scouts are always on watch:
+                they make enemy spies need larger parties and lose more people. A focus counts them
+                twice against the missions it names and a fifth less against the rest. An enemy who
+                scouts your standing orders will see this one.{" "}
+                <Link href="/guide#shadows">How the watch works</Link>
               </>
             }
-            command="setFirePotOrder"
+            command="setScoutOrder"
             field="order"
             path="/troops#strategy"
-            current={p.army.firePotOrder ?? "towers"}
-            options={FIRE_POT_ORDERS}
-          />
-          <StandingOrder
-            icon="🧱"
-            title="Which job on the parapet is manned first"
-            why={
-              <>
-                Fire Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry —
-                one to a pot or a rock, {PARAPET.HANDS.boiling_oil} to a cauldron,{" "}
-                {PARAPET.HANDS.forkpoles} to a pole. A thin garrison mans them in
-                this order until it runs out of hands.
-              </>
-            }
-            command="setParapetOrder"
-            field="order"
-            path="/troops#strategy"
-            current={p.army.parapetOrder ?? "towers"}
-            options={PARAPET_ORDERS}
+            current={p.army.scoutOrder ?? "balanced"}
+            options={SCOUT_ORDERS}
           />
         </ul>
       </Panel>

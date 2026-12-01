@@ -31,8 +31,8 @@ function prepare(p: Player): void {
   p.army.stamina = 100;
   p.army.spies = Math.max(p.army.spies, 80);
   p.army.scouts = Math.max(p.army.scouts, 80);
-  p.buildings.shadow_guild = Math.max(p.buildings.shadow_guild ?? 0, 5);
-  p.buildings.rangers_lodge = Math.max(p.buildings.rangers_lodge ?? 0, 5);
+  p.buildings.shadow_guild = 10;
+  p.buildings.rangers_lodge = 10;
   p.buildings.war_foundry = Math.max(p.buildings.war_foundry ?? 0, 6);
   p.army.siegeEngineers = Math.max(p.army.siegeEngineers, 60);
   p.army.siegeGear = { ...p.army.siegeGear, rams: 8, ballistae: 5, trebuchets: 10, ladders: 8 };
@@ -161,35 +161,33 @@ async function main() {
     }
 
     // ── The shadow war ────────────────────────────────────────────────────
-    const SCOUT_OPS = ["survey_coffers", "map_walls", "map_army", "map_siege", "map_research"];
+    const SCOUT_OPS = ["survey_resources", "survey_gold", "map_buildings", "map_population", "map_army", "map_veterancy", "map_research", "map_siege", "map_defences", "map_orders"];
     const SPY_OPS = [
-      "torch_stores", "steal_resources", "sabotage_siege",
-      "sabotage_walls", "incite_unrest", "sow_doubt", "steal_research",
+      "torch_stores", "steal_resources", "steal_gold", "sabotage_walls", "sabotage_siege",
+      "sabotage_battlements", "incite_unrest", "sow_doubt", "assassinate_scouts", "steal_research",
     ];
-    // Agents are SPENT by interception, and the script sends more missions than
-    // a realm carries knives. Top the corps up so the later ops in the list are
-    // not silently refused for want of bodies.
+    // Spies are spent when caught, and the script sends more missions than a
+    // realm carries. Top the corps up so the later ones are not refused for
+    // want of bodies.
     const topUp = world.players[viewer.id];
     topUp.army.spies = 200;
     topUp.army.scouts = 200;
-    topUp.spyTurnsAvailable = 200;
+    topUp.spyTurnsAvailable = 2000; // a seeded campaign, not a day's budget
 
     // Every scout op against the peer, so one rival has a full dossier.
-    SCOUT_OPS.forEach((op) => run(viewer.id, "covert", { targetId: peer!.id, op, agents: 10 }));
+    SCOUT_OPS.forEach((op) => run(viewer.id, "covert", { targetId: peer!.id, op, agents: 20, turns: 60 }));
     // And spread across the rest, so the target filter has work to do.
-    SCOUT_OPS.forEach((op, i) => run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 8 }));
-    // Knives go in FORCE now. A guild master refuses an order whose nominal
-    // odds reach REFUSAL_RATE, which puts a floor of roughly `their watch /
-    // 2.25` on a quiet operation — a dozen agents against a hundred rangers is
-    // not a raid, it is a funeral, and they say so.
-    SPY_OPS.forEach((op, i) => run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 90 + i }));
-    SPY_OPS.slice(0, 3).forEach((op) => run(viewer.id, "covert", { targetId: peer!.id, op, agents: 110 }));
-    // Shadows sent at them, so their rangers have something to show.
+    SCOUT_OPS.forEach((op, i) => run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 8, turns: 12 }));
+    // Full-strength parties, on the least turns each mission asks (half a
+    // turn per spy per level).
+    SPY_OPS.forEach((op, i) => run(viewer.id, "covert", { targetId: pick(i).id, op, agents: 40, turns: 20 * (i + 1) }));
+    SPY_OPS.slice(0, 3).forEach((op, i) => run(viewer.id, "covert", { targetId: peer!.id, op, agents: 60, turns: 90 * (i + 1) }));
+    // Spies sent at them, so their watch has reports of its own.
     for (let i = 0; i < 3; i++) {
       const raider = world.players[pick(i).id];
       raider.army.spies = Math.max(raider.army.spies, 150);
       raider.spyTurnsAvailable = 200;
-      run(pick(i).id, "covert", { targetId: viewer.id, op: "torch_stores", agents: 120 });
+      run(pick(i).id, "covert", { targetId: viewer.id, op: SPY_OPS[i * 2], agents: 40, turns: 20 * (i * 2 + 1) });
     }
 
     // ── Spread the timestamps ─────────────────────────────────────────────

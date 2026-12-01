@@ -100,7 +100,7 @@ export function RankingCalculator() {
       bullets?: string[];
       guide?: string;
     }[] = [
-      { label: "People (civilians + scouts)", value: without({ peasants: 0, scouts: 0 }) },
+      { label: "People (civilians, spies & scouts)", value: without({ peasants: 0, scouts: 0, spies: 0 }) },
       {
         label: "Regulars",
         value: without({ footmen: [0, 0, 0], archers: [0, 0, 0], cavalry: [0, 0, 0] }),
@@ -210,7 +210,7 @@ export function RankingCalculator() {
         </table>
         <p className="calc-hint">
           <b>Not counted at all:</b> offensive siege gear, ammunition, gold and resources, civilian
-          buildings, the three shadow research fields.{" "}
+          buildings, the unranked research fields.{" "}
           <Info tip="Your siege train is the most valuable thing a rival could learn about you, so the ladder never publishes it — that is what a scout is for." />
         </p>
       </Panel>
@@ -218,9 +218,9 @@ export function RankingCalculator() {
       <Panel
         title="Race on the ladder"
         info={
-          "Race reaches exactly three things, and all three are ones a besieger can SEE from outside the gate: your regulars, your manned Tower Catapults and Springalds, your Hoardings, and your walls. " +
+          "Race reaches four things, and all of them are ones a besieger can SEE from outside the gate: your regulars, your manned Tower Catapults and Springalds, your Hoardings, and your walls. " +
           "It is folded in because race is public on every profile — a rival can already read it, so counting it reveals nothing while stopping the ladder from pretending a Dwarf shield wall and a Gnoll one are the same wall. " +
-          "What race cannot reach: scouts and sellswords score flat, and veterancy and research are scored separately and never folded into unit power — so the ladder still never says how sharp your army is. " +
+          "What race cannot reach: spies, scouts and sellswords score flat, and research is scored separately. Veterancy has no line of its own; it only makes your regulars worth more. " +
           "Rank tells a rival whether you are worth their turns; only a scout tells them how to attack you."
         }
       >

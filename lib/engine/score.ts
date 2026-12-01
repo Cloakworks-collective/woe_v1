@@ -7,7 +7,7 @@
 //     rank tells you WHETHER a target is worth your turns.
 //     a scout tells you HOW to attack them.
 //
-// That is the whole design. It is why Map the Army and Map the Siege Train are
+// That is the whole design. It is why Map Army and Map Attacking Siege are
 // worth paying spy turns for, and it is why what is EXCLUDED below matters as
 // much as what is included.
 //
@@ -90,7 +90,11 @@ export interface ScorePart {
  * housing, civilian buildings, your siege train and your spies are all excluded
  * on purpose, and the UI says so.
  */
-export function rankingBreakdown(p: Player): ScorePart[] {
+export function rankingBreakdown(p: Player, told = true): ScorePart[] {
+  // The sentences are for the tooltip. The ladder, the crown and every tick
+  // want only the points, for every empire at once — so they are not written
+  // unless somebody is going to read them.
+  const say = (line: () => string) => (told ? line() : "");
   const a = p.army;
   const race = RACES[p.race] ?? RACES.human;
   if (!a) return [];
@@ -102,14 +106,14 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   parts.push({
     label: "Civilians",
     points: civs * SCORE.PER_CIVILIAN,
-    detail: `${civs.toLocaleString("en-US")} peasants & workers`,
+    detail: say(() => `${civs.toLocaleString("en-US")} peasants & workers`),
   });
   const agents = n(a.spies) + n(a.scouts);
   const hiredAgents = n(a.mercenaries?.spies) + n(a.mercenaries?.scouts);
   parts.push({
     label: "Spies & scouts",
     points: agents * SCORE.PER_AGENT + hiredAgents * SCORE.PER_MERC_AGENT,
-    detail: `${agents.toLocaleString("en-US")} of your own, ${hiredAgents.toLocaleString("en-US")} hired`,
+    detail: say(() => `${agents.toLocaleString("en-US")} of your own, ${hiredAgents.toLocaleString("en-US")} hired`),
   });
 
   // The battle line — yours and the hired. Sellswords count: they hold a wall
@@ -139,15 +143,14 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   parts.push({
     label: "Battle line",
     points: line * SCORE.PER_POWER_POINT,
-    detail:
-      vet > 1
+    detail: say(() => vet > 1
         ? `${Math.round(line).toLocaleString("en-US")} power — tier, race, and +${((vet - 1) * 100).toFixed(1)}% veterancy`
-        : `${Math.round(line).toLocaleString("en-US")} power, tier & race counted`,
+        : `${Math.round(line).toLocaleString("en-US")} power, tier & race counted`),
   });
   parts.push({
     label: "Sellswords",
     points: hired * SCORE.PER_POWER_POINT * SCORE.MERC_POWER_FACTOR,
-    detail: `${Math.round(hired).toLocaleString("en-US")} power at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% — hired blades bring arms, not blood`,
+    detail: say(() => `${Math.round(hired).toLocaleString("en-US")} power at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% — hired blades bring arms, not blood`),
   });
 
   // Engineers are why a bombardier is not invisible: the corps is dual-use, so
@@ -158,7 +161,7 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   parts.push({
     label: "Engineers",
     points: ownEngineers * SCORE.PER_ENGINEER + hiredEngineers * SCORE.PER_MERC_ENGINEER,
-    detail: `${ownEngineers.toLocaleString("en-US")} of your own, ${hiredEngineers.toLocaleString("en-US")} hired — the siege train itself is never shown`,
+    detail: say(() => `${ownEngineers.toLocaleString("en-US")} of your own, ${hiredEngineers.toLocaleString("en-US")} hired — the siege train itself is never shown`),
   });
 
   // The Battlements score; the siege train does not. Two things count: the
@@ -180,7 +183,7 @@ export function rankingBreakdown(p: Player): ScorePart[] {
     label: "Battlements",
     points:
       (counterPower * SCORE.PER_POWER_POINT * SCORE.COUNTER_POWER_FACTOR + hoardings * SCORE.PER_HOARDING) * race.siege,
-    detail: `${crewedCount.toLocaleString("en-US")} manned Wall Engines, ${hoardings.toLocaleString("en-US")} Hoardings — unmanned engines and ammunition score nothing`,
+    detail: say(() => `${crewedCount.toLocaleString("en-US")} manned Wall Engines, ${hoardings.toLocaleString("en-US")} Hoardings — unmanned engines and ammunition score nothing`),
   });
 
   // Walls — quadratic in level, scaled by integrity, race, and the GARRISON.
@@ -191,10 +194,9 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   parts.push({
     label: "Walls",
     points: wallsScoreAtLevel(wallLvl) * n(p.wallIntegrity) * race.walls * manned,
-    detail:
-      wallLvl > 0
+    detail: say(() => wallLvl > 0
         ? `level ${wallLvl}, ${Math.round(n(p.wallIntegrity) * 100)}% sound, ${Math.round(manned * 100)}% manned — an empty Citadel is masonry`
-        : "no walls raised",
+        : "no walls raised"),
   });
 
   // (No veterancy line. It is folded into the Battle line above, because what
@@ -206,14 +208,14 @@ export function rankingBreakdown(p: Player): ScorePart[] {
   parts.push({
     label: "Research",
     points: ranked * SCORE.PER_RESEARCH_LEVEL,
-    detail: `${ranked} ranked levels — Tradecraft, Pathfinding & the trade fields are hidden`,
+    detail: say(() => `${ranked} ranked levels — Tradecraft, Pathfinding & the trade fields are hidden`),
   });
 
   return parts;
 }
 
 export function rankingScore(p: Player): number {
-  const score = rankingBreakdown(p).reduce((sum, part) => sum + part.points, 0);
+  const score = rankingBreakdown(p, false).reduce((sum, part) => sum + part.points, 0);
   // Civilian buildings, housing and liquid wealth are NOT counted. Ranking is
   // what you can put in the field, not how comfortable your town is.
   return Number.isFinite(score) ? Math.round(score) : 0;

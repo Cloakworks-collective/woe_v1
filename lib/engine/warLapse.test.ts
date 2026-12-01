@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TICKS_PER_HOUR, WAR } from "../constants";
-import { declareWar, lapseStaleWar, recordWarKills } from "./clanOps";
+import { declareWar, lapseStaleWar, recordWarKills } from "./clanPolitics";
 import { newClan } from "./clanOps";
 import { newEmpire } from "./newEmpire";
 import type { Clan } from "./types";
@@ -14,7 +14,7 @@ function pair(): { a: Clan; b: Clan } {
   return { a: d.clan, b: d.target };
 }
 
-describe("a war nobody fights lapses", () => {
+describe("a war nobody fights ends in peace", () => {
   it("holds while the quiet is shorter than the stale window", () => {
     const { a, b } = pair();
     const r = lapseStaleWar(a, b, 1000 + STALE - 1);
@@ -27,7 +27,6 @@ describe("a war nobody fights lapses", () => {
     const r = lapseStaleWar(a, b, 1000 + STALE);
 
     expect(r.lapsed).toBe(true);
-    expect(r.winner).toBeUndefined();
     expect(r.a.wars).toHaveLength(0);
     expect(r.b.wars).toHaveLength(0);
     // Nothing on either record, and no truce to serve.
@@ -36,36 +35,35 @@ describe("a war nobody fights lapses", () => {
     expect(r.b.clockFrozenUntilTick).toBeUndefined();
   });
 
-  it("ends with no winner when the tally is dead even", () => {
+  it("ends with no winner even when one side is far ahead: nothing on either record, no frozen clocks", () => {
     let { a, b } = pair();
-    ({ ours: a, theirs: b } = recordWarKills(a, b, 40, 40, 1100));
+    ({ ours: a, theirs: b } = recordWarKills(a, b, WAR.NET_REGULAR_KILLS_TO_WIN - 1, 1100));
     const r = lapseStaleWar(a, b, 1100 + STALE);
     expect(r.lapsed).toBe(true);
-    expect(r.winner).toBeUndefined();
-    expect(r.a.warRecord.wins).toBe(0);
+    expect(r.a.warRecord).toEqual({ wins: 0, losses: 0 });
+    expect(r.b.warRecord).toEqual({ wins: 0, losses: 0 });
+    expect(r.b.clockFrozenUntilTick).toBeUndefined();
+    expect(r.a.reparations).toBeUndefined();
+    // Even a war nobody won shuts the same two doors behind it.
+    expect(r.a.noWarUntilTick.b).toBe(1100 + STALE + WAR.NO_REDECLARE_HOURS * TICKS_PER_HOUR);
+    expect(r.a.noAllianceUntilTick!.b).toBeGreaterThan(r.a.noWarUntilTick.b);
   });
 
-  it("awards the record to whoever led on net kills", () => {
-    let { a, b } = pair();
-    ({ ours: a, theirs: b } = recordWarKills(a, b, 60, 10, 1100)); // a is +50
-    const at = 1100 + STALE;
-    const r = lapseStaleWar(a, b, at);
-
-    expect(r.lapsed).toBe(true);
-    expect(r.winner).toBe("a");
-    expect(r.a.warRecord).toEqual({ wins: 1, losses: 0 });
-    expect(r.b.warRecord).toEqual({ wins: 0, losses: 1 });
-    // The loser serves the usual truce and frozen clocks…
-    expect(r.b.clockFrozenUntilTick).toBe(at + WAR.TRUCE_HOURS * TICKS_PER_HOUR);
-    expect(r.a.truceWithUntilTick.b).toBe(at + WAR.TRUCE_HOURS * TICKS_PER_HOUR);
-    // …but a lapsed war pays no tribute — that is a decisive victory's prize.
-    expect(r.b.tribute).toBeUndefined();
+  it("a truce, agreed or running, is not quiet of that kind", () => {
+    const { a, b } = pair();
+    for (const state of ["queued", "on"] as const) {
+      for (const c of [a, b]) c.wars[0].truce = { state, byClanId: "a", atTick: 1000 };
+      expect(lapseStaleWar(a, b, 1000 + STALE * 3).lapsed).toBe(false);
+    }
+    // An offer nobody has answered stops nothing.
+    for (const c of [a, b]) c.wars[0].truce = { state: "offered", byClanId: "a", atTick: 1000 };
+    expect(lapseStaleWar(a, b, 1000 + STALE).lapsed).toBe(true);
   });
 
   it("fresh blood restarts the clock", () => {
     let { a, b } = pair();
     const late = 1000 + STALE - 10;
-    ({ ours: a, theirs: b } = recordWarKills(a, b, 5, 0, late));
+    ({ ours: a, theirs: b } = recordWarKills(a, b, 5, late));
     // The declaration is now ancient, but the fighting is recent.
     expect(lapseStaleWar(a, b, 1000 + STALE + 5).lapsed).toBe(false);
     expect(lapseStaleWar(a, b, late + STALE).lapsed).toBe(true);

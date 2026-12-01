@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ARMY_FLOORS, HOLD_CLOCKS } from "@/lib/constants";
+import { fmt } from "@/lib/format";
 
 const MS_PER_HOUR = 3_600_000;
 const POLL_MS = 5_000;
@@ -26,8 +27,6 @@ interface Snapshot {
   ladder: { id: string; name: string; race: string; score: number; pop: number; clanId?: string }[];
   crown: { overlord: CrownHold; clan: CrownHold; winner?: { kind: string; name: string } };
 }
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 function Clock({ heldMs, targetHours }: { heldMs: number; targetHours: number }) {
   const heldHours = heldMs / MS_PER_HOUR;

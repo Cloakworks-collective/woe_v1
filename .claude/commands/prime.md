@@ -10,8 +10,8 @@ Prime yourself on the War of Empires project. Read, in order:
    - `spec/overview.md` — game concept, races, core loop, attack modes, winning
    - `spec/architecture.md` — server/client architecture, data model, protocol, open questions
    - `spec/buildings.md` — civilian/military buildings, population model, costs, siege ladder
-   - `spec/economy.md` — taxes, production, mercenary upkeep
-   - `spec/research.md` — the Collegium's 10 fields × 5 levels
+   - `spec/economy.md` — taxes, production, mercenaries
+   - `spec/research.md` — the Collegium's 16 fields × 5 levels
    - `spec/market.md` — the anonymous Grand Bazaar
    - `spec/combat.md` — battle resolution, attack modes, scattering, experience
    - `spec/espionage.md` — spy ops, scout counter-espionage

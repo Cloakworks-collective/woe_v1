@@ -66,6 +66,12 @@ function beatOk(h: { behind: number; lastRunOk: boolean }): boolean {
   return h.lastRunOk && h.behind <= 1;
 }
 
+/** Ticks replayed per commit when catching up (half a game day), and how long
+ *  one beat may spend at it before leaving the rest to the next. */
+const CATCH_UP_CHUNK = 72;
+const CATCH_UP_BUDGET_MS = 40_000;
+export const maxDuration = 60;
+
 export async function GET(req: NextRequest) {
   // Vercel Cron sends its own header; a shared secret covers manual/external
   // callers. Either is fine — replaying this endpoint is harmless by design.
@@ -94,14 +100,27 @@ export async function GET(req: NextRequest) {
   // §14.1: compare-and-swap + retry. An era-closing attack storm has many
   // writers, and the heartbeat must never clobber a concurrently-resolved
   // battle — on a lost CAS it reloads and recomputes what is owed.
+  //
+  // A BACKLOG IS WORKED OFF IN CHUNKS, each saved before the next begins. One
+  // commit for the whole gap meant a long outage could never be recovered: the
+  // replay outran the request, nothing was saved, and every later beat started
+  // the same marathon again. Chunks keep what they finish, hold the world for
+  // seconds instead of minutes, and stop inside the time budget — the next
+  // beat carries on from wherever this one got to.
   let processed = 0;
   let world;
+  const startedAt = Date.now();
   try {
-    const r = await commitWithRetry((w) => {
-      processed = runDueTicks(w);
-      return { result: { world: w }, dirty: processed > 0 };
-    });
-    world = r.world;
+    let ran: number;
+    do {
+      ran = 0;
+      const r = await commitWithRetry((w) => {
+        ran = runDueTicks(w, new Date(), CATCH_UP_CHUNK);
+        return { result: { world: w }, dirty: ran > 0 };
+      });
+      world = r.world;
+      processed += ran;
+    } while (ran === CATCH_UP_CHUNK && Date.now() - startedAt < CATCH_UP_BUDGET_MS);
   } catch (e) {
     // A thrown tick leaves the clock where it was, so the next beat retries the
     // same work. Report it loudly — a silently failing heartbeat looks exactly

@@ -137,12 +137,12 @@ export function recordGiftFeat(
   else f.resourcesGiven += amount;
 }
 
-export function totalLosses(l: UnitLosses): number {
+function totalLosses(l: UnitLosses): number {
   return l.footmen + l.archers + l.cavalry + l.engineers + l.mercenaries;
 }
 
 /** Regular troops only — mercenaries don't count toward war kills (see combat). */
-export function regularLosses(l: UnitLosses): number {
+function regularLosses(l: UnitLosses): number {
   return l.footmen + l.archers + l.cavalry + l.engineers;
 }
 

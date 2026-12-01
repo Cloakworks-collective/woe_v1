@@ -9,7 +9,7 @@
 // the same reason — a measured component can never drift from the function it
 // claims to explain.
 
-import { COUNTER_TYPES, RACES, SCORE, TIER_COST_MULT, TRAINING_COSTS, wallsScoreAtLevel } from "@/lib/constants";
+import { COUNTER_TYPES, RACES, TIER_COST_MULT, TRAINING_COSTS, wallsScoreAtLevel } from "@/lib/constants";
 import type { Race } from "@/lib/constants/races";
 import { EMPTY_ARMY, buildSandboxPlayer, rankingScore, type SandboxArmy } from "@/lib/engine";
 import { buildingCost } from "@/lib/engine";

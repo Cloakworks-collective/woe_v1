@@ -171,7 +171,7 @@ function showStatus(st) {
     `  ${dim("score")} ${bold(white(fmt(emp.score)))} ${dim("· rank")} ${bold(white("#" + emp.rank))} ${dim("· battles")} ${green(emp.battlesWon + "W")}${dim("/")}${red(emp.battlesLost + "L")}`,
   );
   if (emp.starving) console.log(brightRed(bold("  ☠ STARVING — the empire is frozen. Buy food or assign farmers!")));
-  if (emp.surrendered) console.log(yellow("  🏳 Surrendered — tax halved, safe from all but revenge."));
+  if (emp.onVacation ?? emp.surrendered) console.log(yellow("  🏖 Away on vacation — tax halved, production cut, and nothing can touch you."));
   if (emp.shieldedUntilTick) console.log(brightCyan(`  🛡 Newcomer shield until tick ${fmt(emp.shieldedUntilTick)}.`));
   console.log("");
   resourceBar(st);
@@ -254,7 +254,7 @@ function showRankings(data) {
     const race = (RACE_COLOR[e.race] ?? white)(e.race.padEnd(8));
     const flags = [
       e.shielded ? brightCyan("🛡shield") : "",
-      e.surrendered ? yellow("🏳white-flag") : "",
+      (e.onVacation ?? e.surrendered) ? yellow("🏖vacation") : "",
       e.clan ? magenta(`[${e.clan}]`) : "",
     ].filter(Boolean).join(" ");
     const name = e.you ? gold("👑 " + e.name.padEnd(23)) : white(e.name.padEnd(26));
@@ -285,7 +285,7 @@ function showBattle(rep, myId) {
     rep.victor === "none" ? null : (rep.victor === "attacker") === iAmAttacker;
   battleBanner(rep.mode);
   console.log(
-    `  ${red("⚔ " + rep.attackerName)} ${dim("vs")} ${blue("🛡 " + rep.defenderName)} ${dim("· rounds:")} ${rep.rounds}`,
+    `  ${red("⚔ " + rep.attackerName)} ${dim("vs")} ${blue("🛡 " + rep.defenderName)}`,
   );
   console.log("");
   if (win === null) console.log(yellow("   ── engines traded fire; no victor ──"));
@@ -293,9 +293,10 @@ function showBattle(rep, myId) {
   else skullArt();
   console.log("");
   for (const line of rep.log ?? []) {
-    let l = line;
+    // A chronicle beat is { text, … }; older reports stored plain strings.
+    let l = typeof line === "string" ? line : (line?.text ?? "");
+    if (!l) continue;
     if (/breaks|flees|splinters|day is lost/i.test(l)) l = brightRed(l);
-    else if (/^Round \d+:/.test(l)) l = dim(l);
     else if (/Rocks|Fork Poles|Boiling Oil|Hoardings|Tower Catapults?|Springalds?|Fire Pots?|Escalade/i.test(l)) l = yellow(l);
     else if (/Plunder/i.test(l)) l = gold(l);
     else if (/lose /i.test(l)) l = red(l);
@@ -380,7 +381,7 @@ function showProfile(data) {
   console.log(
     `  ${race(e.race)} ${dim("·")} rank ${bold(white("#" + e.rank))} ${dim("·")} score ${bold(white(fmt(e.score)))} ${dim("·")} battles ${green(e.battlesWon + "W")}${dim("/")}${red(e.battlesLost + "L")}${e.clan ? ` ${dim("·")} ${magenta(`[${e.clan}]`)}` : ""}`,
   );
-  if (e.surrendered) console.log(yellow("  🏳 surrendered"));
+  if (e.onVacation ?? e.surrendered) console.log(yellow("  🏖 away on vacation"));
   if (e.shielded) console.log(brightCyan("  🛡 under the newcomer shield"));
   console.log("");
   console.log(head(`The reckoning — ${t.battles} recorded battles`));
@@ -483,10 +484,11 @@ const HELP = `
   ${head("The War")}
   ${bold("rankings")} ${dim("(r)")} ${dim("·")} ${bold("battles [n]")} ${dim("·")} ${bold("profile <who>")}
   ${bold("attack <who> <mode>")}           raid | castle | bombard | revenge
-  ${bold("spy <who> <op> <n> [turns]")}    ops: torch|steal|sabotage|undermine|unrest|doubt|hunt|learn
-  ${bold("scout <who> <op> <n> [turns]")}  ops: coffers|walls|army|siege|research ${dim("(extra turns = preparation)")}
+  ${bold("spy <who> <op> <n> <turns>")}    ops: torch|steal|gold|undermine|siege|battlements|unrest|doubt|hunt|learn ${dim("(3x the least turns = nobody caught)")}
+  ${bold("scout <who> <op> <n> <turns>")}  ops: resources|gold|army|buildings|people|veterancy|research|siege|defences|orders
   ${bold("mercs <arm> [tier] <n>")} ${dim("·")} ${bold("dismiss <arm> [tier] <n>")}   battle line takes a tier; engineer|spy|scout don't
-  ${bold("gear <type> <n>")} ${dim("·")} ${bold("counter <type> <n>")} ${dim("·")} ${bold("mend <type>")} ${dim("·")} ${bold("scrap <type> <n>")}
+  ${bold("gear <type> <n>")} ${dim("·")} ${bold("counter <type> <n>")} ${dim("·")} ${bold("mend <type>")} ${dim("·")} ${bold("scrap <type> <n>")} ${dim("(half back, full repair only)")}
+  ${bold("order <what> <value>")}          standing orders — 'order' alone lists them
 
   ${head("The Coin")}
   ${bold("market")} ${dim("·")} ${bold("buy <res> <n>")} ${dim("·")} ${bold("sell <res> <n> <price>")} ${dim("·")} ${bold("fence <sell|buy> <res> <n>")}
@@ -494,17 +496,36 @@ const HELP = `
   ${bold("token")} ${dim("·")} ${bold("link <token> [url]")} ${dim("·")} ${bold("join")} ${dim("·")} ${bold("quit")} ${dim("(q)")}
 `;
 
-// Short names → the engine's covert op ids. Scouts watch, spies wound; both
-// go through the one cmd:covert entry point with an agent count and optional
-// extra turns (anything above the op's minimum buys preparation).
+// Short names → the engine's covert op ids. Scouts read, spies wound; both go
+// through the one cmd:covert entry point with a mission, an agent count and
+// the spy turns to give them.
 const SCOUT_OPS = {
-  coffers: "survey_coffers", walls: "map_walls", army: "map_army",
-  siege: "map_siege", research: "map_research",
+  resources: "survey_resources", gold: "survey_gold", army: "map_army",
+  buildings: "map_buildings", people: "map_population", veterancy: "map_veterancy",
+  research: "map_research", siege: "map_siege", defences: "map_defences", orders: "map_orders",
 };
 const SPY_OPS = {
-  torch: "torch_stores", steal: "steal_resources", sabotage: "sabotage_siege",
-  undermine: "sabotage_walls", unrest: "incite_unrest", doubt: "sow_doubt",
+  torch: "torch_stores", steal: "steal_resources", gold: "steal_gold",
+  undermine: "sabotage_walls", siege: "sabotage_siege", battlements: "sabotage_battlements",
+  unrest: "incite_unrest", doubt: "sow_doubt",
   hunt: "assassinate_scouts", learn: "steal_research",
+};
+
+// Standing orders: friendly name → [server command, argument, accepted values].
+// A list must name every entry, in the order you want; anything else restores
+// the default.
+const ORDERS = {
+  sally: ["setSortie", "enabled", "on|off"],
+  "sally-target": ["setSallyOrder", "order", "both|engines|archers"],
+  scouts: ["setScoutOrder", "order", "balanced|stores|works|people|research|hunt"],
+  archers: ["setArcherOrder", "order", "stand|fallback"],
+  catapults: ["setCatapultOrder", "order", "duel|troops|wall"],
+  firepots: ["setFirePotOrder", "order", "siege_towers,rams"],
+  "hold-fire": ["setFirePotsHeld", "held", "on|off"],
+  parapet: ["setParapetOrder", "order", "fire_pots,boiling_oil,forkpoles,rocks"],
+  trebuchets: ["setTrebuchetOrder", "order", "counter_engine,springalds,hoardings,wall"],
+  bombard: ["setBombardOrder", "order", "counter_engine,wall,springalds,hoardings"],
+  "town-aim": ["setTownAim", "aim", "random|stores|producers"],
 };
 
 async function dispatch(rl, line) {
@@ -678,23 +699,21 @@ async function dispatch(rl, line) {
       break;
     }
     case "spy": {
-      if (args.length < 3) throw new Error(`spy <empire> <${Object.keys(SPY_OPS).join("|")}> <agents> [turns]`);
+      if (args.length < 4) throw new Error(`spy <empire> <${Object.keys(SPY_OPS).join("|")}> <spies> <turns>`);
       const target = await resolveTarget(args[0]);
       const op = SPY_OPS[args[1]] ?? args[1];
       const res = await cmd("covert", {
-        targetId: target.id, op, agents: Number(args[2]),
-        ...(args[3] ? { turns: Number(args[3]) } : {}),
+        targetId: target.id, op, agents: Number(args[2]), turns: Number(args[3]),
       });
       console.log(brightMagenta(`  🗡 ${res.message}`));
       break;
     }
     case "scout": {
-      if (args.length < 3) throw new Error(`scout <empire> <${Object.keys(SCOUT_OPS).join("|")}> <scouts> [turns]`);
+      if (args.length < 4) throw new Error(`scout <empire> <${Object.keys(SCOUT_OPS).join("|")}> <scouts> <turns>`);
       const target = await resolveTarget(args[0]);
       const op = SCOUT_OPS[args[1]] ?? args[1];
       const res = await cmd("covert", {
-        targetId: target.id, op, agents: Number(args[2]),
-        ...(args[3] ? { turns: Number(args[3]) } : {}),
+        targetId: target.id, op, agents: Number(args[2]), turns: Number(args[3]),
       });
       console.log(brightCyan(`  👁 ${res.message}`));
       break;
@@ -714,7 +733,7 @@ async function dispatch(rl, line) {
     }
     case "mercs": {
       // Battle line takes a tier; specialists (engineer|spy|scout) don't —
-      // `mercs spy 5` hires five hired knives on top of your own caps.
+      // `mercs spy 5` hires five spies on top of your own caps.
       const [type, a1, a2] = args;
       const specialist = ["engineer", "spy", "scout"].includes(type);
       const tier = specialist ? "light" : a1;
@@ -722,7 +741,7 @@ async function dispatch(rl, line) {
       if (!type || !Number.isFinite(n) || (!specialist && !a2))
         throw new Error("mercs <footman|archer|cavalry> <light|medium|heavy> <n> — or mercs <engineer|spy|scout> <n>");
       await cmd("buyMercs", { type, tier, count: n });
-      console.log(magenta(`  💰 ${n} hired ${type}${specialist ? "s" : ` (${tier})`} join (they die first; feed them gold).`));
+      console.log(magenta(`  💰 ${n} hired ${type}${specialist ? "s" : ` (${tier})`} join (they take the blow before your own; no wage is owed).`));
       break;
     }
     case "dismiss": {
@@ -755,9 +774,24 @@ async function dispatch(rl, line) {
       break;
     }
     case "scrap": {
-      if (args.length < 2) throw new Error("scrap <type> <n> — the fence pays half the build cost");
+      if (args.length < 2) throw new Error("scrap <type> <n> — the fence pays half the build cost (only at full repair)");
       await cmd("sellSiege", { type: args[0], count: Number(args[1]) });
       console.log(yellow(`  ⚒ ${args[1]} ${args[0].replace(/_/g, " ")} broken up for salvage.`));
+      break;
+    }
+    case "order": {
+      const spec = ORDERS[(args[0] ?? "").toLowerCase()];
+      if (!spec || !args[1]) {
+        console.log(head("Standing orders — order <what> <value>"));
+        for (const [k, [, , values]] of Object.entries(ORDERS)) console.log(`  ${bold(k.padEnd(13))} ${dim(values)}`);
+        console.log(dim("  Lists are comma-separated and must name every entry, first served first.\n"));
+        break;
+      }
+      const [name, key, values] = spec;
+      const raw = args.slice(1).join("").toLowerCase();
+      const value = values === "on|off" ? String(["on", "true", "yes"].includes(raw)) : raw;
+      await cmd(name, { [key]: value });
+      console.log(yellow(`  📜 Standing order: ${args[0].toLowerCase()} → ${values === "on|off" ? (value === "true" ? "on" : "off") : raw}.`));
       break;
     }
     case "fence": {

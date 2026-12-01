@@ -14,7 +14,7 @@ export type Grant = Partial<Record<"gold" | "food" | "wood" | "stone" | "ore", n
  *  link to the player's current sub-step. */
 type Dyn<T> = T | ((p: Player) => T);
 
-export interface Charge {
+interface Charge {
   id: string;
   title: string;
   why: Dyn<string>;
@@ -50,7 +50,7 @@ function suggestFarmers(p: Player): number {
 /** The ordered charges. Each `done` is a pure predicate over live state; the
  *  why/href/cta may be computed so the counsel names real numbers and points to
  *  the exact next step. */
-export const CHARGES: Charge[] = [
+const CHARGES: Charge[] = [
   {
     id: "grange",
     title: "Build the Grange",

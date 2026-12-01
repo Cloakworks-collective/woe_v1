@@ -12,7 +12,7 @@ type Stamped = { tick: number; at?: string };
  * (`at`); for older events that predate it, falls back to game-time from the
  * tick delta (one turn = 10 minutes) plus the real time since the last tick.
  */
-export function eventAgeMs(item: Stamped, meta: WorldMeta): number {
+function eventAgeMs(item: Stamped, meta: WorldMeta): number {
   if (item.at) return Math.max(0, Date.now() - new Date(item.at).getTime());
   const turnsAgo = Math.max(0, meta.tickNumber - item.tick);
   let ms = turnsAgo * 10 * MIN;

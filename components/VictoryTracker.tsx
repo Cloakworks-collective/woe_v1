@@ -1,12 +1,12 @@
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Info } from "./Info";
 import { ARMY_FLOORS, HOLD_CLOCKS, WONDER_MAX_LEVEL } from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
-import { rankingScore, regularTroops, type Player } from "@/lib/engine";
+import { regularTroops, type Player } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 import { MS_PER_HOUR, clanHold, clanScore, overlordHold } from "@/lib/server/world";
-
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
+import { fmt } from "@/lib/format";
 
 /** A labelled progress bar toward a victory clock (hours held at #1). §14.3: the
  *  held time is exact milliseconds, so it advances between ticks. */
@@ -35,14 +35,15 @@ function Clock({ heldMs, targetHours }: { heldMs: number; targetHours: number })
 export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   if (world.meta.winner) return null;
 
+  const scores = ladderScores(world);
   const ladder = Object.values(world.players)
-    .map((p) => ({ p, score: rankingScore(p) }))
+    .map((p) => ({ p, score: scores.get(p.id) ?? 0 }))
     .sort((a, b) => b.score - a.score);
   const leader = ladder[0];
   if (!leader) return null;
 
   const myRank = ladder.findIndex((l) => l.p.id === me.id) + 1;
-  const myScore = rankingScore(me);
+  const myScore = scores.get(me.id) ?? 0;
   const gap = leader.score - myScore;
   const iAmLeader = leader.p.id === me.id;
 
@@ -56,7 +57,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
 
   // Clan race (only if there are clans in the world).
   const clans = Object.values(world.clans)
-    .map((c) => ({ c, score: clanScore(world, c) }))
+    .map((c) => ({ c, score: clanScore(world, c, scores) }))
     .sort((a, b) => b.score - a.score);
   const topClan = clans[0];
   const ch = clanHold(world);
@@ -251,7 +252,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
             <>
               You stand <b>#{myRank || "—"}</b> · <b>{fmt(myScore)}</b> pts · <b>{fmt(gap)}</b>{" "}
               behind the crown{" "}
-              <Info tip={`Your score is your visible empire: population, troops, walls, buildings, treasury, and ${RESEARCH_FIELDS.filter((f) => f.ranked).length} of the ${RESEARCH_FIELDS.length} research fields. Grow them to climb.`} />{" "}
+              <Info tip={`Your score is your visible empire: population, troops, engineers, spies and scouts, manned Battlements, walls, and ${RESEARCH_FIELDS.filter((f) => f.ranked).length} of the ${RESEARCH_FIELDS.length} research fields. Grow them to climb.`} />{" "}
               <Link href="/rankings">Full ladder →</Link>
             </>
           )}

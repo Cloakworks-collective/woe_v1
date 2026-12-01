@@ -16,7 +16,7 @@ const TOP_N = 25;
 /** Rows to keep per era (older ones are pruned as new snapshots land). */
 const KEEP_ROWS = 500;
 
-export interface LadderRow {
+interface LadderRow {
   id: string;
   name: string;
   race: string;
@@ -25,7 +25,7 @@ export interface LadderRow {
   clanId?: string;
 }
 
-export interface CrownHold {
+interface CrownHold {
   holderId?: string;
   name?: string;
   cumMs: number;

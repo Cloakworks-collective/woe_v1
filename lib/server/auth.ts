@@ -110,7 +110,7 @@ export async function currentPlayerId(world: World): Promise<string | null> {
 
 // ── API bearer auth ────────────────────────────────────────────────────────
 
-export async function playerIdFromToken(world: World, token: string): Promise<string | null> {
+async function playerIdFromToken(world: World, token: string): Promise<string | null> {
   const account = await findAccountByToken(token);
   if (!account) return null;
   return playerIdForAccount(world, account.id);

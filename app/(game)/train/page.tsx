@@ -9,7 +9,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
 import { ResIcon } from "@/components/ResIcon";
-import { GUILD_BONUS_PER_LEVEL, researchOutputAtLevel, workerOutputAtLevel, TRAINING_COSTS, UNIT_GUIDE, UNIT_INFO, CARAVAN_CAPACITY_PER_MARKET_LEVEL } from "@/lib/constants";
+import { researchOutputAtLevel, workerOutputAtLevel, TRAINING_COSTS, UNIT_GUIDE, UNIT_INFO, CARAVAN_CAPACITY_PER_MARKET_LEVEL } from "@/lib/constants";
 import {
   caravanDeliveryTurns,
   covertCap,
@@ -167,7 +167,7 @@ const MUSTER = (p: Player, discount: number) =>
       // this, the 10% combined budget is what is binding — and the card should
       // say so, or "over what your people can carry" names the wrong rule.
       soloCeiling: Math.floor(totalPopulation(p) * COVERT_CAPS.PER_ARM),
-      capacity: `${fmt(covertCap(p, "spy"))} of your own — ${pct(COVERT_CAPS.PER_ARM)} of your people, and ${pct(COVERT_CAPS.COMBINED)} across both shadow arms. Hired knives sit on top. Shadow Guild L${level(p, "shadow_guild")} makes each +${Math.round(level(p, "shadow_guild") * GUILD_BONUS_PER_LEVEL * 100)}% effective`,
+      capacity: `${fmt(covertCap(p, "spy"))} of your own — ${pct(COVERT_CAPS.PER_ARM)} of your people, and ${pct(COVERT_CAPS.COMBINED)} across both shadow arms. Hired spies sit on top. Your Shadow Guild's level sets what each spy can do`,
     },
     {
       unit: "scout" as const,
@@ -269,8 +269,8 @@ export default async function TrainPage({
 
       <div id="shadows" />
       <Panel
-        title="The Muster — spies &amp; rangers"
-        info="Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — three for every seven of your own (so a third of the whole host) — and are taken first when a mission is intercepted. Both count on the ladder: 60 points for each of your own, 30 for each hired."
+        title="The Muster — spies &amp; scouts"
+        info="Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — three for every seven of your own (so about 30% of the whole host) — . On a spy mission the hired go first, and nine caught in ten are hired while any are in the party. Both count on the ladder: 60 points for each of your own, 30 for each hired."
         guide="/guide#shadows"
       >
         <div className="card-grid">
@@ -328,10 +328,26 @@ export default async function TrainPage({
                     }
                   />
 
+                  {/* Stand some of your own down. Agents live in town, so they
+                      need no bed to go back to and the guard line is not theirs
+                      to hold; hired ones over the ratio ride away with them. */}
+                  {current > 0 && (
+                    <CmdForm name={unit === "spy" ? "dischargeSpies" : "dischargeScouts"} path="/train">
+                      <CountInput ariaLabel={`${UNIT_INFO[unit].title} to discharge`} size={3} max={current} />
+                      <Btn
+                        className="btn btn-recall"
+                        title={`Send your own ${unit}s back to the idle-peasant pool. Raising them again costs full price.`}
+                        confirmText={`Discharge these ${unit}s? Raising them again costs full price.`}
+                      >
+                        Discharge
+                      </Btn>
+                    </CmdForm>
+                  )}
+
                   {/* Sellswords of the same arm, on the same card. They cost no
                       population and no barracks bed — covert agents live in
-                      town — but they are capped against your OWN, and they
-                      are the ones taken first when a mission is intercepted. */}
+                      town — but they are capped against your OWN. A spy party
+                      fills from them first. */}
                   <div className="covert-hire">
                     <span className="covert-hire-head">
                       Hire — {mercCost.toLocaleString("en-US")}g each
@@ -339,7 +355,7 @@ export default async function TrainPage({
                     </span>
                     {mercGate ? (
                       <p className="covert-hire-why">
-                        Hired {unit === "spy" ? "knives" : "rangers"} answer only to {mercGate} — build
+                        Hired {unit === "spy" ? "spies" : "scouts"} answer only to {mercGate} — build
                         it first.
                       </p>
                     ) : mercRoom === 0 ? (
@@ -357,7 +373,7 @@ export default async function TrainPage({
                         // mercPrice — but the command signature still wants one.
                         extra={{ type: arm, tier: "light" }}
                         afford={purseGold(p) >= mercCost}
-                        heading={`Hire ${unit === "spy" ? "hired knives" : "hired rangers"}`}
+                        heading={`Hire ${unit === "spy" ? "spies" : "scouts"}`}
                         goldEach={mercCost}
                         haveGold={purseGold(p)}
                       />

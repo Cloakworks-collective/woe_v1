@@ -24,7 +24,7 @@ export function rollBand(rng: Rng, band: { min: number; max: number }): number {
 }
 
 /** How many of `n` things a `chance` (0–1) claims, rolled individually but
- *  resolved in one call. Used for engineer casualties and spy interception,
+ *  resolved in one call. Used for engineer casualties and spies caught,
  *  where a per-head roll is the honest model but a loop would be wasteful. */
 export function rollCount(rng: Rng, n: number, chance: number): number {
   if (n <= 0 || chance <= 0) return 0;

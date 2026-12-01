@@ -5,7 +5,8 @@ import { ClanTabs } from "@/components/ClanTabs";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
-import { CHAT } from "@/lib/constants";
+import { CHAT, CLAN_PINS } from "@/lib/constants";
+import { isHighLeadership } from "@/lib/engine";
 import { clanBadges, clanChatLog, getClanView } from "@/lib/server/clanView";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +33,16 @@ export default async function ClanChatPage({
 
       <Panel
         title={`The Hall — ${clan.name}`}
-        info={`Only your clan can read this. The hall keeps its last ${CHAT.CLAN_HISTORY} messages; older words are deleted for good.`}
+        info={`Only your clan can read this. The hall keeps its last ${CHAT.CLAN_HISTORY} messages; older words are deleted for good. The Leader or Vice may pin up to ${CLAN_PINS} messages as notices, which are kept.`}
       >
-        <ClanChat messages={messages} viewerId={p.id} nowTick={tick} path="/clan/chat" />
+        <ClanChat
+          messages={messages}
+          viewerId={p.id}
+          nowTick={tick}
+          path="/clan/chat"
+          pins={clan.pins ?? []}
+          canPin={isHighLeadership(clan, p.id)}
+        />
         <p style={{ fontSize: 13, color: "var(--ink-soft)", marginTop: 8 }}>
           {messages.length === 0
             ? "Nothing has been said yet."

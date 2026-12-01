@@ -29,7 +29,6 @@ import {
   type OrderAction,
   type OrderCondition,
   type Player,
-  type StandingOrder,
   type Tier,
   type TroopType,
 } from "./types";
@@ -209,7 +208,7 @@ function trainPartial(
  * 3. Standing orders — when a condition holds, execute (count actions
  *    fulfill partially across ticks until done).
  */
-export function processSteward(input: Player): EngineResult {
+export function processSteward(input: Player, tick = 0): EngineResult {
   if (!input.premium) return { player: input, events: [] };
   let p = structuredClone(input);
   const events: GameEvent[] = [];
@@ -269,7 +268,7 @@ export function processSteward(input: Player): EngineResult {
       say(`standing order done — tax set to ${Math.round(a.rate * 100)}%.`);
       fulfilled.push(order.id);
     } else if (a.kind === "trainTroops") {
-      const r = trainPartial(p, (pl, n) => trainTroops(pl, a.type as TroopType, a.tier as Tier, n), a.remaining);
+      const r = trainPartial(p, (pl, n) => trainTroops(pl, a.type as TroopType, a.tier as Tier, n, tick), a.remaining);
       if (r.done > 0) {
         p = r.player;
         a.remaining -= r.done;

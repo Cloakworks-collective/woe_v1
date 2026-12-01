@@ -27,7 +27,7 @@
  * next: the medium sellswords shield the heavies completely, and the heavy
  * sellswords take MERC_SHARE of whatever finally reaches that rank.
  */
-import { ACTION_TURNS, CASUALTY_SPLIT, COMBAT_TEMPO, MAX_FIELD_LEVEL, MEDICINE, MERCENARIES, DAMAGE_TAKEN, STAMINA, YIELD } from "../lib/constants";
+import { CASUALTY_SPLIT, COMBAT_TEMPO, MAX_FIELD_LEVEL, MERCENARIES, DAMAGE_TAKEN, STAMINA, YIELD } from "../lib/constants";
 import { mercPrice, restFoodCost } from "../lib/engine";
 import { resolveBattle, type Player } from "../lib/engine";
 import { newEmpire } from "../lib/engine/newEmpire";

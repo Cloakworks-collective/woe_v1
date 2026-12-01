@@ -5,15 +5,27 @@ import {
   ENGINEER_RISK,
   HOARDING,
   PARAPET,
-  PARAPET_ORDERS,
+  FIRE_POT_ORDER,
+  PARAPET_ORDER,
+  type ParapetPiece,
+  ranked,
+  type ArcherOrder,
+  SALLY_ORDERS,
+  type SallyOrder,
+  SORTIE,
   SCORE,
   SIEGE_COUNTERS,
+  SIEGE_ACCURACY,
   SIEGE_FIRE,
   SIEGE_GEAR,
+  BOMBARDABLE,
+  BOMBARD_ORDER,
+  TREBUCHET_ORDER,
+  WALL_BREACH_PIVOT,
   WALL_EDGE,
   WALL_STORES,
 } from "../constants";
-import { buySiegeCounter as buyCounter, setCatapultOrder, setFirePotOrder, sellSiege, setParapetOrder, setSiegeStance } from "./commands";
+import { buySiegeCounter as buyCounter, setCatapultOrder, setFirePotOrder, setFirePotsHeld, setSallyOrder, setArcherOrder, sellSiege, setParapetOrder, setTrebuchetOrder, setBombardOrder, setTownAim } from "./commands";
 import {
   crewCounters,
   crewsCovered,
@@ -22,11 +34,11 @@ import {
   manParapet,
   parkHealth,
   runDuelRound,
-  trebuchetShares,
-  trebuchetTarget,
+  type Barrage,
 } from "./combat/duel";
 import { resolveBattle, resolveBombard, type Player } from "./index";
 import { rankingBreakdown } from "./score";
+import { boltDelivery } from "./combat/model";
 import { newEmpire } from "./newEmpire";
 import { emptySiegeCounters, emptySiegeGear, fullCounterIntegrity, fullGearIntegrity, normalizePlayer } from "./types";
 
@@ -53,7 +65,7 @@ function duel(gear: Partial<Record<keyof typeof SIEGE_GEAR, number>>, walls: Par
   const defender = empire("d", (p) => Object.assign(p.army, orders));
   const atkPark = makePark({ ...emptySiegeGear(), ...gear }, fullGearIntegrity());
   const defPark = makePark({ ...emptySiegeCounters(), ...walls }, fullCounterIntegrity());
-  const round = runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0, only, pots: walls.fire_pots ?? 0 });
+  const round = runDuelRound({ attacker, defender, atkPark, defPark, war: false, defenderEdge: 0, only, pots: walls.fire_pots ?? 0 });
   return { atkPark, defPark, round };
 }
 
@@ -101,7 +113,7 @@ describe("Tower Catapults", () => {
     const integrity = { ...fullGearIntegrity(), trebuchets: COUNTER_DUEL.SILENCE_FLOOR - 0.01 };
     const atkPark = makePark({ ...emptySiegeGear(), ...train }, integrity);
     const defPark = makePark({ ...emptySiegeCounters(), counter_engine: 10 }, fullCounterIntegrity());
-    runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0 });
+    runDuelRound({ attacker, defender, atkPark, defPark, war: false, defenderEdge: 0 });
     expect(atkPark.integrity.trebuchets).toBe(integrity.trebuchets); // left alone
     const landed = (t: "ballistae" | "siege_towers") =>
       (worn(atkPark, t) * SIEGE_GEAR[t].health) / (t === "ballistae" ? SIEGE_FIRE.STONE_VS_BOLT_THROWERS : 1);
@@ -129,11 +141,13 @@ describe("bolt-throwers are glass to a stone-thrower", () => {
   });
 
   it("and a trebuchet's is worth three times as much against a Springald", () => {
-    // Springalds and Tower Catapults have the same health: shoot each alone.
-    expect(SIEGE_COUNTERS.springalds.health).toBe(SIEGE_COUNTERS.counter_engine.health);
+    // Springalds and Hoardings neither shoot back: shoot each alone, and weigh
+    // the wear by the health it was taken from.
     const atSpringalds = duel({ trebuchets: 10 }, { springalds: 50 }).defPark;
-    const atCatapults = duel({ trebuchets: 10 }, { counter_engine: 50 }).defPark;
-    expect(worn(atSpringalds, "springalds") / worn(atCatapults, "counter_engine")).toBeCloseTo(
+    const atTimber = duel({ trebuchets: 10 }, { hoardings: 500 }).defPark;
+    const lost = (park: typeof atTimber, t: "springalds" | "hoardings", n: number) =>
+      worn(park, t) * n * SIEGE_COUNTERS[t].health;
+    expect(lost(atSpringalds, "springalds", 50) / lost(atTimber, "hoardings", 500)).toBeCloseTo(
       SIEGE_FIRE.STONE_VS_BOLT_THROWERS,
       5,
     );
@@ -160,7 +174,7 @@ describe("Fire Pots", () => {
     const defender = empire("d");
     const atkPark = makePark({ ...emptySiegeGear(), siege_towers: 10 }, fullGearIntegrity());
     const defPark = makePark({ ...emptySiegeCounters(), fire_pots: 100 }, fullCounterIntegrity());
-    runDuelRound({ attacker, defender, atkPark, defPark, war: false, rng: () => 0.5, defenderEdge: 0, pots: 20 });
+    runDuelRound({ attacker, defender, atkPark, defPark, war: false, defenderEdge: 0, pots: 20 });
     expect(atkPark.crewed.siege_towers).toBe(8);
     expect(defPark.crewed.fire_pots).toBe(80);
   });
@@ -175,11 +189,11 @@ describe("Fire Pots", () => {
     const train = { siege_towers: 3, rams: 3 };
     const towersFirst = duel(train, { fire_pots: 30 }).atkPark;
     expect(towersFirst.crewed).toMatchObject({ siege_towers: 0, rams: 3 });
-    const ramsFirst = duel(train, { fire_pots: 30 }, { firePotOrder: "rams" }).atkPark;
+    const ramsFirst = duel(train, { fire_pots: 30 }, { firePotOrder: ["rams", "siege_towers"] }).atkPark;
     expect(ramsFirst.crewed).toMatchObject({ siege_towers: 3, rams: 0 });
     const spill = duel(train, { fire_pots: 40 }).atkPark;
     expect(spill.crewed).toMatchObject({ siege_towers: 0, rams: 2 }); // the spare ten
-    const held = duel(train, { fire_pots: 30 }, { firePotOrder: "hold" });
+    const held = duel(train, { fire_pots: 30 }, { firePotsHeld: true });
     expect(held.atkPark.crewed).toMatchObject({ siege_towers: 3, rams: 3 });
     expect(held.defPark.crewed.fire_pots).toBe(30);
   });
@@ -192,32 +206,156 @@ describe("Fire Pots", () => {
   });
 });
 
-describe("the trebuchets' target and standing order", () => {
-  it("take the Tower Catapults, then the Springalds, then the Hoardings", () => {
-    const park = (crewed: Partial<Record<keyof typeof SIEGE_COUNTERS, number>>, low: (keyof typeof SIEGE_COUNTERS)[] = []) => {
-      const integrity = fullCounterIntegrity();
-      for (const t of low) integrity[t] = COUNTER_DUEL.SILENCE_FLOOR - 0.01;
-      return makePark({ ...emptySiegeCounters(), ...crewed }, integrity);
-    };
-    const all = { counter_engine: 5, springalds: 5, hoardings: 5, fire_pots: 50 };
-    expect(trebuchetTarget(park(all))).toBe("counter_engine");
-    expect(trebuchetTarget(park(all, ["counter_engine"]))).toBe("springalds");
-    expect(trebuchetTarget(park(all, ["counter_engine", "springalds"]))).toBe("hoardings");
-    // Ammunition is not a target, and neither is a beaten engine.
-    expect(trebuchetTarget(park({ fire_pots: 50, boiling_oil: 5 }))).toBeNull();
+describe("the trebuchets' list", () => {
+  // Ten trebuchets against whatever is on the wall, with a wall that never runs out.
+  const fire = (
+    walls: Partial<Record<keyof typeof SIEGE_COUNTERS, number>>,
+    barrage: Partial<Barrage> = {},
+    trebuchets = 10,
+  ) => {
+    const atkPark = makePark({ ...emptySiegeGear(), trebuchets }, fullGearIntegrity());
+    const defPark = makePark({ ...emptySiegeCounters(), ...walls }, fullCounterIntegrity());
+    const round = runDuelRound({
+      attacker: empire("a"), defender: empire("d"), atkPark, defPark, war: false, defenderEdge: 0,
+      barrage: { order: TREBUCHET_ORDER, wallRoom: 1e12, ...barrage },
+    });
+    return { round, defPark };
+  };
+  const wallFirst = ["wall", "counter_engine", "springalds", "hoardings"] as const;
+  const vsWall = SIEGE_ACCURACY.walls.from;
+  const vsBattlements = SIEGE_ACCURACY.siege.from;
+  // Everything ten trebuchets throw, read back off a wall that took all of it.
+  const thrown = fire({}, { order: wallFirst }).round.wallDamage / vsWall;
+
+  it("puts everything on the wall when the wall is first, and leaves the Battlements to shoot", () => {
+    const { round, defPark } = fire({ springalds: 5, hoardings: 50 }, { order: wallFirst });
+    expect(round.wallDamage).toBeCloseTo(thrown * vsWall, 3);
+    expect(round.strayWall).toBe(0);
+    expect(round.counterDamage).toEqual({});
+    expect(defPark.integrity.springalds).toBe(1);
   });
 
-  it("divide the barrage between the Battlements and the wall by order", () => {
-    const a = empire("a");
-    const balanced = trebuchetShares(a, "balanced", true);
-    expect(balanced.counterShare).toBeGreaterThan(0);
-    expect(balanced.counterShare + balanced.structureShare).toBeCloseTo(1);
-    const duelling = trebuchetShares(a, "duel", true);
-    expect(duelling.counterShare).toBeGreaterThan(balanced.counterShare);
-    expect(duelling.structureShare).toBe(0);
-    expect(trebuchetShares(a, "wall", true)).toEqual({ counterShare: 0, structureShare: 1 });
-    // Nothing left to duel: the wall gets it all, whatever the order.
-    expect(trebuchetShares(a, "duel", false)).toEqual({ counterShare: 0, structureShare: 1 });
+  it("answers Tower Catapults only with the trebuchets they left standing — the tower shoots first", () => {
+    expect(COUNTER_DUEL.FIRST_STRIKE).toBe(1);
+    // Catapults ranked last, so the trebuchets never touch them: the wall takes
+    // everything that is thrown, and less is thrown for every engine broken.
+    const shotAt = fire({ counter_engine: 5 }, { order: wallFirst });
+    expect(shotAt.round.gearDamage.trebuchets!).toBeGreaterThan(0);
+    expect(shotAt.round.wallDamage).toBeLessThan(thrown * vsWall);
+    expect(shotAt.defPark.integrity.counter_engine).toBe(1);
+    // An even duel between masters: the train is wrecked and gets no stone away.
+    const masters = (p: Player) => { p.research.levels.siegecraft = 5; };
+    const out = resolveBombard(
+      empire("a", (p) => { p.army.siegeGear.trebuchets = 20; p.army.siegeEngineers = 200; masters(p); }),
+      empire("d", (p) => {
+        p.buildings.walls = 5; p.wallIntegrity = 1; masters(p);
+        p.army.siegeCounters.counter_engine = 20; p.army.siegeEngineers = 200;
+      }),
+      { rng: () => 0.5, battleId: "b", tick: 1 },
+    );
+    expect(out.attacker.army.siegeGear.trebuchets).toBe(0);
+    expect(out.defender.army.siegeCounters.counter_engine).toBe(20);
+    expect(out.defender.army.siegeCounterIntegrity.counter_engine).toBe(1);
+  });
+
+  it("lands its accuracy on the Battlements, and half of what misses strikes the wall beneath", () => {
+    expect(SIEGE_FIRE.MISS_ONTO_WALL).toBe(0.5);
+    // More timber than ten trebuchets can chew through: nothing spills.
+    const { round } = fire({ hoardings: 100_000 });
+    expect(round.counterDamage.hoardings).toBeCloseTo(thrown * vsBattlements, 3);
+    const strays = thrown * (1 - vsBattlements) * SIEGE_FIRE.MISS_ONTO_WALL * vsWall;
+    expect(round.strayWall).toBeCloseTo(strays, 3);
+    expect(round.wallDamage).toBeCloseTo(strays, 3);
+    // …and no stone strays onto a wall that is not there.
+    expect(fire({ hoardings: 100_000 }, { wallRoom: 0 }).round.wallDamage).toBe(0);
+  });
+
+  it("shoots each target until it is wrecked, then spills down the list", () => {
+    const { round, defPark } = fire({ counter_engine: 1, springalds: 1, hoardings: 2 }, {}, 200);
+    // Wrecked outright — not left silent to be mended.
+    expect(defPark.crewed).toMatchObject({ counter_engine: 0, springalds: 0, hoardings: 0 });
+    expect(round.countersBroken).toMatchObject({ counter_engine: 1, springalds: 1, hoardings: 2 });
+    // …and the wall, last on the list, takes aimed fire on top of the strays.
+    expect(round.wallDamage).toBeGreaterThan(round.strayWall);
+    expect(round.strayWall).toBeGreaterThan(0);
+    // Too little fire for the first target: nothing reaches the second.
+    const short = fire({ counter_engine: 50, springalds: 5 }).defPark;
+    expect(short.crewed.counter_engine).toBeGreaterThan(0);
+    expect(short.integrity.springalds).toBe(1);
+    // An engine already beaten silent is still a target until it is wrecked.
+    const quiet = makePark({ ...emptySiegeCounters(), counter_engine: 5 }, { ...fullCounterIntegrity(), counter_engine: 0.22 });
+    runDuelRound({
+      attacker: empire("a"), defender: empire("d"), defPark: quiet, war: false, defenderEdge: 0,
+      atkPark: makePark({ ...emptySiegeGear(), trebuchets: 200 }, fullGearIntegrity()),
+      barrage: { order: TREBUCHET_ORDER, wallRoom: 1e12 },
+    });
+    expect(quiet.crewed.counter_engine).toBe(0);
+  });
+
+  it("in a bombardment stops the wall at the breach and sends the rest on to the town", () => {
+    const room = thrown * vsWall * 0.25;
+    const { round, defPark } = fire({ springalds: 5 }, { order: BOMBARD_ORDER, wallRoom: room, town: true });
+    expect(round.wallDamage).toBeCloseTo(room, 3);
+    expect(round.townFire).toBeCloseTo(thrown * 0.75, 3);
+    // Whatever is ranked below the wall is never shot at.
+    expect(defPark.integrity.springalds).toBe(1);
+    // With no wall to breach, the whole barrage is the town's.
+    expect(fire({}, { order: BOMBARD_ORDER, wallRoom: 0, town: true }).round.townFire).toBeCloseTo(thrown, 3);
+  });
+
+  it("Tower Catapults spill what a wrecked target could not absorb onto the others", () => {
+    // One ballista and thirty catapults on 'Protect the troops': the ballista
+    // cannot soak 70% of that, so the trebuchets take more than their 20%.
+    const park = (gear: Partial<Record<keyof typeof SIEGE_GEAR, number>>) =>
+      duel(gear, { counter_engine: 30 }, { catapultOrder: "troops" });
+    const alone = park({ trebuchets: 30, siege_towers: 30, ballistae: 30 }).round.gearDamage.trebuchets!;
+    const spilled = park({ trebuchets: 30, siege_towers: 30, ballistae: 1 });
+    expect(spilled.atkPark.crewed.ballistae).toBe(0);
+    expect(spilled.round.gearDamage.trebuchets!).toBeGreaterThan(alone * 1.5);
+  });
+});
+
+describe("a bombardment's list and its aim in the town", () => {
+  const besieger = (mods: (p: Player) => void = () => {}) => empire("a", (p) => {
+    p.army.siegeGear.trebuchets = 40;
+    p.army.siegeEngineers = 400;
+    p.army.footmen.heavy = 5000;
+    mods(p);
+  });
+  const town = (wall: number) => empire("d", (p) => {
+    p.buildings.walls = 3;
+    p.wallIntegrity = wall;
+    for (const b of BOMBARDABLE) (p.buildings as Record<string, number>)[b.id] = 3;
+  });
+  const bombard = (a: Player, d: Player, roll = 0.5) =>
+    resolveBombard(a, d, { rng: () => roll, battleId: "b", tick: 1 });
+
+  it("breaches the wall and burns the town in the same bombardment", () => {
+    const out = bombard(besieger(), town(0.52));
+    expect(out.defender.wallIntegrity).toBe(WALL_BREACH_PIVOT);
+    const keys = out.report.steps!.map((x) => x.key);
+    expect(keys).toContain("wall");
+    expect(keys).toContain("town");
+    expect((out.report.buildingDamage ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("never takes a wall below the breach", () => {
+    const out = bombard(besieger(), town(WALL_BREACH_PIVOT));
+    expect(out.defender.wallIntegrity).toBe(WALL_BREACH_PIVOT);
+    expect(out.report.steps!.map((x) => x.key)).not.toContain("wall");
+  });
+
+  it("leans on the kind of building ordered, as often as the trebuchets find a building at all", () => {
+    const kinds = (aim: "random" | "stores" | "producers", roll: number) => {
+      const out = bombard(besieger((p) => { p.army.townAim = aim; }), town(WALL_BREACH_PIVOT), roll);
+      return (out.report.buildingDamage ?? []).map((b) => BOMBARDABLE.find((x) => x.id === b.building)!.kind);
+    };
+    // A roll under the accuracy: every stone finds what it was sent for.
+    const low = SIEGE_ACCURACY.buildings.from / 2;
+    expect(new Set(kinds("producers", low))).toEqual(new Set(["producers"]));
+    expect(new Set(kinds("stores", low))).toEqual(new Set(["stores"]));
+    // A roll over it: the aim does nothing, and the stones fall as at random.
+    expect(kinds("producers", 0.9)).toEqual(kinds("random", 0.9));
   });
 });
 
@@ -250,7 +388,7 @@ describe("the parapet: pots, oil, fork poles, rocks and the hands that work them
     const thin = stocked((p) => { p.army.siegeCounters = { ...emptySiegeCounters(), fire_pots: 4, forkpoles: 2, rocks: 9 }; });
     expect(manParapet(thin, 7, 1e6, train)).toMatchObject({ fire_pots: 4, forkpoles: 2, rocks: 9 });
     // Pots held back by standing order free their hands for the rest.
-    expect(manParapet(stocked((p) => { p.army.firePotOrder = "hold"; }), 7, 1e6, train).fire_pots).toBe(0);
+    expect(manParapet(stocked((p) => { p.army.firePotsHeld = true; }), 7, 1e6, train).fire_pots).toBe(0);
   });
 
   it("pours oil only at rams, and only up to the scald cap", () => {
@@ -269,13 +407,22 @@ describe("the parapet: pots, oil, fork poles, rocks and the hands that work them
     expect(manParapet(stocked(), 7, 0, train)).toEqual({ fire_pots: 0, boiling_oil: 0, forkpoles: 0, rocks: 0 });
   });
 
-  it("mans the jobs in the garrison's standing order — pots, oil, poles, rocks by default", () => {
-    expect(PARAPET_ORDERS.towers.order).toEqual(["fire_pots", "boiling_oil", "forkpoles", "rocks"]);
-    const at = (order: keyof typeof PARAPET_ORDERS) =>
+  it("mans the jobs in the garrison's own order — pots, oil, poles, rocks by default", () => {
+    expect(PARAPET_ORDER).toEqual(["fire_pots", "boiling_oil", "forkpoles", "rocks"]);
+    const at = (order?: ParapetPiece[]) =>
       manParapet(stocked((p) => { p.army.parapetOrder = order; }), 7, 60, train);
-    expect(at("towers")).toMatchObject({ fire_pots: 35, forkpoles: 6, rocks: 1 });
-    expect(at("ladders")).toMatchObject({ fire_pots: 4, forkpoles: 14, rocks: 0 });
-    expect(at("ropes")).toMatchObject({ fire_pots: 0, forkpoles: 0, rocks: 60 });
+    expect(at()).toMatchObject({ fire_pots: 35, forkpoles: 6, rocks: 1 });
+    expect(at(["forkpoles", "fire_pots", "boiling_oil", "rocks"])).toMatchObject({ fire_pots: 4, forkpoles: 14, rocks: 0 });
+    expect(at(["rocks", "forkpoles", "fire_pots", "boiling_oil"])).toMatchObject({ fire_pots: 0, forkpoles: 0, rocks: 60 });
+    // Any arrangement of the four is allowed, not just three presets.
+    expect(at(["forkpoles", "rocks", "boiling_oil", "fire_pots"])).toMatchObject({ fire_pots: 0, forkpoles: 14, rocks: 4 });
+  });
+
+  it("reads a ranking only when it is a full reordering", () => {
+    expect(ranked("rams,siege_towers", FIRE_POT_ORDER)).toEqual(["rams", "siege_towers"]);
+    expect(ranked(["rams"], FIRE_POT_ORDER)).toEqual([...FIRE_POT_ORDER]);
+    expect(ranked("rams,rams", FIRE_POT_ORDER)).toEqual([...FIRE_POT_ORDER]);
+    expect(ranked(undefined, PARAPET_ORDER)).toEqual([...PARAPET_ORDER]);
   });
 
   // ── In a real castle attack ────────────────────────────────────────────
@@ -356,7 +503,30 @@ describe("the bolt-throwers and the Hoardings", () => {
     const without = dead(d, fight(besieger(0), d).defender);
     const with20 = dead(d, fight(besieger(20), d).defender);
     expect(SIEGE_FIRE.BALLISTA).toBeGreaterThan(1);
-    expect(with20 - without).toBeGreaterThan(20);
+    expect(with20 - without).toBeGreaterThan(15);
+  });
+
+  it("Siegecraft aims the bolt-throwers: 30% of their fire lands untrained, 60% at mastery", () => {
+    expect(SIEGE_ACCURACY.bolts).toEqual({ from: 0.3, to: 0.6 });
+    const trained = (p: Player) => { p.research.levels.siegecraft = 5; return p; };
+    expect(boltDelivery(besieger(1))).toBeCloseTo(0.3);
+    expect(boltDelivery(trained(besieger(1)))).toBeCloseTo(0.6);
+    // In the field mastery adds +100% power as well. These fights are at clan
+    // war (another +100%), so power goes 2 → 3 while accuracy doubles: 3×.
+    const d = garrison();
+    const base = dead(d, fight(besieger(0), d).defender);
+    const raw = dead(d, fight(besieger(20), d).defender) - base;
+    const masters = dead(d, fight(trained(besieger(20)), d).defender) - dead(d, fight(trained(besieger(0)), d).defender);
+    expect(masters / raw).toBeGreaterThan(2.7);
+    expect(masters / raw).toBeLessThan(3.3);
+    // The wall's Springalds are aimed by the garrison's own study.
+    const walled = (lvl: number) => garrison((p) => {
+      p.army.siegeCounters.springalds = 10;
+      p.army.siegeEngineers = 30;
+      p.research.levels.siegecraft = lvl;
+    });
+    const fallen = (g: Player) => 3000 - fight(besieger(0), g).attacker.army.footmen.heavy;
+    expect(fallen(walled(5)) - fallen(garrison())).toBeGreaterThan(3 * (fallen(walled(0)) - fallen(garrison())));
   });
 
   it("five Hoardings neutralise one ballista, and take the fire they stop", () => {
@@ -541,6 +711,99 @@ describe("a sally in a bombardment", () => {
     expect(covered.report.sortied).toBeFalsy();
     expect(covered.attacker.army.mercenaries.engineers).toBe(15);
   });
+
+  // ── What the sally goes for ───────────────────────────────────────────
+  const ordered = (order?: SallyOrder, mods: (a: Player) => void = () => {}, archerOrder?: ArcherOrder) => {
+    const a = besieger(200);
+    a.army.archers.heavy = 400;
+    a.army.siegeGear.trebuchets = 4;
+    a.army.archerOrder = archerOrder;
+    mods(a);
+    const d = garrison(true);
+    d.army.sallyOrder = order;
+    const out = bombard(a, d);
+    expect(out.report.sortied).toBe(true);
+    return {
+      archers: 400 - out.attacker.army.archers.heavy,
+      crews: 50 - out.attacker.army.siegeEngineers - out.attacker.army.mercenaries.engineers,
+      wear: 1 - out.attacker.army.siegeGearIntegrity.trebuchets,
+      aim: out.report.steps!.find((x) => x.key === "sally")!.n.aim,
+      fellBack: out.report.steps!.find((x) => x.key === "sally")!.n.fellBack,
+      riders: troops(d) - troops(out.defender),
+    };
+  };
+
+  it("splits a breakthrough between engines, crews and archers by default", () => {
+    const both = ordered();
+    expect(both.archers).toBeGreaterThan(0);
+    expect(both.crews).toBeGreaterThan(0);
+    expect(both.wear).toBeGreaterThan(0);
+    expect(ordered("both")).toEqual(both);
+  });
+
+  it("at the engines and crews, hits standing archers at half — they still shield the crews", () => {
+    const both = ordered();
+    const engines = ordered("engines");
+    expect(Math.abs(engines.archers - both.archers * SORTIE.ARCHER_STEP)).toBeLessThanOrEqual(1);
+    expect(engines.crews).toBeGreaterThan(both.crews);
+    expect(engines.wear).toBeCloseTo(both.wear, 5);
+    expect(engines.aim).toBe(Object.keys(SALLY_ORDERS).indexOf("engines"));
+  });
+
+  it("archers who fall back lose half as many, fight nobody, and leave the crews to it", () => {
+    const stood = ordered("both");
+    const fell = ordered("both", undefined, "fallback");
+    expect(fell.fellBack).toBe(1);
+    expect(Math.abs(fell.archers - stood.archers * SORTIE.ARCHER_STEP)).toBeLessThanOrEqual(1);
+    expect(fell.crews).toBeGreaterThan(stood.crews);
+    expect(fell.riders).toBeLessThan(stood.riders);
+    // Even falling back from a sally at the engines and crews, some are caught.
+    const clear = ordered("engines", undefined, "fallback");
+    expect(clear.archers).toBeGreaterThan(0);
+    expect(Math.abs(clear.archers - stood.archers * SORTIE.ARCHER_STEP ** 2)).toBeLessThanOrEqual(1);
+    expect(clear.crews).toBeGreaterThan(ordered("engines").crews);
+  });
+
+  it("gives archers no escape from a sally aimed at them, or with nothing to cover them", () => {
+    const hunted = ordered("archers", undefined, "fallback");
+    expect(hunted).toMatchObject({ ...ordered("archers"), fellBack: 0 });
+    // A castle attack with no siege train: no engine, no engineer, no cover.
+    const bare = (o?: ArcherOrder) => {
+      const a = besieger(200);
+      a.army.archers.heavy = 400;
+      a.army.siegeGear = emptySiegeGear();
+      a.army.siegeEngineers = 0;
+      a.army.mercenaries.engineers = 0;
+      a.army.archerOrder = o;
+      const out = resolveBattle(a, garrison(true), "siege", { rng: () => 0.5, battleId: "b", tick: 1 });
+      const sally = out.report.steps!.find((x) => x.key === "sally")!;
+      expect(sally.n.broke).toBe(1);
+      return { archers: 400 - out.attacker.army.archers.heavy, fellBack: sally.n.fellBack };
+    };
+    expect(bare("fallback")).toEqual(bare());
+    expect(bare("fallback").fellBack).toBe(0);
+  });
+
+  it("spares the engines and crews when ordered at the archers", () => {
+    const archers = ordered("archers");
+    expect(archers.archers).toBeGreaterThan(ordered().archers);
+    expect(archers.crews).toBe(0);
+    expect(archers.wear).toBe(0);
+  });
+
+  it("falls on whatever is left when the order names nothing on the field", () => {
+    const noArchers = ordered("archers", (a) => { a.army.archers.heavy = 0; });
+    expect(noArchers.crews).toBeGreaterThan(0);
+    expect(noArchers.wear).toBeGreaterThan(0);
+  });
+
+  it("takes the three sally orders, and falls back to both", () => {
+    const p = empire("p");
+    expect(setSallyOrder(p, "archers").player.army.sallyOrder).toBe("archers");
+    expect(setSallyOrder(p, "x").player.army.sallyOrder).toBe("both");
+    expect(setArcherOrder(p, "fallback").player.army.archerOrder).toBe("fallback");
+    expect(setArcherOrder(p, "x").player.army.archerOrder).toBe("stand");
+  });
 });
 
 describe("what a wall can hold, and what a ruler may order", () => {
@@ -587,20 +850,30 @@ describe("what a wall can hold, and what a ruler may order", () => {
 
   it("keeps the three standing orders, and falls back to the default on nonsense", () => {
     const p = empire("p");
-    expect(setSiegeStance(p, "wall").player.army.siegeStance).toBe("wall");
-    expect(setSiegeStance(p, "sideways").player.army.siegeStance).toBe("balanced");
+    expect(setTrebuchetOrder(p, "wall,counter_engine,springalds,hoardings").player.army.trebuchetOrder![0]).toBe("wall");
+    expect(setTrebuchetOrder(p, "sideways").player.army.trebuchetOrder).toEqual([...TREBUCHET_ORDER]);
+    expect(setBombardOrder(p, "hoardings,springalds,wall,counter_engine").player.army.bombardOrder![0]).toBe("hoardings");
+    expect(setBombardOrder(p, "").player.army.bombardOrder).toEqual([...BOMBARD_ORDER]);
+    expect(setTownAim(p, "stores").player.army.townAim).toBe("stores");
+    expect(setTownAim(p, "the keep").player.army.townAim).toBe("random");
     expect(setCatapultOrder(p, "troops").player.army.catapultOrder).toBe("troops");
     expect(setCatapultOrder(p, "").player.army.catapultOrder).toBe("duel");
-    expect(setFirePotOrder(p, "hold").player.army.firePotOrder).toBe("hold");
-    expect(setFirePotOrder(p, "x").player.army.firePotOrder).toBe("towers");
-    expect(setParapetOrder(p, "ropes").player.army.parapetOrder).toBe("ropes");
-    expect(setParapetOrder(p, "x").player.army.parapetOrder).toBe("towers");
+    expect(setFirePotOrder(p, "rams,siege_towers").player.army.firePotOrder).toEqual(["rams", "siege_towers"]);
+    expect(setFirePotOrder(p, "x").player.army.firePotOrder).toEqual([...FIRE_POT_ORDER]);
+    expect(setFirePotsHeld(p, true).player.army.firePotsHeld).toBe(true);
+    expect(setFirePotsHeld(p, false).player.army.firePotsHeld).toBe(false);
+    expect(setParapetOrder(p, "rocks,forkpoles,fire_pots,boiling_oil").player.army.parapetOrder).toEqual(["rocks", "forkpoles", "fire_pots", "boiling_oil"]);
+    expect(setParapetOrder(p, "x").player.army.parapetOrder).toEqual([...PARAPET_ORDER]);
+    // Orders saved under the old three names still mean what they meant.
+    const old = normalizePlayer({ ...p, army: { ...p.army, firePotOrder: "hold", parapetOrder: "ropes" } } as never);
+    expect(old.army.firePotsHeld).toBe(true);
+    expect(old.army.parapetOrder).toEqual(["rocks", "forkpoles", "fire_pots", "boiling_oil"]);
   });
 
   it("brings old records forward", () => {
     const p = empire("p");
     delete (p.army.siegeCounters as Partial<typeof p.army.siegeCounters>).springalds;
-    (p.army as { siegeStance?: string }).siegeStance = "counter";
+    (p.army as { siegeStance?: string }).siegeStance = "wall";
     delete (p.army.siegeCounters as Partial<typeof p.army.siegeCounters>).rocks;
     (p.army.siegeCounters as Record<string, number>).billhooks = 12;
     const n = normalizePlayer(p);
@@ -608,7 +881,10 @@ describe("what a wall can hold, and what a ruler may order", () => {
     expect("billhooks" in n.army.siegeCounters).toBe(false);
     expect(n.army.siegeCounters.springalds).toBe(0);
     expect(n.army.siegeCounterIntegrity.springalds).toBe(1);
-    expect(n.army.siegeStance).toBe("duel");
+    // The old "wall" stance is the wall at the head of both lists.
+    expect("siegeStance" in n.army).toBe(false);
+    expect(n.army.trebuchetOrder![0]).toBe("wall");
+    expect(n.army.bombardOrder![0]).toBe("wall");
   });
 });
 

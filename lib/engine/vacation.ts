@@ -31,11 +31,6 @@ export function vacationAwayTicks(p: Player, currentTick: number): number {
   return Math.max(0, currentTick - started);
 }
 
-/** Whether this absence has run long enough to earn the coming-home shield. */
-export function earnsReturnShield(p: Player, currentTick: number): boolean {
-  return vacationAwayTicks(p, currentTick) >= VACATION_RETURN_SHIELD_MIN_TICKS;
-}
-
 /**
  * Come home. Lifts the absence, starts the re-attack cooldown, and — for an
  * absence that ran at least VACATION_RETURN_SHIELD_MIN_TICKS — grants a short

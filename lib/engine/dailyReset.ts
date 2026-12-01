@@ -195,7 +195,7 @@ export function sampleGrowth(p: Player, currentTick: number): void {
 /** The day's payout: the mean of its samples, rounded up. Divided by the
  *  samples actually taken rather than a flat 144, so an empire founded at
  *  dusk is not charged for the hours before it existed. */
-export function averagedArrivals(p: Player): number {
+function averagedArrivals(p: Player): number {
   const n = p.growthSamples ?? 0;
   if (n <= 0) return 0;
   return Math.ceil((p.growthSum ?? 0) / n);

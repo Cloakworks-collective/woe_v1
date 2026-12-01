@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { RESEARCH_FIELDS } from "@/lib/constants/research";
 
 type Item = { href: string; label: string; icon: string; desc: string; exact?: boolean; /** Never lights up — several rows share one href (the three verbs → the ladder). */ noHighlight?: boolean };
 
@@ -44,8 +43,8 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
     sub: "against another empire",
     items: [
       { href: "/rankings?act=attack", label: "Attack", icon: "target", desc: "Pick a target from the ladder and march — raid, castle, bombard or revenge" },
-      { href: "/rankings?act=spy", label: "Spy", icon: "skull", desc: "Pick a target and send shadows over the wall — sabotage, theft, arson" },
-      { href: "/rankings?act=scout", label: "Scout", icon: "spyglass", desc: "Pick a target and send rangers to watch — open, safe, never intercepted" },
+      { href: "/rankings?act=spy", label: "Spy", icon: "skull", desc: "Pick a target and send spies over the wall to burn, steal and break. A caught spy names you" },
+      { href: "/rankings?act=scout", label: "Scout", icon: "spyglass", desc: "Pick a target and send scouts to read it. Never caught; you choose the scouts and the turns" },
     ],
   },
   {
@@ -54,7 +53,7 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
     items: [
       { href: "/buildings", label: "Buildings", icon: "build", desc: "Construct & upgrade; repair bombard damage" },
       { href: "/train", label: "Workers & Levy", icon: "workers", desc: "Assign peasants to jobs; raise and hire spies & rangers" },
-      { href: "/research", label: "Research", icon: "research", desc: `The Collegium — ${RESEARCH_FIELDS.length} fields of technology` },
+      { href: "/research", label: "Research", icon: "research", desc: "The Collegium — every field of technology" },
       { href: "/market", label: "Market", icon: "market", desc: "The Grand Bazaar — buy & sell resources" },
       { href: "/blackmarket", label: "Black Market", icon: "market", desc: "The fence — instant resource trades & siege salvage, at the worst price" },
     ],

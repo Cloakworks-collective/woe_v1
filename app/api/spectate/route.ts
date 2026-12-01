@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const snap = await latestSpectatorSnapshot();
   return NextResponse.json(snap ?? { empty: true }, {
-    headers: { "cache-control": "no-store" },
+    // The snapshot changes once a tick; a short shared cache turns every
+    // spectator's 5-second poll into one read of the store.
+    headers: { "cache-control": "public, s-maxage=15, stale-while-revalidate=60" },
   });
 }

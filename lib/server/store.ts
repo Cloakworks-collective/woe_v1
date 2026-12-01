@@ -23,7 +23,7 @@ export interface ForumMessage {
   tick: number;
 }
 
-export interface InboxItem {
+interface InboxItem {
   tick: number;
   event: GameEvent;
   at?: string; // wall-clock ISO when the tiding was recorded (for "how long ago")
@@ -32,7 +32,7 @@ export interface InboxItem {
 /** An open hold interval: who is currently accruing (the eligible #1 / #1 clan)
  *  and the wall-clock ms they began. Cumulative held time lives in the *ClocksMs
  *  maps; the live streak is `now − sinceMs` (§14.3 — event-driven, ms-accurate). */
-export interface HoldInterval {
+interface HoldInterval {
   id: string; // playerId or clanId
   sinceMs: number; // wall-clock ms this uninterrupted, above-floor #1 hold began
 }
@@ -55,7 +55,7 @@ export interface WorldMeta {
 }
 
 /** One line in the world's grand chronicle (the Annals of the Age). */
-export interface ChronicleEntry {
+interface ChronicleEntry {
   tick: number;
   at: string; // wall-clock ISO
   tone: string; // crown | war | danger | growth | trade | clan | shadow | info
@@ -357,12 +357,17 @@ export async function saveWorld(world: World): Promise<void> {
 }
 
 /**
- * The Chronicle is a focused war/espionage/crown log — NOT a catch-all. It
- * records only: attacks on you (`attacked`) and by you (`battleResult`), spy
- * ops against you (`spiesCaught`/`sabotaged`) and by you (`spyReport`), and your
- * (and your clan's) victory hold-clock starting or stopping (`crownClock`).
- * Everything else (economy, growth, research, building, market, clan notices) is
- * surfaced on its own page and never clutters the Chronicle.
+ * A ruler's tidings are a focused log, NOT a catch-all. They record: attacks
+ * on you (`attacked`) and by you (`battleResult`), spy work against you
+ * (`spiesCaught`/`sabotaged`) and by you (`spyReport`), your victory clock
+ * starting or stopping (`crownClock`), and what stands between your clan and
+ * another (`clanWar`): war declared or ended, a truce offered, begun or
+ * broken, an alliance made or ended, a work bombarded.
+ *
+ * Everything else (economy, growth, research, building, market, and a clan's
+ * household business in `clanEvent`) is surfaced on its own page and never
+ * clutters them. The newest tidings are what the page toasts (EventToasts), so
+ * being in this set is what makes a notice reach anyone at all.
  */
 const CHRONICLE_EVENTS: ReadonlySet<GameEvent["type"]> = new Set([
   "attacked",
@@ -371,10 +376,11 @@ const CHRONICLE_EVENTS: ReadonlySet<GameEvent["type"]> = new Set([
   "spiesCaught",
   "sabotaged",
   "crownClock",
+  "clanWar",
 ]);
 
 export function pushInbox(world: World, playerId: string, event: GameEvent): void {
-  if (!CHRONICLE_EVENTS.has(event.type)) return; // keep the Chronicle to the five war/crown categories
+  if (!CHRONICLE_EVENTS.has(event.type)) return; // see CHRONICLE_EVENTS
   const list = world.inbox[playerId] ?? (world.inbox[playerId] = []);
   list.unshift({ tick: world.meta.tickNumber, event, at: new Date().toISOString() });
   if (list.length > 60) list.length = 60;

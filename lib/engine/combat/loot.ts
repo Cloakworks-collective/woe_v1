@@ -19,7 +19,6 @@ import {
   bankedRes,
   buildingIntegrity,
   civilians,
-  level,
   shelterCapacity,
   type AttackMode,
   type Player,

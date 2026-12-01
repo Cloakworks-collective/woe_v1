@@ -22,7 +22,6 @@ import { BUILDING_GUIDE, BUILDING_INFO } from "@/lib/constants";
 import type { BuildingId, BuildingMeta } from "@/lib/constants/buildings";
 import {
   buildingCost,
-  buildingIntegrity,
   buildingUpgradeBenefit,
   level,
   popPerDay,
@@ -72,8 +71,8 @@ const CIV = Object.fromEntries(CIVILIAN_BUILDINGS.map((b) => [b.id, b])) as Reco
 const MIL = Object.fromEntries(MILITARY_BUILDINGS.map((b) => [b.id, b])) as Record<string, BuildingMeta>;
 
 const CIVILIAN_GROUPS: { slug: string; title: string; note: string; ids: string[] }[] = [
-  { slug: "production", title: "🌾 Production — the resource engines", note: "Workers are unlimited — each building level makes every worker produce more (5 × level per turn). Goods are deliberately scarce in this age: coin is what your people are plentiful in, so the Bazaar is where most materials come from. A bombarded producer yields proportionally less until repaired.", ids: ["grange", "masons_quarry", "deepvein_mine", "sawyers_mill"] },
-  { slug: "storage", title: "🏛 Storage — protect the wealth", note: "Protected capacity = 20,000 × level × integrity. What sits above capacity is lootable.", ids: ["granary", "timberyard", "masons_yard", "ironhold", "counting_house"] },
+  { slug: "production", title: "🌾 Production — the resource engines", note: "Workers are unlimited — each building level makes every worker produce more (10 × level per turn). Goods are deliberately scarce in this age: coin is what your people are plentiful in, so the Bazaar is where most materials come from. A bombarded producer yields proportionally less until repaired.", ids: ["grange", "masons_quarry", "deepvein_mine", "sawyers_mill"] },
+  { slug: "storage", title: "🏛 Storage — protect the wealth", note: "Protected capacity starts at 20,000 (50,000 gold in the Counting House) and nearly doubles each level; damage cuts it in proportion. What sits above capacity is lootable.", ids: ["granary", "timberyard", "masons_yard", "ironhold", "counting_house"] },
   { slug: "knowledge", title: "📚 Knowledge & Trade", note: "The Collegium researches slower when cracked, and a cracked Market Square loads smaller caravans. The Guild and Lodge sharpen every spy and scout — and no bombard can touch them.", ids: ["market_square", "collegium", "shadow_guild", "rangers_lodge"] },
   { slug: "housing", title: "🏘 Housing", note: "Settlers arrive at dawn and walk on if no bed is free — build ahead of growth.", ids: ["hearthstead"] },
 ];
@@ -81,7 +80,7 @@ const CIVILIAN_GROUPS: { slug: string; title: string; note: string; ids: string[
 const MILITARY_GROUPS: { slug: string; title: string; note: string; ids: string[] }[] = [
   { slug: "barracks", title: "⚔ Barracks & Tiers", note: "Muster Halls house 10 troops each; each trainer gates its own arm from light → medium → heavy.", ids: ["muster_hall", "drill_yard", "fletchers_range", "knights_stables"] },
   { slug: "warworks", title: "🔨 The War-Works", note: "The Forge sharpens and the Armoury hardens — +5% attack and defence per level, to every soldier you field, hired or your own.", ids: ["forge", "armoury"] },
-  { slug: "defence", title: "🏰 Siege & Defence", note: "The Walls blunt sieges (and bombard hits them first); the Engine Yard's ladder lives in the Siege Works.", ids: ["war_foundry", "walls"] },
+  { slug: "defence", title: "🏰 Siege & Defence", note: "The Walls blunt sieges, and a bombardment must breach them before the town burns; the Engine Yard's ladder lives in the Siege Works.", ids: ["war_foundry", "walls"] },
 ];
 
 // Which tab a building's card lives on, so the repair list can point to it.

@@ -16,7 +16,7 @@ import {
   type Player,
 } from "@/lib/engine";
 import type { BuildingId } from "@/lib/constants/buildings";
-import { CASUALTY_SPLIT, HOUSING_PER_HEARTHSTEAD, MERCENARIES } from "@/lib/constants";
+import { CASUALTY_SPLIT, HOUSING_PER_HEARTHSTEAD, MERCENARIES, SCATTERING } from "@/lib/constants";
 
 const STORE_NAMES: { id: BuildingId; name: string }[] = [
   { id: "counting_house", name: "Counting House" },
@@ -106,7 +106,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       body: (
         <>
           Only <b>{mil}</b> soldiers guard <b>{civ}</b> civilians — below the <b>{scatterLine}</b>{" "}
-          needed to hold the 30% line. At the next dawn, unprotected peasants will walk away for
+          needed to hold the {Math.round(SCATTERING.TROOP_RATIO * 100)}% line. At the next dawn, unprotected peasants will walk away for
           good, and lost population drags your ranking down hard. Raise more troops above the line
           before then.
         </>
@@ -235,7 +235,12 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
         </>
       ),
       ctas: [
-        { href: `/buildings#b-${brokenRoofs[0].id}`, label: "🔧 Mend the roofs", primary: true },
+        {
+          // Muster Halls live on the Military tab; the anchor is not on the other.
+          href: `/buildings${brokenRoofs[0].id === "muster_hall" ? "?tab=military" : ""}#b-${brokenRoofs[0].id}`,
+          label: "🔧 Mend the roofs",
+          primary: true,
+        },
       ],
       manual: "/guide#grow",
     });

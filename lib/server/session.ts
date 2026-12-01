@@ -7,7 +7,7 @@ import { currentAccountId, playerIdForAccount } from "./auth";
 import { impersonatedPlayerId } from "./admin";
 import { runCommand } from "./pipeline";
 import { type World } from "./store";
-import { REQUEST_CATCH_UP_CAP, commitWithRetry, getWorld, runDueTicks } from "./world";
+import { REQUEST_CATCH_UP_CAP, commitWithRetry, getWorld, runDueTicks, ticksDue } from "./world";
 import { worldServiceEnabled } from "./worldClient";
 
 /**
@@ -70,6 +70,25 @@ async function _getGame(): Promise<{ world: World; player: Player }> {
       if (fp) return { world: fresh, player: fp };
     }
     return { world, player };
+  }
+
+  // Nearly every page view owes nothing: no tick is due, presence is fresh, no
+  // charge is waiting. Ask first, on the shared snapshot, and only take the
+  // commit path — which copies the whole world before it touches it — when
+  // there is something to write. The same test the service branch makes above.
+  const peek = await getWorld();
+  const peekId =
+    (worn && peek.players[worn] ? worn : null) ?? (accountId ? playerIdForAccount(peek, accountId) : null);
+  const seenPlayer = peekId ? peek.players[peekId] : undefined;
+  if (
+    seenPlayer &&
+    !seenPlayer.banned &&
+    ticksDue(peek) <= 0 &&
+    !isOnboardingActive(seenPlayer) &&
+    (worn ||
+      (seenPlayer.roofDamageUnseen !== true && Date.now() - (seenPlayer.lastSeenAtMs ?? 0) <= PRESENCE_STALE_MS))
+  ) {
+    return { world: peek, player: seenPlayer };
   }
 
   // Advance the clock, pay out charges, stamp presence — all under optimistic

@@ -3,24 +3,21 @@ import { Art } from "@/components/Art";
 import { TiredArt } from "@/components/TiredArt";
 import { CountInput } from "@/components/CountInput";
 import { CmdForm } from "@/components/CmdForm";
-import { ReqTip, type Req } from "@/components/CostTip";
+import { ReqTip, resReqs } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
 import { ResIcon, type ResKind } from "@/components/ResIcon";
-import { StandingOrder } from "@/components/StandingOrder";
+import { AttackOrders } from "@/components/AttackOrders";
+import { BattlementOrders } from "@/components/BattlementOrders";
 import {
-  CATAPULT_ORDERS,
   COUNTER_DUEL,
   COUNTER_TYPES,
   ENGINEER_CAP,
-  FIRE_POT_ORDERS,
   PARAPET,
-  PARAPET_ORDERS,
   HOARDING,
   SIEGE_FIRE,
-  TREBUCHET_ORDERS,
   WALL_STORES,
   SIEGE_COUNTERS,
   SIEGE_DESTROYED_BELOW,
@@ -96,26 +93,22 @@ const BATTLEMENT_GROUPS = [
 
 // The numbers behind each piece's one-line description, for the hover card.
 const COUNTER_DETAIL: Record<CounterType, string> = {
-  counter_engine: `Lands 30% of its power (60% at Siegecraft mastery), plus an emplacement edge for shooting from a fixed tower. A target that is beaten or gone hands its share of the fire to the others.`,
-  springalds: `Hits ${SIEGE_FIRE.SPRINGALD_ON_WALL}× a plain shot from an intact wall, falling to ${SIEGE_FIRE.BALLISTA}× — a field ballista's figure — as the wall is broken under it. Spread across the whole attacking host. A light frame: their trebuchets hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, but only once your Tower Catapults are silent — keep catapults in front of it.`,
+  counter_engine: `Lands 30% of its power (60% at Siegecraft mastery), plus an emplacement edge for shooting from a fixed tower — and it shoots first: their trebuchets answer only with what is left standing. A target that is beaten or gone hands its share of the fire to the others.`,
+  springalds: `Hits ${SIEGE_FIRE.SPRINGALD_ON_WALL}× a plain shot from an intact wall, falling to ${SIEGE_FIRE.BALLISTA}× — a field ballista's figure — as the wall is broken under it. Spread across the whole attacking host. 30% of its power finds its mark (60% at Siegecraft mastery). A light frame: their trebuchets hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, when the besieger's list reaches it — by default after your Tower Catapults are wrecked.`,
   forkpoles: `Your wall works ${PARAPET.PER_WALL_LEVEL.forkpoles} per wall level in one attack, each needing ${PARAPET.HANDS.forkpoles} footmen or cavalry. A pushed ladder carries nobody over, and ${Math.round(PARAPET.PUSHED_KILLED * 100)}% of its troops die in the fall. Not spent, and never a target.`,
   rocks: `Your wall throws ${PARAPET.PER_WALL_LEVEL.rocks} per wall level in one attack, one footman or cavalryman to a rock. Every ${PARAPET.ROCKS_PER_KILL} kill one soldier on a rope; the rest of the rope party still gets over.`,
-  hoardings: `Each shelters your garrison from ${Math.round(HOARDING.BALLISTAE_SHELTERED * 100)}% of one ballista. The fire it stops lands on the timber, and their trebuchets shoot it too once your Tower Catapults and Springalds are silent.`,
+  hoardings: `Each shelters your garrison from ${Math.round(HOARDING.BALLISTAE_SHELTERED * 100)}% of one ballista. The fire it stops lands on the timber, and their trebuchets shoot it too when the besieger's list reaches it.`,
   fire_pots: `${WALL_STORES.POTS_PER_ENGINE} pots burn one siege tower or one battering ram; fewer leave it scorched. Your wall throws ${PARAPET.PER_WALL_LEVEL.fire_pots} per wall level in one attack, one footman or cavalryman to a pot, and never more than there are engines to burn. They cannot be shot at.`,
   boiling_oil: `Each cauldron scalds ${Math.round(COUNTER_DUEL.OIL_SCALD_PER_CAULDRON * 100)}% of the troops pushing the rams, up to ${Math.round(COUNTER_DUEL.OIL_SCALD_CAP * 100)}% in one attack — and a ram with nobody on its beams does not swing. It does nothing to the ram itself. Each cauldron needs ${PARAPET.HANDS.boiling_oil} footmen or cavalry to pour it.`,
 };
-
-const WEAPON_NAME: Record<string, string> = Object.fromEntries(
-  WAR_FOUNDRY_LADDER.filter((s) => s.gearKey).map((s) => [s.gearKey!, s.name]),
-);
 
 const ENGINE_TIP: Record<string, string> = {
   ropes: "Escalade: each crewed team puts 10 attackers over the wall, where it gives the garrison no bonus at all (everyone else climbs into +50%). Cannot be cut or broken, and its crew is never hurt — but Rocks kill the troops on the rope, one for every five thrown.",
   ladders: "Escalade: each team puts 30 attackers over the wall at no bonus to the garrison. Cannot be broken, and its crew is never hurt — but each Fork Pole pushes one ladder off: its troops stay outside and a tenth of them die.",
   siege_towers: "Escalade at its best: 100 troops over the wall at no bonus to the garrison. Slow, dear, and made of timber — ten Fire Pots burn one outright, Tower Catapults shoot it, and its crew can be killed with it.",
   rams: "THE wall-breaker: ten of them take about a tenth off a Citadel in one castle attack. All of its power lands on masonry and none of it anywhere else. Needs 6 troops each to push, who take no part in the assault until the gate gives — Boiling Oil is poured on them where they stand, and Fire Pots burn the ram.",
-  ballistae: "The engine that kills men: bolt fire spread across the whole garrison, and the deadliest thing you can bring to a wall. Touches neither wall nor building. Hoardings shelter the garrison from it — and it is a light frame: Tower Catapults hit it three times as hard as anything else, so bring trebuchets to keep them busy.",
-  trebuchets: "The only engine that reaches walls, buildings AND their Battlements — but an inaccurate one: just 30% of its power finds masonry (60% at Siegecraft mastery). The bombard engine. Tower Catapults answer it, and shoot back. Where it aims is your standing order.",
+  ballistae: "The engine that kills men: bolt fire spread across the whole garrison, and the deadliest thing you can bring to a wall. 30% of its power finds its mark (60% at Siegecraft mastery). Touches neither wall nor building. Hoardings shelter the garrison from it — and it is a light frame: Tower Catapults hit it three times as hard as anything else, so bring trebuchets to keep them busy.",
+  trebuchets: "The only engine that reaches walls, buildings AND their Battlements — but an inaccurate one. Untrained, 30% of what it throws at a wall lands, and 20% at buildings or Battlements; Siegecraft mastery raises those to 60%, 50% and 40%. The bombard engine. Tower Catapults shoot first, and your trebuchets answer with what is left standing. What it shoots at, and in what order, is your standing order.",
 };
 
 // N engineer sprites = how many crew a single engine.
@@ -195,24 +188,6 @@ function maxAffordable(cost: Cost, have: Cost): number {
   return Number.isFinite(m) ? m : 0;
 }
 
-// Resource requirement rows (icon + need vs have) for a hover cost table.
-function resReqs(cost: Cost, have: Cost): Req[] {
-  const order: [ResKind, string][] = [
-    ["wood", "Wood"],
-    ["stone", "Stone"],
-    ["ore", "Ore"],
-    ["gold", "Gold"],
-  ];
-  return order
-    .filter(([k]) => (cost[k as keyof Cost] ?? 0) > 0)
-    .map(([k, label]) => ({
-      icon: <ResIcon kind={k} size={16} />,
-      label,
-      need: cost[k as keyof Cost],
-      have: have[k as keyof Cost],
-    }));
-}
-
 export default async function SiegePage({
   searchParams,
 }: {
@@ -240,17 +215,7 @@ export default async function SiegePage({
   const defensive = tab === "defense";
   const path = defensive ? "/siege?tab=defense" : "/siege?tab=offense";
   const wallLevel = level(p, "walls");
-  // The catapult orders, with the split each one means spelt out on its face.
-  const catapultOptions = Object.fromEntries(
-    (Object.keys(CATAPULT_ORDERS) as (keyof typeof CATAPULT_ORDERS)[]).map((k) => {
-      const o = CATAPULT_ORDERS[k];
-      const pct = (n: number) => Math.round(n * 100);
-      return [k, { name: o.name, does: `${o.does} ${pct(o.trebuchets)}% trebuchets · ${pct(o.ballistae)}% ballistae · ${pct(o.siege_towers)}% towers.` }];
-    }),
-  ) as Record<keyof typeof CATAPULT_ORDERS, { name: string; does: string }>;
-
   const offense = WAR_FOUNDRY_LADDER.filter((s) => s.side === "offense");
-  const defense = WAR_FOUNDRY_LADDER.filter((s) => s.side === "defense");
 
   // Engineers busy crewing gear vs idle; engines built vs actually manned.
   const gearKeys = Object.keys(SIEGE_GEAR) as (keyof typeof SIEGE_GEAR)[];
@@ -424,21 +389,7 @@ export default async function SiegePage({
           guide="/guide#army"
         >
           <ul className="orders" style={{ marginBottom: 14 }}>
-            <StandingOrder
-              icon="🎯"
-              title="Where the trebuchets aim"
-              why={
-                <>
-                  A trebuchet can only throw its stone at one thing. In their Battlements it takes
-                  the Tower Catapults first, then the Springalds, then the Hoardings.
-                </>
-              }
-              command="setSiegeStance"
-              field="stance"
-              path={path}
-              current={p.army.siegeStance ?? "balanced"}
-              options={TREBUCHET_ORDERS}
-            />
+            <AttackOrders p={p} path={path} />
           </ul>
           <div className="card-grid">
             {offense.map((step) => {
@@ -523,52 +474,7 @@ export default async function SiegePage({
           guide="/guide#defense"
         >
           <ul className="orders" style={{ marginBottom: 14 }}>
-            <StandingOrder
-              icon="🎯"
-              title="Where the Tower Catapults aim"
-              why={
-                <>
-                  Their fire is shared across the besieger&rsquo;s trebuchets, ballistae and siege
-                  towers. When one of those is beaten or absent, its share goes to the others.
-                </>
-              }
-              command="setCatapultOrder"
-              field="order"
-              path={path}
-              current={p.army.catapultOrder ?? "duel"}
-              options={catapultOptions}
-            />
-            <StandingOrder
-              icon="🔥"
-              title="What the Fire Pots are thrown at"
-              why={
-                <>
-                  {WALL_STORES.POTS_PER_ENGINE} pots burn one engine, and every pot thrown is gone.
-                  You hold <b>{p.army.siegeCounters.fire_pots.toLocaleString("en-US")}</b>.
-                </>
-              }
-              command="setFirePotOrder"
-              field="order"
-              path={path}
-              current={p.army.firePotOrder ?? "towers"}
-              options={FIRE_POT_ORDERS}
-            />
-            <StandingOrder
-              icon="🧱"
-              title="Which job on the parapet is manned first"
-              why={
-                <>
-                  Fire Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry
-                  — one to a pot or a rock, {PARAPET.HANDS.boiling_oil} to a cauldron,{" "}
-                  {PARAPET.HANDS.forkpoles} to a pole — and they still fight afterwards. A thin garrison mans them in this order until it runs out of hands.
-                </>
-              }
-              command="setParapetOrder"
-              field="order"
-              path={path}
-              current={p.army.parapetOrder ?? "towers"}
-              options={PARAPET_ORDERS}
-            />
+            <BattlementOrders p={p} path={path} />
           </ul>
 
           {BATTLEMENT_GROUPS.map((group) => (
@@ -608,9 +514,9 @@ export default async function SiegePage({
                           </Info>
                           <div className="bcard-sub">
                             {unlocked ? (
-                              <span className="siege-chip on">✓ Foundry {c.foundryLevel}</span>
+                              <span className="siege-chip on">✓ Yard {c.foundryLevel}</span>
                             ) : (
-                              <span className="siege-chip off">🔒 Needs Foundry {c.foundryLevel}</span>
+                              <span className="siege-chip off">🔒 Needs Yard {c.foundryLevel}</span>
                             )}
                           </div>
                         </div>

@@ -1,3 +1,4 @@
+import { ladderScores } from "@/lib/server/ladder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FORUM_LIMITS, FORUM_REACTIONS, forumChannel } from "@/lib/constants/forum";
@@ -7,7 +8,6 @@ import { findAccount, getThread, listPosts } from "@/lib/server/accounts";
 import { getThreadExtra, markRead, getReadMap } from "@/lib/server/forumExtra";
 import { playerIdForAccount } from "@/lib/server/auth";
 import { getWorld } from "@/lib/server/world";
-import { rankingScore } from "@/lib/engine";
 import { forumDeleteOwn, forumEditPost, forumModerate, forumReact, forumReply } from "../../actions";
 import { Editor } from "../../Editor";
 import { PostBody } from "../../PostBody";
@@ -43,7 +43,7 @@ async function gameIdentities(accountIds: string[]): Promise<Map<string, GameIde
   try {
     const world = await getWorld();
     const ladder = Object.values(world.players)
-      .map((p) => ({ id: p.id, score: rankingScore(p) }))
+      .map((p) => ({ id: p.id, score: (ladderScores(world).get(p.id) ?? 0) }))
       .sort((a, b) => b.score - a.score);
     const rank = new Map(ladder.map((r, i) => [r.id, i + 1]));
     for (const accountId of accountIds) {
@@ -53,7 +53,7 @@ async function gameIdentities(accountIds: string[]): Promise<Map<string, GameIde
       out.set(accountId, {
         empire: p.name,
         race: RACE_NAMES[p.race as Race] ?? p.race,
-        score: rankingScore(p),
+        score: (ladderScores(world).get(p.id) ?? 0),
         rank: rank.get(p.id) ?? 0,
       });
     }

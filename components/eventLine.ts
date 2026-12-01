@@ -1,6 +1,6 @@
 import type { GameEvent } from "@/lib/engine";
+import { fmt } from "@/lib/format";
 
-const fmt = (n: number) => Math.floor(n).toLocaleString("en-US");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pretty = (s: string) => cap(s.replace(/_/g, " "));
 const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
@@ -28,16 +28,19 @@ export function eventLine(e: GameEvent): string {
     // 200-character run of parenthesised asides, which buried every other
     // event around it and was unreadable anyway. The figures live on the
     // intelligence desk in columns; this says only that they arrived.
-    // The op is named and the outcome is plain — "the mission is undone" said
-    // neither which mission nor what undone meant, and three identical rows in
-    // a feed answered nothing without three clicks.
+    // The engine's own line for each: which mission, what it did, who was
+    // caught. Older tidings carry no line and fall back to the bare fact.
     case "spyReport":
-      return `🗡 ${e.op} against ${e.targetName} — ${e.caught ? "our hand was seen, and they know us" : "done, and no one the wiser"}.`;
-    case "spiesCaught": return `🗡 We seized ${e.executed} spies of ${e.attackerName} (${e.op}) — all put to the sword.`;
+      return `🗡 ${e.detail || `${e.op} against ${e.targetName}.`}`;
+    case "spiesCaught":
+      return `🗡 ${e.detail || `We seized ${e.executed} spies of ${e.attackerName} (${e.op}).`}`;
     case "sabotaged": return `🔥 ${e.detail}`;
-    case "scoutReport": return `👁 Whispers return from ${e.targetName}.`;
+    // The engine's own line: it says which mission, and whether the scouts
+    // reported, refused or came back with nothing.
+    case "scoutReport": return `👁 ${e.detail || `Scouts return from ${e.targetName}.`}`;
     case "marketSale": return `⚖ At the Bazaar, ${fmt(e.amount)} ${e.resource} fetched ${fmt(e.goldNet)} gold (the fee taken).`;
     case "clanEvent": return `🛡 ${e.detail}`;
+    case "clanWar": return `⚔ ${e.detail}`;
     case "crownClock":
       if (e.scope === "overlord") {
         return e.gained
@@ -63,6 +66,8 @@ export function eventHref(e: GameEvent): string | undefined {
   switch (e.type) {
     case "scoutReport":
     case "spyReport":
+    case "spiesCaught":
+    case "sabotaged":
       // No id, no link. This used to fall back to a bare list page, which
       // promised a report and delivered an index — and for every tiding filed
       // before covert records existed that index was EMPTY, so the one case the
@@ -82,6 +87,8 @@ export function eventLinkLabel(e: GameEvent): string {
   switch (e.type) {
     case "scoutReport":
     case "spyReport":
+    case "spiesCaught":
+    case "sabotaged":
       return "read the report";
     case "battleResult":
     case "attacked":
@@ -117,6 +124,8 @@ export function eventTone(e: GameEvent): EventTone {
       return "trade";
     case "clanEvent":
       return "clan";
+    case "clanWar":
+      return "war";
     case "crownClock":
       return "crown";
     case "info":
@@ -145,11 +154,21 @@ const MODE_ICON: Record<string, string> = {
 
 const OP_ICON: Record<string, string> = {
   // Scouts — what was looked at.
+  steal_gold: "coin",
+  sabotage_battlements: "brick",
+  survey_resources: "caravan",
+  survey_gold: "coin",
+  map_army: "army",
+  map_buildings: "brick",
+  map_population: "army",
+  map_veterancy: "army",
+  map_research: "research",
+  map_siege: "siege",
+  map_defences: "brick",
+  map_orders: "idea",
+  // Missions filed before the 2026-11 rework, still in the five-day log.
   survey_coffers: "coin",
   map_walls: "brick",
-  map_army: "army",
-  map_siege: "siege",
-  map_research: "research",
   // Spies — what was done.
   torch_stores: "fire",
   steal_resources: "caravan",
@@ -175,7 +194,7 @@ export function eventIcon(e: GameEvent): string | undefined {
     case "spiesCaught":
       return "target";
     case "sabotaged":
-      return "fire";
+      return (e.opId && OP_ICON[e.opId]) ?? "fire";
     case "researchComplete":
       return "research";
     case "buildComplete":
@@ -189,6 +208,7 @@ export function eventIcon(e: GameEvent): string | undefined {
     case "marketSale":
       return "market";
     case "clanEvent":
+    case "clanWar":
       return "clan";
     case "crownClock":
       return "crown";
