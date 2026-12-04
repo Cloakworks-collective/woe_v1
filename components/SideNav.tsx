@@ -66,6 +66,7 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
     items: [
       { href: "/troops", label: "The Army", icon: "army", desc: "Raise footmen/archers/cavalry; hire mercenaries" },
       { href: "/siege", label: "Siege Works", icon: "siege", desc: "Your siege train and your wall's Battlements" },
+      { href: "/strategy", label: "Strategy", icon: "flag", desc: "Standing orders — what your captains do on the attack and on your own wall" },
       { href: "/clan", label: "Clan", icon: "clan", desc: "Your banner — hall, works & vault, chat, wars" },
     ],
   },

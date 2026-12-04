@@ -19,11 +19,13 @@ const pct = (n: number) => Math.round(n * 100);
 /**
  * The besieger's standing orders — two lists for the trebuchets (a castle
  * attack or revenge, and a bombardment), where a bombardment leans in the
- * town, and what the archers do if the garrison sallies. Shown on /siege
- * beside the engines and on /troops beside the army; one block, so the two
- * pages cannot drift apart.
+ * town, and what the archers do if the garrison sallies. Shown on /strategy,
+ * which splits them over two tabs: `siege` is the three orders for the
+ * engines, `field` is the one for the men standing beside them.
  */
-export function AttackOrders({ p, path }: { p: Player; path: string }) {
+export function AttackOrders({ p, path, part }: { p: Player; path: string; part?: "siege" | "field" }) {
+  const siege = part !== "field";
+  const field = part !== "siege";
   const at = (band: { from: number; to: number }) =>
     pct(band.from + (band.to - band.from) * (researchLevel(p, "siegecraft") / MAX_FIELD_LEVEL));
   const accuracy = (
@@ -35,6 +37,7 @@ export function AttackOrders({ p, path }: { p: Player; path: string }) {
   );
   return (
     <>
+      {siege && (<>
       <RankedOrder
         icon="🎯"
         title="Trebuchets — in a castle attack or a revenge"
@@ -88,6 +91,8 @@ export function AttackOrders({ p, path }: { p: Player; path: string }) {
         current={p.army.townAim ?? "random"}
         options={TOWN_AIMS}
       />
+      </>)}
+      {field && (
       <StandingOrder
         icon="🏹"
         title="If they sally — what your archers do"
@@ -103,6 +108,7 @@ export function AttackOrders({ p, path }: { p: Player; path: string }) {
         current={p.army.archerOrder ?? "stand"}
         options={ARCHER_ORDERS}
       />
+      )}
     </>
   );
 }

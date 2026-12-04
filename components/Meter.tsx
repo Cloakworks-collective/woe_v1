@@ -10,6 +10,7 @@ export function Meter({
   display,
   icon,
   tone,
+  info,
 }: {
   label: string;
   value: number;
@@ -17,6 +18,8 @@ export function Meter({
   display?: ReactNode; // overrides the "value / max" readout
   icon?: ReactNode;
   tone?: "good" | "warn" | "bad";
+  /** An ⓘ (or anything else) set beside the label — the rules behind the number. */
+  info?: ReactNode;
 }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
   const state = tone ?? (pct >= 66 ? "good" : pct >= 33 ? "warn" : "bad");
@@ -26,6 +29,7 @@ export function Meter({
         <span className="meter-label">
           {icon != null && <span className="meter-icon">{glyphs(icon)}</span>}
           {glyphs(label)}
+          {info}
         </span>
         <span className="meter-num">
           {display ?? `${value.toLocaleString("en-US")} / ${max.toLocaleString("en-US")}`}

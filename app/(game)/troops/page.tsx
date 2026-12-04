@@ -2,9 +2,6 @@ import Link from "next/link";
 
 import { BareBadge } from "@/components/BareBadge";
 import { Btn } from "@/components/Btn";
-import { AttackOrders } from "@/components/AttackOrders";
-import { BattlementOrders } from "@/components/BattlementOrders";
-import { StandingOrder } from "@/components/StandingOrder";
 import { TiredArt } from "@/components/TiredArt";
 import { CmdForm } from "@/components/CmdForm";
 import { CountInput } from "@/components/CountInput";
@@ -22,9 +19,6 @@ import {
   EXPERIENCE,
   MERCENARIES,
   SCATTERING,
-  SALLY_ORDERS,
-  SCOUT_ORDERS,
-  SORTIE,
   STAMINA,
   TIER_INFO,
   TRAINING_COSTS,
@@ -738,32 +732,31 @@ export default async function TroopsPage({
               max={STAMINA.MAX}
               icon="🔥"
               display={`${p.army.stamina} / ${STAMINA.MAX}`}
+              info={
+                <Info
+                  title="Stamina"
+                  tip="How hard your army can swing today."
+                  guide="/guide#veterancy"
+                  guideLabel="Veterancy & stamina"
+                  bullets={[
+                    <><b>It is your intensity.</b> At 70 you fight at 70%, at 30 at 30%. There is no floor.</>,
+                    <><b>The cost is the work.</b> Cut through the whole enemy host and you are fully spent; a fifth of it spends a fifth.</>,
+                    <><b>Who swung matters.</b> Footmen tire ×{STAMINA.DRAIN_RATE.footman}, cavalry ×{STAMINA.DRAIN_RATE.cavalry}, archers ×{STAMINA.DRAIN_RATE.archer}. Engines tire nobody.</>,
+                    <><b>Below {STAMINA.MERCY_FLOOR}</b> you lay down arms to anything but a revenge — below {STAMINA.MERCY_FLOOR_WAR} in a clan war.</>,
+                    <><b>Recovers {STAMINA.PASSIVE_RECOVERY_PER_TURN} a turn</b> on its own, or at once for food.</>,
+                  ]}
+                />
+              }
             />
-            <ul className="condition-why">
-              <li>
-                The cost IS the work: cut through the whole enemy host and you are{" "}
-                <b>fully spent</b>; cut through a fifth and you spend a fifth. Swinging hard tires
-                an army — holding a line does not.
-              </li>
-              <li>
-                And it depends on <b>who did the swinging</b>: footmen tire{" "}
-                <b>×{STAMINA.DRAIN_RATE.footman}</b> for the same work, cavalry{" "}
-                <b>×{STAMINA.DRAIN_RATE.cavalry}</b>, archers{" "}
-                <b>×{STAMINA.DRAIN_RATE.archer}</b>. The melee is the hardest labour on the field.
-                Engines tire nobody — a crew cranks a windlass.
-              </li>
-              <li>
-                Stamina <b>is</b> your intensity, in a straight line: at 70 you fight at 70%, at 30
-                at 30%. There is no floor under it.
-              </li>
-              <li>
-                Below <b>{STAMINA.MERCY_FLOOR}</b> you lay down arms to anything but a revenge —
-                below <b>{STAMINA.MERCY_FLOOR_WAR}</b> in a clan war.
-              </li>
-              <li>
-                Recovers <b>{STAMINA.PASSIVE_RECOVERY_PER_TURN}/turn</b> on its own.
-              </li>
-            </ul>
+            <p className="condition-fig">
+              Fighting at <b>{Math.round((p.army.stamina / STAMINA.MAX) * 100)}%</b> intensity
+            </p>
+            {restGap > 0 && (
+              <p className="condition-fig">
+                <b>{fmt(restGap)}</b> short · rested in{" "}
+                {fmt(Math.ceil(restGap / STAMINA.PASSIVE_RECOVERY_PER_TURN))} turns on its own
+              </p>
+            )}
             {/* Rest: food only, no action turns, bought by the point. */}
             <div className="rest-row">
               <span className="rest-label">
@@ -819,33 +812,23 @@ export default async function TroopsPage({
               tone="good"
               icon="🎖"
               display={`+${(veterancyBonus(p.army.experiencePoints) * 100).toFixed(1)}%`}
+              info={
+                <Info
+                  title="Veterancy"
+                  tip="Experience your regulars carry. It has no ceiling."
+                  guide="/guide#experience"
+                  guideLabel="What a battle pays"
+                  bullets={[
+                    <><b>+2% per {fmt(EXPERIENCE.POINTS_PER_STEP)} points</b> to the power and health of your regulars. {fmt(EXPERIENCE.POINTS_FOR_DOUBLE)} is +100%.</>,
+                    <><b>Earned by killing:</b> +{EXPERIENCE.PER_CASUALTY} an enemy casualty, and +{EXPERIENCE.ATTACKER_PER_VETERAN} more per veteran if you attacked.</>,
+                    <><b>Punching up</b> pays double or treble. Massacring someone far beneath you takes points off.</>,
+                    <><b>It lives in your veterans.</b> Lose a tenth of them and a tenth goes too; sending them home costs half that.</>,
+                    <><b>Recruits</b> — a regular&rsquo;s first {EXPERIENCE.RECRUIT_HOURS} hours — get no bonus and cost nothing if lost.</>,
+                    <><b>Sellswords</b> earn none and cost none.</>,
+                  ]}
+                />
+              }
             />
-            <ul className="condition-why">
-              <li>
-                An uncapped ledger, not a bar that fills. Every{" "}
-                <b>{fmt(EXPERIENCE.POINTS_PER_STEP)}</b> points is another <b>+2%</b> to the power{" "}
-                <i>and</i> health of your regulars — {fmt(EXPERIENCE.POINTS_FOR_DOUBLE)} is +100%,
-                and nothing stops it there.
-              </li>
-              <li>
-                <b>+{EXPERIENCE.PER_CASUALTY}</b> an enemy casualty, and{" "}
-                <b>+{EXPERIENCE.ATTACKER_PER_VETERAN}</b> more per veteran regular if you were the
-                attacker.
-              </li>
-              <li>
-                Experience lives in your veterans: lose a tenth of them and a tenth of it goes with
-                them. Sending veterans home costs half that share.
-              </li>
-              <li>
-                A regular is a <b>recruit</b> for his first {EXPERIENCE.RECRUIT_HOURS} hours: no
-                bonus, and nothing lost if he falls or is sent home.
-              </li>
-              <li>
-                Punching up pays <b>double or treble</b>; massacring somebody far beneath you takes
-                points off outright.
-              </li>
-              <li>Sellswords earn none and cost none.</li>
-            </ul>
             <p className="condition-fig">
               <b>{fmt(veteransOf(p.army))}</b> veterans
               {recruits > 0 && (
@@ -865,133 +848,35 @@ export default async function TroopsPage({
           </div>
 
           <div className="condition-card">
-            <Meter label="Muster beds" value={quartered} max={musterCap} icon="🛏" />
-            <ul className="condition-why">
-              <li>
-                Each Muster Hall houses <b>{TROOPS_PER_MUSTER_HALL}</b> — the hard cap on your
-                standing army.
-              </li>
-              <li>
-                <b>Hired blades sleep in it too.</b> A sellsword takes a bed exactly like a soldier.
-              </li>
-              <li>A bombarded hall holds proportionally fewer until you mend it.</li>
-            </ul>
+            <Meter
+              label="Muster beds"
+              value={quartered}
+              max={musterCap}
+              icon="🛏"
+              info={
+                <Info
+                  title="Muster beds"
+                  tip="The hard cap on your standing army."
+                  guide="/guide#regulars"
+                  guideLabel="Saving & killing regulars"
+                  bullets={[
+                    <><b>{TROOPS_PER_MUSTER_HALL} beds</b> for each level of the Muster Hall.</>,
+                    <><b>Hired blades sleep here too.</b> A sellsword takes a bed exactly like a soldier.</>,
+                    <><b>A bombarded hall</b> holds fewer until you mend it.</>,
+                    <><b>Discharging</b> needs an empty Hearthstead bed for each man, and never drops you under the {Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line.</>,
+                  ]}
+                />
+              }
+            />
             <p className="condition-fig">
-              <b>{fmt(musterFree)}</b> bed{musterFree === 1 ? "" : "s"} free ·{" "}
-              <b>{fmt(safeDischarge)}</b> safe to discharge (capped by {fmt(Math.max(0, housingFree))}{" "}
-              empty Hearthstead bed{housingFree === 1 ? "" : "s"} and the {Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line) ·{" "}
-              <a href="/guide#regulars">📜 saving &amp; killing regulars</a>
+              <b>{fmt(musterFree)}</b> bed{musterFree === 1 ? "" : "s"} free
+            </p>
+            <p className="condition-fig">
+              <b>{fmt(safeDischarge)}</b> safe to discharge · {fmt(Math.max(0, housingFree))} empty Hearthstead bed
+              {housingFree === 1 ? "" : "s"}
             </p>
           </div>
         </div>
-      </Panel>
-
-      <div id="strategy" />
-      {/* ── Strategy: the army's standing orders ────────────────────────────
-          These are decisions about your HOST, so they belong beside it rather
-          than on the Siege Works page (where the sortie used to live — the
-          engines are equipment, this is doctrine). */}
-      <Panel
-        title="⚔ Strategy — your standing orders"
-        info="Doctrine your captains follow without being asked, so a battle fought while you are asleep is still fought your way. Set them once and they hold until you change them."
-        guide="/guide#battle"
-      >
-        <div className="battlement-group-head">
-          <span className="battlement-group-name">When you attack</span>
-          <span className="battlement-group-does">Four orders your army carries to someone else&rsquo;s wall.</span>
-        </div>
-        <ul className="orders">
-          <AttackOrders p={p} path="/troops#strategy" />
-        </ul>
-        <div className="battlement-group-head" style={{ marginTop: 16 }}>
-          <span className="battlement-group-name">When you are attacked</span>
-          <span className="battlement-group-does">Five orders your garrison follows on your own wall.</span>
-        </div>
-        <ul className="orders">
-          <li className="order">
-            <div className="order-head">
-              <span className="order-name">🐎 When besieged</span>
-              <span className={`order-state${p.army.sortieEnabled ? " is-on" : ""}`}>
-                {p.army.sortieEnabled ? "Ride out at the siege lines" : "Hold the wall"}
-              </span>
-            </div>
-            <p className="order-why">
-              Cavalry gain nothing from a parapet and everything from open ground, so this is a real
-              choice of shape rather than a switch to leave on: a cavalry-heavy defender wants to ride
-              out, a footman-heavy one almost certainly does not. Your footmen and cavalry ride
-              together; you keep the wall&apos;s protection either way, but the attacker&apos;s
-              screen draws off riders by the head before any reach their engines.
-            </p>
-            {/* THE GATES, live. The order used to sit enabled and silently
-                never fire — a player at 60 stamina or with a thin screen had
-                no way to see why their captains kept the gates shut. */}
-            {p.army.sortieEnabled && (() => {
-              const cap = Math.floor(
-                (troopTotal(p.army.footmen) + troopTotal(p.army.cavalry)) * MERCENARIES.CAP_RATIO,
-              );
-              const screenHave = troopTotal(p.army.mercenaries.footmen) + troopTotal(p.army.mercenaries.cavalry);
-              const screenNeed = Math.ceil(cap * SORTIE.MIN_SCREEN);
-              const rested = p.army.stamina >= SORTIE.MIN_STAMINA;
-              const screened = cap <= 0 || screenHave >= screenNeed;
-              return (
-                <p className="order-why" style={{ marginTop: 4 }}>
-                  Your captains only open the gates <b>rested and screened</b>:{" "}
-                  <span style={{ color: rested ? "var(--pos)" : "var(--neg)", fontWeight: 700 }}>
-                    {rested ? "✓" : "✗"} stamina {p.army.stamina} / {SORTIE.MIN_STAMINA}
-                  </span>
-                  {" · "}
-                  <span style={{ color: screened ? "var(--pos)" : "var(--neg)", fontWeight: 700 }}>
-                    {screened ? "✓" : "✗"} hired screen {screenHave} / {screenNeed}
-                  </span>
-                  {!rested || !screened ? " — until both hold, the order stands but nobody rides." : ""}
-                </p>
-              );
-            })()}
-            <CmdForm name="setSortie" path="/troops#strategy">
-              <input type="hidden" name="enabled" value={p.army.sortieEnabled ? "false" : "true"} />
-              <Btn className="btn">
-                {p.army.sortieEnabled ? "Hold the wall instead" : "Order the sortie"}
-              </Btn>
-            </CmdForm>
-          </li>
-
-          <StandingOrder
-            icon="🗡"
-            title="What the sally goes for"
-            why={
-              <>
-                Only riders who get past the besieger&rsquo;s cavalry and footmen reach the rear.
-                This says what they do there. Wrecked engines and dead engineers cripple the next
-                siege; dead archers thin the army itself.
-              </>
-            }
-            command="setSallyOrder"
-            field="order"
-            path="/troops#strategy"
-            current={p.army.sallyOrder ?? "both"}
-            options={SALLY_ORDERS}
-            held={p.army.sortieEnabled ? undefined : "Gates shut"}
-          />
-          <BattlementOrders p={p} path="/troops#strategy" />
-          <StandingOrder
-            icon="👁"
-            title="What your scouts guard"
-            why={
-              <>
-                Your {fmt(p.army.scouts + p.army.mercenaries.scouts)} scouts are always on watch:
-                they make enemy spies need larger parties and lose more people. A focus counts them
-                twice against the missions it names and a fifth less against the rest. An enemy who
-                scouts your standing orders will see this one.{" "}
-                <Link href="/guide#shadows">How the watch works</Link>
-              </>
-            }
-            command="setScoutOrder"
-            field="order"
-            path="/troops#strategy"
-            current={p.army.scoutOrder ?? "balanced"}
-            options={SCOUT_ORDERS}
-          />
-        </ul>
       </Panel>
     </>
   );

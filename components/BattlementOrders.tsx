@@ -40,8 +40,7 @@ const PARAPET_JOBS = {
 /**
  * The garrison's three standing orders for the Battlements — where the Tower
  * Catapults aim, what the Fire Pots burn, and which job on the parapet gets
- * hands first. Shown on /siege beside the stores and on /troops beside the
- * sally; one block, so the two pages cannot drift apart.
+ * hands first. Shown on /strategy.
  */
 export function BattlementOrders({ p, path }: { p: Player; path: string }) {
   return (

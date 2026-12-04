@@ -194,15 +194,11 @@ function Card({
         </span>
       </div>
 
-      <p className="clanwork-effect">{effect(which, level)}</p>
-
-      {/* The same points the ⓘ carries, on the face of the card — a benefit you
-          have to hover to discover is a benefit most players never find. */}
-      <ul className="clanwork-perks">
-        {points.map((b) => (
-          <li key={b}>{b}</li>
-        ))}
-      </ul>
+      {/* Two lines only: what this level gives, and (below) what the next
+          would. The longer explanation lives in the ⓘ beside the level. */}
+      <p className="clanwork-effect">
+        <span className="clanwork-next-arrow">{level > 0 ? `Lv ${level}:` : "Now:"}</span> {effect(which, level)}
+      </p>
 
       {level > 0 && (
         <div className="clanwork-integ" title={`${pct(integrity)} health`}>

@@ -416,7 +416,7 @@ export default function GuidePage() {
           <b>paid off the moment too few of your own remain to command them</b>. They score{" "}
           <b>half</b> what a regular does on the ladder and never count toward the army floors.
         </p>
-        <h4>Veterancy &amp; stamina</h4>
+        <h4 id="veterancy">Veterancy &amp; stamina</h4>
         <ul>
           <li>
             Veterancy is an <b>uncapped ledger of experience points</b>, not a bar that fills. Every{" "}
@@ -477,7 +477,7 @@ export default function GuidePage() {
         <h4>Standing orders</h4>
         <p>
           These decisions are made <i>before</i> the march, on{" "}
-          <Link href="/troops#strategy">The Army</Link>, and they hold until you change them. A
+          <Link href="/strategy">Strategy</Link>, and they hold until you change them. A
           garrison has three more for its wall — where the Tower Catapults aim, what the Fire Pots
           are thrown at, and which job on the parapet is manned first — covered under{" "}
           <Link href="#defense">Defending the Realm</Link>.
@@ -640,7 +640,7 @@ export default function GuidePage() {
           line. Bombard + revenge to scatter a leader&apos;s people is the classic{" "}
           <b>anti-Overlord</b> play — it cuts their score and can freeze their victory clock.
         </p>
-        <h4>What a battle pays in experience</h4>
+        <h4 id="experience">What a battle pays in experience</h4>
         <p>
           Points are a <b>ledger</b>, tallied from what actually happened rather than awarded in
           flat lumps for showing up:
@@ -870,7 +870,7 @@ export default function GuidePage() {
         </table>
         <p>
           Your Ranger&apos;s Lodge adds {SPYING.WATCH.PER_LODGE_LEVEL} a level and your Pathfinding{" "}
-          {SPYING.WATCH.PER_RESEARCH_LEVEL} a level on top. On the <Link href="/troops#strategy">Troops</Link>{" "}
+          {SPYING.WATCH.PER_RESEARCH_LEVEL} a level on top. On the <Link href="/strategy?tab=defending">Strategy</Link>{" "}
           page you choose what the scouts guard hardest:
         </p>
         <ul>

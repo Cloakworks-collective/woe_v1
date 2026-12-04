@@ -2540,25 +2540,6 @@ a.repair-hint:hover {
   background: var(--panel-alt);
   border: 1px solid var(--border-light);
 }
-/* Bullets, not a paragraph. Each of these cards states four or five separate
-   rules; run together as prose the one you needed was the one you skimmed. */
-.condition-why {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-soft);
-  margin: 0;
-  padding-left: 17px;
-  list-style: disc;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.condition-why > li::marker {
-  color: var(--red);
-}
-.condition-why b {
-  color: var(--heading);
-}
 .condition-fig {
   font-size: 13px;
   margin: 0;
@@ -7843,22 +7824,11 @@ body {
   list-style: disc;
 }
 .tip-points li {
-  margin: 3px 0;
+  margin: 5px 0;
   line-height: 1.45;
 }
-
-/* What a clan work does for its members, on the face of the card. Muted so it
-   reads as reference rather than competing with the level and the raise button. */
-.clanwork-perks {
-  margin: 2px 0 0;
-  padding-left: 15px;
-  list-style: disc;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ink-soft);
-}
-.clanwork-perks li {
-  margin: 3px 0;
+.tip-points li::marker {
+  color: var(--gold, currentColor);
 }
 
 /* ── The calculators (/tools) ─────────────────────────────────────────────

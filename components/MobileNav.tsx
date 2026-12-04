@@ -68,6 +68,7 @@ export function MobileNav({ premium }: { premium: boolean }) {
       items: [
         { href: "/troops", label: "⚔️ The Army" },
         { href: "/siege", label: "🏹 Siege Works" },
+        { href: "/strategy", label: "🚩 Strategy" },
         { href: "/clan", label: "🛡️ Clan" },
       ],
     },

@@ -9,8 +9,6 @@ import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
 import { ResIcon, type ResKind } from "@/components/ResIcon";
-import { AttackOrders } from "@/components/AttackOrders";
-import { BattlementOrders } from "@/components/BattlementOrders";
 import {
   COUNTER_DUEL,
   COUNTER_TYPES,
@@ -388,9 +386,10 @@ export default async function SiegePage({
           info="Engineers crew the heaviest engines first; uncrewed gear cannot be fielded, and enemy spies can sabotage it. The train marches on a castle attack, a revenge and a bombardment — never on a raid."
           guide="/guide#army"
         >
-          <ul className="orders" style={{ marginBottom: 14 }}>
-            <AttackOrders p={p} path={path} />
-          </ul>
+          <p style={{ marginBottom: 14 }}>
+            What these engines shoot at, and in what order, is set on{" "}
+            <a href="/strategy?tab=siege">Strategy → Attacking siege</a>.
+          </p>
           <div className="card-grid">
             {offense.map((step) => {
               const t = step.gearKey!;
@@ -473,9 +472,10 @@ export default async function SiegePage({
           info="Everything your garrison fights a siege with, used when you are attacked in a castle attack, a revenge or a bombardment. Wall Engines are crewed by engineers; Wall Works and Wall Stores need none — Fork Poles, Fire Pots, Boiling Oil and Rocks are worked by your footmen and cavalry, and the stores are spent when thrown. A raid is open country and uses none of it."
           guide="/guide#defense"
         >
-          <ul className="orders" style={{ marginBottom: 14 }}>
-            <BattlementOrders p={p} path={path} />
-          </ul>
+          <p style={{ marginBottom: 14 }}>
+            Where the catapults aim, what the Fire Pots burn and which job is manned first are set
+            on <a href="/strategy?tab=battlements">Strategy → Battlements</a>.
+          </p>
 
           {BATTLEMENT_GROUPS.map((group) => (
             <section className="battlement-group" key={group.key}>
