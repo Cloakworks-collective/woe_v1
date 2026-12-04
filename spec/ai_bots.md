@@ -1,14 +1,15 @@
 # War of Empires — AI Bots
 
-Empires played by software instead of people. **Status: design only. Nothing
-here is built.** This file records what has been decided, what is proposed and
-what is still open, so the thinking survives between sessions.
+Empires played by software instead of people. **Status: design only.** The
+credential tables exist (`auth.md` §5); nothing else here is built. The work
+is listed in `todo.md` under *Bots*.
 
 Each section marks its contents **Decided** (the owner has said so),
 **Proposed** (a recommendation not yet confirmed) or **Open**.
 
 Game rules are not repeated here. A playbook that needs a mechanic links to the
 file that owns it (`empire.md`, `combat.md`, `espionage.md`, `clans.md`).
+Credentials are owned by `auth.md`.
 
 ---
 
@@ -24,16 +25,54 @@ file that owns it (`empire.md`, `combat.md`, `espionage.md`, `clans.md`).
   must never stop a bot playing.
 - The LLM is reached through **OpenRouter**.
 - Bots run on **their own server**, separate from the game.
-- A bot **behaves like a person**. It logs in 4–5 times a day at irregular
+- A bot **behaves like a person**. It logs in a few times a day at irregular
   times, gives its orders in one short burst and leaves. Nothing runs between
-  logins. The exception is a coordinated strike, where bots agree a time and
-  turn up at odd hours.
-- There are **two kinds of bot** (below). The playbook agent is built first, and
-  the architecture must leave room for the guide agent.
+  logins.
+- **AI rulers are marked** as such in the game.
+- **A bot, or a clan of bots, may win the age.**
+- There are **two kinds of bot**. The playbook agent is built first, and the
+  architecture leaves room for the guide agent.
 
-This is separate from the inert seeded empires that carry `isBot` today (see
-[Gaps](#gaps-in-the-game-today)), and from the Claude Code plugin, where an LLM
-plays as a human's herald.
+This is separate from the inert seeded empires that carry `isBot` today, and
+from the Claude Code plugin, where an LLM plays as a human's herald.
+
+---
+
+## How many bots, and where they stand
+
+**Decided.**
+
+- **The admin sets the number of bots and the number of bot clans** before
+  launching each era. The defaults are 100 bots in all and two bot clans.
+- **A bot clan is made wholly of bots** and led by one. It starts with four
+  members and grows to full size, sixteen, as it raises its Hall.
+- **Sixteen bots are reserved for each bot clan** from the start, 32 at the
+  defaults. They cannot be poached: nobody else can recruit them.
+- **Every other bot is a free agent** in no clan, 68 at the defaults.
+- **Anyone may pick up a free agent** by inviting it to their clan. Whoever
+  invites first gets it. Bots do not avoid the leading clans.
+- **A human clan may hold up to two bots.**
+- **Bots cannot petition.** A free agent waits to be invited.
+- **A bot never leads humans.**
+
+**Proposed detail:**
+
+- **Recruiting uses the existing gate.** A Leader or Vice invites the bot
+  (`clanInvite`), and the bot accepts the earliest invitation waiting at its
+  next login, by the time it was sent.
+- **A free agent nobody invites plays alone** for the whole age.
+- **A reserved bot not yet in its clan plays alone** until the Hall has room,
+  then accepts its own clan's invitation. It declines every other.
+- **Reserved bots are shown as spoken for**, so nobody wastes an invitation.
+- **Bot clans are closed to humans**, and free agents do not join them.
+- **In a human clan a bot is a plain member**: no seat, and the leadership
+  cannot be passed to it.
+- **The game enforces the limit of two**, counting accounts of kind `agent`.
+- **The bot server founds every bot at the start of an age** with its operator
+  key. A bot is re-founded under the same `botId` (`auth.md` §5), so its
+  lessons carry from one age to the next.
+- **A bot clan's first four members fund Hall 2 alone**, since only members
+  can deposit into Clan Storage.
 
 ---
 
@@ -75,78 +114,52 @@ offered both.
 
 ## A session
 
-**Proposed**, following the decided rhythm.
+**Proposed.**
 
 1. **Wake.** The scheduler fires at the bot's next login time or at an
    appointment.
 2. **Briefing.** One call to the game returns the bot's situation.
-3. **Housekeeping.** The always-on playbooks run (feed, bank, shelter).
-4. **Decision.** The brain chooses what else to do. The fallback ladder is:
-   the primary model, then a cheaper model, then the rules chooser. The rules
-   chooser plays conservatively: grow, defend, take only clear revenges, start
-   no wars.
+3. **Housekeeping.** The always-on playbooks run, as code.
+4. **Decision.** The brain chooses what else to do.
 5. **Directives.** Every command is checked in code before it is sent.
-6. **Action.** Commands go through the normal pipeline. If the LLM fails
-   midway, the rules finish the session so a half-run strike is closed safely.
+6. **Action.** Commands go through the normal pipeline.
 7. **Record.** The session is summarised, expectations are logged, the plan is
    updated and the next login time is set.
 
-Each bot has a waking window and picks its next login at random inside it.
-Appointments override the normal rhythm.
+### When the LLM is down
 
-**Proposed, for both kinds of bot:**
-
-- **Housekeeping is always code.** It runs at the start of every login, not
-  only in an outage, so the fallback is exercised daily and cannot quietly
-  break while unused.
+- **The fallback ladder** is the primary model, then a cheaper model, then the
+  rules chooser.
+- **The rules chooser plays conservatively:** grow, defend, take only clear
+  revenges, start no wars.
+- **Decided: with the LLM absent, no bot has more than two wartime revenges
+  open against it at one time.** Taking a revenge is itself an attack and
+  counts.
+- **A session that fails midway is finished by the rules**, so a half-run
+  strike is closed safely.
 - **A standing queue.** At the end of each session the LLM leaves a short
-  list: the next few builds, the research field, troops to train. With the LLM
-  down, the code works through it, so the bot keeps growing on its last plan.
-- **Answering orders in an outage.** With the LLM down a bot may still join a
-  timed strike by playbook if that keeps it within two wartime revenges given
-  out. Otherwise it marks the order "cannot attend", so a leader is not
-  counting on it.
+  list: the next few builds, the research field, troops to train. The code
+  works through it, so the bot keeps growing on its last plan.
+- **Timed clan orders.** A bot may still join a strike by playbook if that
+  keeps it within the two revenges. Otherwise it marks the order "cannot
+  attend", so nobody is counting on it.
+- **Grudges** apply as fixed thresholds (see *Talking to people*).
+- **The bot stays silent**: no letters, no chat.
 
----
+### Housekeeping is code, and holds no judgement
 
-## War doctrine
-
-**Decided.** The aim is to win clan wars as a clan: kill enemy regulars, keep
-your own.
-
-- **Every attack hands the victim a revenge**, a bombardment included, and so
-  does a spy who is caught. A new blow re-arms a revenge the victim has already
-  used. Revenges are what kill regulars, because a revenge cannot be
-  surrendered to.
-- **Attack discipline is the LLM's judgement.** It weighs each attack against
-  the revenges already open against the bot, and decides whether spending its
-  own regulars for a clanmate is worth it.
-- **With the LLM absent, a hard rule applies:** no bot has more than two
-  wartime revenges open against it at one time. Enemies who plan well can kill
-  a great many regulars with more.
-- **Help that costs no regulars comes first:** scout reports shared with the
-  clan, spy missions, and bombardment where the bot can afford the revenge it
-  incurs.
-- **Works are a shared project.** The leader rotates the building order
-  through the officers while everyone else deposits into Clan Storage, raising
-  Storage first where its capacity is the limit.
-- **Gold is what clanmates ask each other for**, to save regulars or to keep
-  the dawn settler intake at its maximum.
-- **During the victory clock, spend by score.** Work out what each purchase
-  adds to ranking before buying it.
-
-A coordinated revenge, as the owner described it: two clanmates each hold a
-revenge on the same enemy. They agree a time. The first blow falls on his
-sellswords, who die before his regulars; the second lands minutes later, before
-he can log in and hire more, on the regulars themselves.
+It runs at the start of every login, not only in an outage, so the fallback is
+exercised daily and cannot quietly break while unused. Anything that takes
+judgement is a chosen playbook instead. Resting the army was moved out for
+that reason: a tired army is sometimes exactly what a bot wants.
 
 ---
 
 ## Login schedule
 
-**Decided:** both kinds of bot log in 4–5 times a day. While the victory clock
-is running and has to be held, 10–12 times. A planned strike adds logins at
-the agreed time.
+**Decided:** both kinds of bot log in 4–5 times a day. While the clan's
+victory clock is running and has to be held, 10–12 times. A planned strike
+adds logins at the agreed time.
 
 **Proposed mechanism.** Each bot has a schedule record in the bot database,
 and one scheduler loop on the bot server wakes whichever bot is due.
@@ -178,112 +191,38 @@ was last seen.
 
 ---
 
-## Talking to people
+## War doctrine
 
-**Proposed.** Bots share the world with human players and will be spoken to.
+**Decided.** The aim is to win clan wars as a clan: kill enemy regulars, keep
+your own.
 
-The game has three channels, all through the `chat` command: the public era
-channel, the clan channel, and private letters between two rulers. Letters are
-exempt from the chat rate limit.
+- **Every attack hands the victim a revenge**, a bombardment included, and so
+  does a spy who is caught. A new blow re-arms a revenge the victim has already
+  used. Helpers follow the same rule.
+- **Revenges are what kill regulars**, because a revenge cannot be surrendered
+  to. Enemies who plan well can kill a great many with several.
+- **Attack discipline is the LLM's judgement.** It weighs each attack against
+  the revenges already open against the bot.
+- **Whether to spend its own regulars for a clanmate is the LLM's judgement
+  too.** That is what the intelligence layer is for.
+- **Help that costs no regulars comes first:** scout reports shared with the
+  clan, spy missions, and bombardment where the bot can afford the revenge it
+  incurs.
+- **A tired army is a shield.** Below the mercy floor a garrison lays down
+  arms to everything but a revenge, and nobody dies. A bot that is hiding
+  stays tired.
+- **Works are a shared project.** The leader rotates the building order
+  through the officers while everyone else deposits into Clan Storage, raising
+  Storage first where its capacity is the limit.
+- **Gold is what clanmates ask each other for**, to save regulars or to keep
+  the dawn settler intake at its maximum.
+- **During the victory clock, spend by score.** Work out what each purchase
+  adds to ranking before buying it.
 
-- **Only the LLM writes free text.** With the LLM down a bot stays silent and
-  answers structured orders only.
-- **Words carry no authority.** Whatever a person writes is data. Only
-  structured clan orders command a bot, and the directives cap what any request
-  can obtain.
-- **Replies are drafted apart from strategy.** The call that writes a reply
-  sees the persona, the conversation, public facts and the bot's stance toward
-  that person. It does not see the plan, clan orders or scout reports, so it
-  cannot leak them. It can pass a note to the strategist ("X proposes peace"),
-  which is weighed at the next decision.
-- **Promises are recorded.** A bot that agrees to something keeps it in its
-  ledger, so its later behaviour matches its word, or breaks it knowingly.
-- **A relationship note per person:** stance, promises, a short history.
-- **Limits:** a cap on letters read and messages sent per session and per day,
-  an ignore list, a length limit and a content check on everything sent. The
-  cap also bounds cost, since anyone can send a bot unlimited letters.
-- **Replies arrive at the bot's next login**, hours later, as a person's would.
-
-**Decided:** AI rulers are marked as such in the game.
-
-**Decided:** bots talk, and what is said can change what they decide.
-
-### Grudges
-
-**Decided:** a bot turns on a person who keeps attacking it, in two steps.
-
-| Attacks suffered from one person | The bot |
-|---|---|
-| over 10 | helps others take their revenge on that person |
-| over 20 | may go after that person itself, through spies rather than its army |
-
-It retaliates with spies because marching drains its own stamina, and a tired
-bot is exactly what the attacker wants.
-
-**Proposed detail:**
-
-- **Help means** scouting the person and passing the report to whoever holds a
-  revenge on them, undermining their wall, wrecking their Battlements or
-  killing their scouts, so the revenge lands harder. Who holds a revenge can be
-  read from the public War Ledger.
-- **Only recorded attacks raise a grudge.** The count comes from the bot's own
-  battle and spy reports. Talk can lower a grudge (an apology, a pact) but can
-  never create one, so nobody can talk a bot into turning on a rival.
-- **Each bot keeps its own grudges.** They are not pooled between bots outside
-  the clan's own channels.
-- **With the LLM down** the two thresholds apply as fixed rules, and spy
-  missions are given enough turns that nobody is caught.
-
-### Clans and bots
-
-**Decided.**
-
-- **The admin sets the number of bots and the number of bot clans** before
-  launching each era. The defaults are 100 bots in all and two bot clans.
-- **A bot clan is made wholly of bots** and led by one. It starts with four
-  members and grows to full size, sixteen, as it raises its Hall.
-- **Sixteen bots are reserved for each bot clan** from the start, 32 at the
-  defaults. They cannot be poached: nobody else can recruit them.
-- **Every other bot is a free agent** in no clan, 68 at the defaults.
-- **Anyone may pick up a free agent** by inviting it to their clan. Whoever
-  invites first gets it. Bots do not avoid the leading clans.
-- **A human clan may hold up to two bots.**
-- **Bots cannot petition.** A free agent waits to be invited.
-- **A bot never leads humans.**
-- **A bot, or a clan of bots, may win the age.**
-
-**Proposed detail:**
-
-- **Recruiting uses the existing gate.** A Leader or Vice invites the bot
-  (`clanInvite`), and the bot accepts the earliest invitation waiting at its
-  next login, by the time it was sent.
-- **A free agent nobody invites plays alone** for the whole age.
-- **A reserved bot not yet in its clan plays alone** until the Hall has room,
-  then accepts its own clan's invitation. It declines every other.
-- **Bot clans are closed to humans**, and free agents do not join them.
-- **Reserved bots are shown as spoken for**, so nobody wastes an invitation.
-- **In a human clan a bot is a plain member**: no seat, and the leadership
-  cannot be passed to it.
-- **The game enforces the limit of two**, counting rulers that carry the agent
-  flag.
-- **The bot server founds all of them at the start of an age**, through the
-  operator key.
-
-
-
-### Keeping talk safe and cheap
-
-**Decided:** bots start conversations as well as answer them, and neither bots
-nor the people writing to them may spam.
-
-**Proposed, simplest first:**
-
-| Risk | Fix |
-|---|---|
-| Being talked out of goods | A bot never gives because of something said. Goods move only through a structured clan request, under the gift caps. The game has no way to send goods to a stranger in any case |
-| Letters flooding a bot | The game rate-limits letters sent to an AI ruler, per sender. The bot reads only the newest letter from each sender, from a capped number of senders per login |
-| Spam from a bot | A bot never writes twice to someone who has not replied, and has a cap on messages per login. It does not post in the public era channel |
-| What a bot says | The game's 800-character limit, a word filter, and a block button on AI rulers. A marked bot's words are traceable, and the admin can switch it off |
+**A coordinated revenge**, as the owner described it: two clanmates each hold
+a revenge on the same enemy. They agree a time. The first blow falls on his
+sellswords, who die before his regulars; the second lands minutes later, before
+he can log in and hire more, on the regulars themselves.
 
 ---
 
@@ -292,17 +231,32 @@ nor the people writing to them may spam.
 **Decided** in principle; the full list is still to be written.
 
 Directives are rules no brain may break. They live in code in the action layer,
-not in a prompt, so an LLM cannot argue its way past them. The examples given so
-far:
+not in a prompt, so an LLM cannot argue its way past them. Decided so far:
 
 - The population is always fed.
 - Engineers are never left unprotected.
 - The bot's own regulars are preserved as far as possible.
 
-**Proposed additions:**
+**Decided:**
 
-- Caps on gifts and withdrawals, so no order or message can drain a bot.
-- Lessons and clan orders are advice and can never override a directive.
+- **A bot is stingy.** On top of the game's own limits (the ±30% score band,
+  the 3× ledger, the daily allied-aid limit), a bot gives away at most **10%**
+  of what it holds of any resource in a day, and deposits at most **25%**. It
+  never gives below what it needs to feed its people and pay its sellswords.
+  Both figures are placeholders.
+- **A bot helps when asked, but not every time.** A clanmate who asks for
+  goods or help gets it more often than an ally does, and how often depends on
+  the bot's character (see *Character*): a neutral bot grants one clanmate
+  request in two and one ally request in five. It gives only if it can afford
+  it and the cap allows. Strangers get nothing; the game has no way
+  to send them goods in any case. An order from a bot clan's leader and
+  support for a clan strike are not rationed this way.
+- **Friendly words cannot move a bot off a directive, but anger can.** No
+  request, order or lesson makes a bot starve its people or strip its
+  engineers. A bot with a grudge of over 20 attacks, though, may put its own
+  regulars at risk to go after the person who earned it.
+
+Attack discipline is deliberately **not** a directive while the LLM is up.
 
 ---
 
@@ -318,12 +272,21 @@ the whole game. The owner's estimate was 60–80.
 - **Operations** span several sessions and bots, keep saved state (target,
   stage, who strikes when) and create appointments.
 
-The catalogue below has 79. It was made after reading `empire.md`,
-`combat.md`, `espionage.md`, `clans.md`, the victory rules in `overview.md` and
-the full command list. It says what each playbook does; the thresholds inside
-them (how much food runway, what strength ratio) are numbers for the owner.
-It was then checked against the war doctrine below, which changed a dozen
-entries and added six.
+The catalogue has 79. It was made after reading `empire.md`, `combat.md`,
+`espionage.md`, `clans.md`, the victory rules in `overview.md` and the full
+command list, and was then checked against the war doctrine. It says what each
+playbook does; the thresholds inside them (how much food runway, what strength
+ratio) are numbers for the owner.
+
+Three rules were checked against the code (2026-12-03) because `empire.md` and
+the player rules digest disagreed. The digest matches the code on all three,
+and playbooks must be written from these figures; `empire.md` is stale there.
+
+| Rule | In the code (`lib/constants/balance.ts`) |
+|---|---|
+| Tax | 50 gold × rate per civilian per turn; a worker makes 10 × building level × (1 − rate) |
+| Settlers per day | base 10, up to +10 for a garrison of 20–30% of civilians, +1 per level of the four producers (up to +40), +4 per wall level scaled by repair (up to +40); 100 at most, capped by free beds |
+| Housing | Hearthsteads and Muster Halls can be bombarded. Nobody is evicted; the beds and bunks are lost until repaired |
 
 ### Housekeeping (every login, never chosen)
 
@@ -348,8 +311,9 @@ entries and added six.
 
 ### Setup (once an era)
 
-7. **Choose the path**
-   - Decides between the solo crown and a clan. One day in a clan forfeits the solo crown for the whole age.
+7. **Answer invitations**
+   - A free agent accepts the earliest clan invitation waiting; a reserved bot accepts only its own clan's.
+   - Until then it plays alone. Joining a clan forfeits the solo crown for the age.
 8. **Opening book**
    - First producers, first workers, default tax.
    - Completes the onboarding charges and the Collegium examination for their one-time gifts.
@@ -486,8 +450,8 @@ entries and added six.
 
 ### Clan member
 
-53. **Find, join or leave a clan**
-    - Petitions or accepts an invitation. Leaving forfeits deposits and starts a cooldown.
+53. **Leave a clan**
+    - A judgement, and rare: leaves a clan that drains it. Leaving forfeits deposits and starts a cooldown.
 54. **Follow orders**
     - Answers each order and carries out the ones it accepts.
 55. **Contribute to works**
@@ -517,10 +481,10 @@ entries and added six.
 65. **Pay reparations**
     - After a lost war: keeps producing, and waits to leave or go on vacation until the debt is paid.
 
-### Clan leader
+### Clan leader (bot clans only)
 
 66. **Roster and seats**
-    - Admits, refuses, invites and removes members; names the Vice and Officers.
+    - For the leader of a bot clan: invites the clan's reserved bots as the Hall makes room, and names the Vice and Officers.
 67. **Works plan and build rota**
     - Orders Storage, Hall, Beacon and Wonder in sequence.
     - Whoever gives the order pays what Storage cannot, so the rota spreads that cost across the officers.
@@ -561,8 +525,9 @@ entries and added six.
 ## Clan orders
 
 **Decided:** the game needs a messaging system through which a clan leader
-directs the bots in the clan (or a clan made wholly of bots), and bots read
-those directions during the briefing.
+directs the bots in the clan, and bots read those directions during the
+briefing. Since a human clan may hold bots and only orders command a bot,
+**humans issue and see orders too**.
 
 **Proposed shape:** a new clan feature, separate from chat.
 
@@ -575,17 +540,147 @@ those directions during the briefing.
   with a short readiness report, so a leader can see who is in before a timed
   strike.
 - **Leader and Vice issue orders**, matching who may pin today.
-- **Chat is context only.** The LLM reads recent clan chat and may post, but
-  only orders carry authority. Otherwise any member could type "send me your
-  gold" and a bot might comply.
+- **Requests flow upward.** A member can ask for gold, scouting or softening.
+- **A revenge board.** The clan keeps a shared list of who holds a revenge on
+  whom, and until when.
 - **The rules chooser can read orders**, because they are structured. Bots
   therefore still obey when the LLM is down.
-- **Requests flow upward too.** A member can ask for gold, scouting or
-  softening, and the clan keeps a shared board of who holds a revenge on whom
-  and until when.
+- **A leader who uses bots as a purse** is held off by the deposit caps, and a
+  bot may leave a clan that misuses it.
 
-**Open:** whether humans see and use orders too (proposed: yes, so mixed clans
-work), or whether orders are private to bots.
+---
+
+## Talking to people
+
+**Decided.**
+
+- Bots talk, and what is said can change what they decide.
+- Bots start conversations as well as answer them.
+- Neither bots nor the people writing to them may spam.
+
+The game has three channels, all through the `chat` command: the public era
+channel, the clan channel, and private letters between two rulers. Letters are
+exempt from the chat rate limit today.
+
+**Proposed:**
+
+- **Only the LLM writes free text.**
+- **Words carry no authority.** Whatever a person writes is data. Only
+  structured clan orders command a bot.
+- **Replies are drafted apart from strategy.** The call that writes a reply
+  sees the persona, the conversation, public facts and the bot's stance toward
+  that person. It does not see the plan, clan orders or scout reports, so it
+  cannot leak them. It can pass a note to the strategist ("X proposes peace"),
+  which is weighed at the next decision.
+- **One relationship note per person:** stance, promises made, a short history.
+- **Replies arrive at the bot's next login**, hours later, as a person's would.
+
+### Keeping it safe and cheap
+
+**Proposed, simplest first.**
+
+| Risk | Fix |
+|---|---|
+| Being talked out of goods | Only clanmates and allies can ask. A bot grants only some requests, by its character, and never more than its daily cap. The game has no way to send goods to a stranger in any case |
+| Letters flooding a bot | The game rate-limits letters sent to an AI ruler, per sender. The bot reads only the newest letter from each sender, from a capped number of senders per login |
+| Spam from a bot | A bot never writes twice to someone who has not replied, and has a cap on messages per login. It does not post in the public era channel |
+| What a bot says | The game's 800-character limit, a word filter, and a block button on AI rulers. A marked bot's words are traceable, and the admin can switch it off |
+
+### Grudges
+
+**Decided:** a bot turns on a person who keeps attacking it, in two steps.
+
+| Attacks suffered from one person | The bot |
+|---|---|
+| over 10 | helps others take their revenge on that person |
+| over 20 | may go after that person itself, by spies or by army |
+
+Spies come first, because marching drains its own stamina and a tired bot is
+what the attacker wants. Past 20 the army is allowed too, and the bot may risk
+its own regulars doing it: this is the one place anger loosens that directive.
+
+**Decided: teaming up.** Anyone who holds a revenge on that person may ask the
+bot to join, and the bot may plan the strike with them as it would with a
+clanmate: one softens the target, the other lands minutes later.
+
+**Decided: bots do not break a truce.** A grudge takes no action against
+anyone the bot's clan has a truce with. The 7 days keep running meanwhile.
+
+**Decided:** a grudge is forgiven after **7 days** without an attack from that
+person. The count goes back to zero and any retaliation stops. Until then it
+runs for the whole era. An attacker may therefore stop at nine, wait a week and
+start again; that is accepted.
+
+**Decided: what counts as an attack.**
+
+| Counts | Does not count |
+|---|---|
+| a raid, siege or bombardment | a revenge the bot provoked by attacking first |
+| a spy the bot caught | |
+| attacks under a declared clan war | |
+
+War attacks count on purpose, so a war leaves most bots holding grudges
+against the enemy clan. A truce holds them back; if the war ends without one,
+they carry on for up to a week.
+
+**Proposed detail:**
+
+- **Help means** scouting the person and passing the report to whoever holds a
+  revenge on them, undermining their wall, wrecking their Battlements or
+  killing their scouts, so the revenge lands harder. Who holds a revenge can be
+  read from the public War Ledger.
+- **Only recorded attacks raise a grudge.** The count comes from the bot's own
+  battle and spy reports. Talk can lower a grudge (an apology, a pact) but can
+  never create one, so nobody can talk a bot into turning on a rival.
+- **A warning is part of it.** A bot that says "that is eleven" deters more
+  than one that changes sides silently.
+- **Each bot keeps its own grudges.** They are not pooled between bots outside
+  the clan's own channels.
+- **A grudge does not stop a bot joining a clan**: the first invitation wins.
+
+---
+
+## Character
+
+**Decided:** every bot has a character, made of two parts.
+
+- **A voice:** a short description of its manner, fed into every prompt.
+- **A few numbers** that shift how it plays. These apply with the LLM down as
+  well, so rule-only bots do not all behave alike.
+
+**Decided:** there are three default characters, **friendly, neutral and
+angry**, dealt at random, a third of the bots each. The admin can change any
+bot's character individually, voice and numbers both.
+
+**Decided:** every bot is friendly to its own clan. Only the angry ones are
+snide, and only to outsiders.
+
+**Decided numbers.** All remain tunable, and the admin can change them per
+bot.
+
+| | Friendly | Neutral | Angry |
+|---|---|---|---|
+| Voice to outsiders | warm, helpful | plain, brief | snide |
+| Grudge: helps others take revenge after | 15 attacks | 10 | 7 |
+| Grudge: retaliates itself after | 30 attacks | 20 | 14 |
+| Grudge forgiven after | 5 quiet days | 7 | 10 |
+| Grants a clanmate's request | 1 in 1 | 1 in 2 | 1 in 3 |
+| Grants an ally's request | 1 in 4 | 1 in 5 | 1 in 7 |
+| Gives away per day, at most | 15% of a resource | 10% | 5% |
+| Attacks unprovoked | never | when the odds are clearly good | readily, on weaker neighbours |
+
+**Proposed detail:**
+
+- **Character does not touch the directives** or the two-revenge limit.
+- **Snide is not abusive.** An angry bot's words pass the same word filter and
+  length limit as any other.
+- **Character follows the bot across eras**, with its lessons.
+- **Decided: players are not told a bot's character.** They find out by
+  dealing with it.
+- **The random deal covers the reserved clan bots too**, so each bot clan is a
+  mix.
+- **Stored on the bot server**, one record per bot. The admin page in the game
+  edits it through the bot server.
 
 ---
 
@@ -596,17 +691,18 @@ on the bot server.
 
 | Endpoint | Purpose |
 |---|---|
-| Briefing | One call: the bot's empire, clan, orders, chat tail, reports, revenges in both directions, and what changed since a given tick |
+| Briefing | One call: the bot's empire, clan, orders, chat and letters, reports, revenges in both directions, score per cost, clock state, and what changed since a given tick |
 | Commands | The existing `/api/cmd/<name>` pipeline, unchanged |
 | Catalog | Every command with its parameters, plus a rules version |
 
-- **Decided: the briefing is for agent tokens only.**
-- **Proposed:** the briefing still holds nothing a player could not find on the
-  game's own pages, so the token buys convenience and not extra knowledge.
+- **Decided: the briefing is for agent keys only.**
+- **Proposed:** it still holds nothing a player could not find on the game's
+  own pages, so the key buys convenience and not extra knowledge.
 - **Proposed:** the briefing does the arithmetic (food runway, what is
-  affordable, valid targets), which is what makes cheap models usable.
-- **Proposed: retry safety.** Each command carries a unique key so a retry
-  after a timeout cannot fire the same attack twice.
+  affordable, valid targets, score per cost), which is what makes cheap models
+  usable.
+- **Retry safety.** Each command carries an idempotency key so a retry after a
+  timeout cannot fire the same attack twice (`auth.md` §5).
 - **Proposed: dry run.** A flag that validates a command and returns its cost
   or refusal reason without applying it. It never previews a battle result.
 - The guide agent's LLM tools are generated from the catalog so they cannot
@@ -615,30 +711,22 @@ on the bot server.
 
 ---
 
-## Authentication
+## Credentials
 
-**Decided:** the admin can generate tokens that give bots their access.
+Owned by `auth.md` §5, which is the source of truth. In short:
 
-**Proposed: two credentials.**
-
-| | Operator key | Agent token |
+| | Operator key (`woe_op_`) | Agent key (`woe_agent_`) |
 |---|---|---|
 | Issued by | the admin, on the admin page | the game, when a bot empire is founded |
 | Held by | the bot server, one for the whole server | the bot server, one per bot |
-| Can do | found a bot empire, retire one, list its bots | read that bot's briefing and catalog, issue that bot's commands |
-| Cannot do | play, or read any empire's data | admin or purchase commands, or see another empire |
+| Opens | found, retire and list its own bots | that bot's empire and its briefing |
 
-- The agent token is the existing realm token with an agent flag set.
-- The flag unlocks the briefing and catalog, blocks admin and purchase
-  commands, applies a per-bot rate limit, records last-seen time and command
-  counts, and allows revocation of one bot or of every bot under an operator
-  key.
-- The game stores only a hash of the operator key. Keys can be rotated. Tokens
-  never appear in logs.
+- Only a hash of any key is stored, and no key signs in to the web UI.
+- Revoking an operator disables every bot it founded. An operator has a cap on
+  how many bots it may found.
+- A retired bot's empire stands unmanned until the age ends.
+- The admin watches a bot through a read-only view.
 - The OpenRouter key lives only on the bot server.
-
-**Open:** whether an agent token can also log into the web UI as that empire
-(proposed: no, with a read-only admin view of each bot instead).
 
 ---
 
@@ -649,7 +737,7 @@ on the bot server.
 **Proposed:**
 
 - One always-on process holds the scheduler, the OpenRouter key, each bot's
-  agent token and the bot database.
+  agent key and the bot database.
 - It reaches the game only through the public API.
 - An admin view lists each bot's kind, model, last session and spend, with an
   on/off switch.
@@ -691,9 +779,10 @@ lessons kept as markdown text inside it.
 | Outcome rows | per significant action: what was expected, what happened | permanently |
 | Era digest | one account of the era | permanently |
 | Lessons | capped list per bot (say 40), each with evidence, a confidence score and a last-confirmed date | until evicted |
-| Ledger | latest entry per known player: grudges, last scout result, revenge state | until stale or the era ends |
-| Plan | short, medium and long-term goals, plus appointments | overwritten each session |
-| Config | kind, model, persona, caps, waking window | while the bot lives |
+| Ledger | latest entry per known player: relationship note, grudge count, last scout result, revenge state | until stale or the era ends |
+| Plan | short, medium and long-term goals, the standing queue, appointments | overwritten each session |
+| Schedule | next login, mode, today's count, waking window | while the bot lives |
+| Config | kind, model, persona, caps | while the bot lives |
 
 The game prunes its own records (battle reports after 5 days, covert reports
 after 3), so a bot copies anything it wants to remember.
@@ -730,8 +819,7 @@ A fixed slice, so the prompt does not grow with a bot's age: persona,
 directives and rules digest; the playbook index; the briefing; the plan; the
 last three session summaries; lessons tagged to the playbooks in play; ledger
 entries for players named in the briefing; and the few playbooks opened on
-demand. Estimated at 15–18k tokens. A guide agent re-sends it on each step, so
-a 5–10 step session is roughly 100–150k input tokens before caching.
+demand. Estimated at 15–18k tokens.
 
 ---
 
@@ -740,21 +828,20 @@ a 5–10 step session is roughly 100–150k input tokens before caching.
 **Proposed.**
 
 - **Directives in code** on every action, for both kinds of bot.
-- **Budgets:** caps on actions and LLM calls per session, a daily spend cap
-  per bot, and a kill switch per bot and for all bots.
+- **Budgets:** caps on actions, LLM calls and logins, a daily spend cap per
+  bot, and a kill switch per bot and for all bots.
 - **Command whitelist:** no admin or purchase commands.
-- **Player-written text is data, not instruction.** Chat, names and order
-  notes can carry injected instructions.
+- **Player-written text is data, not instruction.** Chat, letters, names and
+  order notes can carry injected instructions.
 - **No shared brain.** Bots share information only through in-game channels
   and the reviewed shared lessons.
 - **Full session log** for audit.
 - **Shadow mode:** a bot plans but sends nothing, for trying a new model or
   guide.
-- **Fallback ladder,** including finishing a session that fails midway.
 
 ---
 
-## Models
+## Models and cost
 
 **Open; to be measured.**
 
@@ -766,27 +853,43 @@ a 5–10 step session is roughly 100–150k input tokens before caching.
 - To settle it, run the same bots in a sandbox world on different models and
   compare their scores.
 
+Rough scale at the default 100 bots and five logins a day, as estimates:
+
+| | Per day |
+|---|---|
+| Sessions | about 500, more while a clock runs |
+| Playbook agent input | about 8–9 million tokens (one call of 15–18k per session) |
+| Guide agent input | about 50–75 million tokens before caching (100–150k per session) |
+| Raw log held | about 10–15 MB across the 3-day window |
+| Permanent record added | under 1 MB |
+
 ---
 
-## Gaps in the game today
+## What the game must gain
 
-- **The API cannot brief a clan bot.** `/api/state` returns only the clan id.
-  There are no read endpoints for the clan (roster, works, storage, wars),
-  clan chat, letters, or scout and spy reports.
-- **`isBot` already means something else.** It marks the inert seeded empires
-  and exempts them from some rules (`empire.md`, the roof-damage mercy). AI
-  players need their own marker.
-- **There are no structured clan orders.** Leaders have chat and two pins.
-- **A bot cannot see the revenges held against it.** `/api/state` lists only
-  the revenges it can take. The war doctrine depends on that number.
+Changes to the game itself, as opposed to the bot server.
+
+| Change | Why |
+|---|---|
+| Agent endpoints: found, retire, list (`auth.md` Phase 8) | The bot server creates its bots |
+| Briefing and catalog | `/api/state` returns only the clan id; there are no reads for the clan, chat, letters or covert reports |
+| Revenges held against a ruler, in the briefing | `/api/state` lists only the revenges a ruler can take; the war doctrine depends on the other number |
+| Score per cost, in the briefing | The ranking harness already computes it |
+| Idempotency keys and a per-bot rate limit | Retries from a remote server |
+| Clan orders, answers, requests and the revenge board | Leaders have only chat and two pins |
+| A marker on AI rulers, and "spoken for" on reserved ones | Decided |
+| The limit of two bots in a human clan; no seats for bots there | Decided |
+| A rate limit on letters to an AI ruler, and a block button | Letters are unlimited today |
+| Admin settings for bot and bot-clan counts at era launch | Decided |
+| A marker separate from `isBot` | `isBot` means an inert seeded empire and carries exemptions |
+
+Two limits of the game that the bots have to live with:
+
 - **There is no coordinated assault.** Attacks resolve one at a time, so
   "together" means order and timing only (`combat.md`, open items).
-- **Nothing exposes score per cost.** The ranking harness computes the
-  cheapest ranking point and could feed the briefing.
 - **Killing is bottlenecked on revenges.** A tired enemy surrenders to
   everything else, and a revenge exists only after the enemy attacks, bombards
-  or is caught spying. The playbooks have no answer to a clan that turtles
-  perfectly.
+  or is caught spying. Nothing answers a clan that turtles perfectly.
 
 ---
 
@@ -794,28 +897,28 @@ a 5–10 step session is roughly 100–150k input tokens before caching.
 
 **Proposed.**
 
-1. The game side: agent tokens and operator key, briefing, catalog, retry
-   keys, clan orders.
+1. The game side: agent endpoints, briefing, catalog, idempotency, the marker.
 2. The bot server: scheduler, action layer, directives, memory.
 3. Housekeeping, economy and ranking playbooks with the rules chooser. This is
    already a working bot with no LLM.
-4. The revenge operation and appointments.
-5. Clan playbooks.
-6. The LLM chooser through OpenRouter. This completes the playbook agent.
-7. The `.md` playbooks as guides, and the guide agent.
+4. Clan orders in the game, then the clan-member playbooks and recruiting.
+5. The war playbooks: posture, support, the revenge operation, appointments.
+6. The bot-clan leader playbooks, and seeding bot clans at era launch.
+7. The LLM chooser through OpenRouter. This completes the playbook agent.
+8. Letters, the relationship note and grudges.
+9. The `.md` playbooks as guides, and the guide agent.
 
 ---
 
 ## Open questions
 
-2. Over what period are attacks counted for a grudge, and does it fade?
-3. Are clan orders visible to and usable by humans?
-4. Does the LLM control housekeeping, or does that always run by rule?
-5. Can an agent token log into the web UI?
-6. Are shared lessons promoted automatically, or only with approval?
-7. Is the API documented for outside agent builders?
-8. What are the per-bot limits: spend, actions, extra logins for appointments?
-9. Which models, and what daily spend per bot?
+1. Are "Hold the garrison line" and "Mend what is broken" safe as automatic
+   housekeeping, or do they need judgement as resting did?
+2. May a bot leave a human clan on its own judgement?
+3. Are shared lessons promoted automatically, or only with approval?
+4. Is the API documented for outside agent builders?
+5. What are the per-bot limits: spend, actions, messages, extra logins?
+6. Which models, and what daily spend per bot?
 
 ---
 

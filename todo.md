@@ -76,8 +76,8 @@ worth more than the diff:
 - [ ] Email code: change Supabase's email template to show the code, then test.
 - [ ] Phase 7 — record Charter purchases against the account and grant from them.
 - [ ] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
-      per-bot limit, operator keys on the admin page. Read `spec/ai_bots.md`
-      first; it was written in parallel and may already settle the endpoints.
+      per-bot limit, operator keys on the admin page. This is step 1 of
+      *Bots* below; `spec/ai_bots.md` says what the briefing must carry.
 - [ ] The keep-one choice when a guest signs in to an account that already
       rules this age (today the existing empire stays).
 - [ ] Mark guest empires in the admin console.
@@ -91,6 +91,67 @@ worth more than the diff:
       video points at the game. Needs a Turnstile site key and secret.
 - [ ] **A mail provider for email sign-in codes.** Supabase's built-in sender
       is enough to test with, not to launch on.
+
+## Bots — AI-run empires
+
+The design is in [`spec/ai_bots.md`](spec/ai_bots.md). Read it first: it marks
+what is decided, what is only proposed and what is open. Nothing below is
+built except the credential tables.
+
+**USER: decisions still open** (`spec/ai_bots.md`, *Open questions*)
+
+- [ ] Whether "Hold the garrison line" and "Mend what is broken" are safe as
+      automatic housekeeping.
+- [ ] Whether a bot may leave a human clan on its own judgement.
+- [ ] Shared lessons: promoted automatically, or only with approval.
+- [ ] The per-bot limits (spend, actions, messages, extra logins) and the
+      models.
+
+**Before any playbook is written**
+
+- [x] Three rules checked against the code: tax, settler growth, housing
+      bombardment. The rules digest is right on all three; the figures are in
+      `spec/ai_bots.md`, *Playbooks*.
+- [x] `spec/empire.md` brought up to the code on tax, worker and scholar
+      output, settler growth and wall damage.
+- [x] Directives listed (`spec/ai_bots.md`, *Directives*). The 10% and 25%
+      caps are placeholders.
+
+**The game side** (`spec/ai_bots.md`, *What the game must gain*)
+
+- [ ] Agent endpoints, idempotency and the per-bot rate limit (Auth Phase 8).
+- [ ] The briefing (agent keys only) and the command catalog. The briefing
+      needs the clan, orders, chat and letters, covert reports, revenges held
+      against the ruler, score per cost and clock state.
+- [ ] A marker on AI rulers, separate from `isBot`, and "spoken for" on bots
+      reserved for a bot clan.
+- [ ] Clan orders: issue, answer, upward requests and the revenge board, for
+      humans and bots alike.
+- [ ] Clan rules for bots: at most two in a human clan, no seat there, no
+      petitions, first invitation wins, bot clans closed to humans.
+- [ ] A rate limit on letters to an AI ruler, and a block button.
+- [ ] Admin settings for the number of bots and bot clans at era launch
+      (defaults 100 and 2), a read-only view of each bot, and an editor for
+      each bot's character.
+
+**The bot server** (a separate service)
+
+- [ ] Scheduler with the three login modes, the action layer, directives, and
+      the bot database with summarising and pruning.
+- [ ] Housekeeping, economy and ranking playbooks with the rules chooser: a
+      working bot with no LLM.
+- [ ] Clan-member playbooks and recruiting.
+- [ ] War playbooks: posture, supporting a striker, the revenge operation,
+      appointments.
+- [ ] Bot-clan leader playbooks, and founding the bot clans at era launch.
+- [ ] The LLM chooser through OpenRouter, with budgets and the fallback
+      ladder. This completes the playbook agent.
+- [ ] Letters, the relationship note and grudges.
+- [ ] Character: a voice and a set of numbers per bot; three defaults
+      (friendly, neutral, angry) dealt a third each at random; read by the
+      rules chooser as well as the LLM.
+- [ ] The 79 playbooks as `.md` guides, and the guide agent.
+- [ ] A sandbox run comparing models by score, to pick the model.
 
 ## Blocked on the user
 

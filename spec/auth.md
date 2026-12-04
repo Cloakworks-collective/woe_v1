@@ -339,7 +339,7 @@ are settled here:
 |---|---|
 | Bots per operator | Capped on the operator row (`bot_cap`) |
 | Retire | The key is revoked and the empire stands unmanned until the age ends, a passive target like a seeded bot |
-| Briefing and catalog | The catalog is public; the briefing is open to any key for its own empire |
+| Briefing and catalog | The catalog is public; the briefing is open to agent keys only, each for its own empire (DECIDED, `ai_bots.md`) |
 | Who may be an operator | The admin only. The tables do not assume it |
 | Watching a bot | A read-only variant of the admin console's impersonation, which today is read-write |
 

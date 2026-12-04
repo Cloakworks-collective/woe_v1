@@ -23,51 +23,43 @@ set by the player at any time (instant, `cmd:setTax`).
 **Gold and production trade off inversely:**
 
 ```
-goldPerCivilian   = 400 × taxRate                          // 400 g/turn at 100% tax
-outputPerProducer = 5 × buildingLevel × (1 − taxRate)      // per worker; 5/turn per level at 0% tax
+goldPerCivilian   = 50 × taxRate                           // 50 g/turn at 100% tax
+outputPerProducer = 10 × buildingLevel × (1 − taxRate)     // per worker; 10/turn per level at 0% tax
 ```
 
 **Production buildings are UNCAPPED and level-scaled.** The Grange, Mason's
 Quarry, Deepvein Mine, and Sawyer's Mill do **not** limit worker slots — you may
 assign as many farmers/quarrymen/miners/lumberjacks as your population allows.
 Instead each **building level lifts every worker's output**: a worker produces
-`5 × buildingLevel` units/turn at 0% tax — **5/turn at level 1 up to 50/turn
+`10 × buildingLevel` units/turn at 0% tax — **10/turn at level 1 up to 100/turn
 at level 10** (`WORKER_OUTPUT_CURVE`). Merchants, researchers,
 spies, and scouts are **uncapped too** — you need only the building, and its
 level scales each unit's effect: every Collegium level lifts a scholar's RP/turn
-(50 × level — research is **not** a resource and kept the pre-2026-08 rate, see
-`RESEARCH_OUTPUT_CURVE`); every Market Square level adds 1,000 to each caravan's
+(10 × level, see `RESEARCH_OUTPUT_CURVE`); every Market Square level adds 1,000 to each caravan's
 capacity **and shortens its road to the Bazaar**; Shadow Guild and
 Ranger's Lodge levels unlock one mission each and set what a spy does and how hard your realm is to read (`espionage.md`).
 
 | Tax rate | Gold / civilian / turn | Gold / civilian / DAY |
 |----------|------------------------|------------------------|
 | 0%       | 0                      | 0                      |
-| 25%      | 100                    | 14,400                 |
-| **50% (default, recommended)** | **200** | **28,800**   |
-| 75%      | 300                    | 43,200                 |
-| 100%     | 400                    | 57,600                 |
+| 25%      | 12.5                   | 1,800                  |
+| **50% (default, recommended)** | **25** | **3,600**     |
+| 75%      | 37.5                   | 5,400                  |
+| 100%     | 50                     | 7,200                  |
 
-(Producer output per worker is `5 × buildingLevel × (1 − taxRate)` units/turn,
+(Producer output per worker is `10 × buildingLevel × (1 − taxRate)` units/turn,
 before race and research bonuses.)
 
-**The age is coin-rich and goods-poor** (2026-08). Gold income was multiplied by
-1,000 and per-worker output divided by 10 in the same stroke, which moves the
-binding constraint from "can I afford it" to "can I get the materials". The
-Bazaar and the Black Market are therefore the centre of the economy: gold is how
-you buy goods, and goods are what everything is actually built from. Anything
-priced in gold alone — mercenaries, repairs — is now cheap by comparison, and
-anything priced in wood/stone/ore is the real decision.
+**The age is coin-rich and goods-poor.** A peasant at the default rate pays 25
+gold a turn, which buys about 1.25 goods on the Black Market against the 2.5 a
+worker digs at a level-1 building. Digging leads from the first level, and the
+gap widens to 20× at level 10, so every producer level is worth having. The
+Bazaar and the Black Market stay a lifeline, not the economy itself.
 
-> **Rebalanced (was 40 g at 100%, sim-driven, twice):** at 40 g an idle
-> 100-pop empire banked ~700k gold in three days; at 4 g the 60-day sim
-> still hoarded 5.3M and treasury was 93% of ranking score. The chosen
-> anchor: **one civilian at 50% tax nets ~29 g/day**, which makes a
-> mid-game army cost days of income to rebuild (military losses hurt),
-> keeps the starting purse calibrated to 2–3 entry buildings
->, and holds treasury at a few % of score. Income came
-> down rather than costs going up so every cost table in the specs holds.
-> Gold is scarce and resources are bulk — that's the intended texture.
+> **History:** gold per civilian at full tax went 40 → 0.4 → 400 → 50, and
+> worker output 50 → 5 → 10 per level. The reasons are recorded beside
+> `GOLD_PER_CIVILIAN_AT_FULL_TAX` and `WORKER_OUTPUT_CURVE` in
+> `lib/constants/balance.ts`.
 
 - **Every civilian pays tax** — workers, merchants, researchers, spies,
   scouts, and idle peasants alike.
@@ -77,18 +69,18 @@ anything priced in wood/stone/ore is the real decision.
 - **Softening the penalty:** Statecraft research multiplies post-tax output
  , and the Clan Hall reduces the penalty itself — 100% felt
   at hall 1 down to 50% at hall 4 (`clans.md`). Both stack:
-  `output = 50 × buildingLevel × (1 − taxRate × hallPenaltyFactor) × statecraftMult`.
+  `output = 10 × buildingLevel × (1 − taxRate × hallPenaltyFactor) × statecraftMult`.
 
 ### Producer outputs (per worker, at 0% tax, before race bonuses)
 
 | Producer   | Works at        | Output / turn (per worker)        |
 |------------|-----------------|-----------------------------------|
-| Farmer     | The Grange      | 50 × Grange level food (50 at L1 → 500 at L10) |
-| Quarryman  | Mason's Quarry  | 50 × Quarry level stone           |
-| Miner      | Deepvein Mine   | 50 × Mine level ore               |
-| Lumberjack | Sawyer's Mill   | 50 × Mill level wood              |
+| Farmer     | The Grange      | 10 × Grange level food (10 at L1 → 100 at L10) |
+| Quarryman  | Mason's Quarry  | 10 × Quarry level stone           |
+| Miner      | Deepvein Mine   | 10 × Mine level ore               |
+| Lumberjack | Sawyer's Mill   | 10 × Mill level wood              |
 | Merchant   | Market Square   | runs trade caravans — carries 1,000 × Market Square level in goods |
-| Researcher | The Collegium   | 50 × Collegium level research points (50 at L1 → 500 at L10; uncapped) |
+| Researcher | The Collegium   | 10 × Collegium level research points (10 at L1 → 100 at L10; uncapped) |
 
 - All outputs scale by `(1 − taxRate)` and are then modified by race bonuses.
 - Merchants produce no resources — they haul caravans to the Grand Bazaar and
@@ -280,30 +272,34 @@ accumulation.
 > **Workers/specialists are UNLIMITED** — there are no slot caps. You only need
 > the relevant building to exist (level ≥ 1); its **level scales how effective
 > each worker/unit is**, not how many you may have: farmers/quarrymen/miners/
-> lumberjacks make `5 × level`/turn and researchers `50 × level`/turn (empire.md);
+> lumberjacks and researchers make `10 × level`/turn (empire.md);
 > each Market Square level adds 1,000 to every caravan's capacity AND shortens the
 > road to the Bazaar (100 turns to arrive at L1 → 10 at L10) (empire.md);
 > each Shadow Guild / Ranger's Lodge level unlocks one spy / scout mission
 > (espionage.md). Housing (Hearthstead) and barracks (Muster Hall) beds are the
 > only real caps — population and standing-army size.
 
-#### Growth rate (peasants/day)
+#### Growth rate (settlers/day)
 
-Growth scales with **total civilian development**. There are 13 levelled
-civilian buildings × 10 levels = **130 civilian levels**. Maxing them all
-is the only way to reach 100/day:
+Four things draw settlers, and they add up (`POP_GROWTH`,
+`lib/engine/dailyReset.ts`):
 
 ```
-L          = sum of all civilian building levels        // 0 … 130
-rawGrowth  = 1 + 99 × (L / 130)                          // 1/day … 100/day
-popPerDay  = max(1, floor(rawGrowth × wallPenalty))
+base       = 10                                   // everyone, always
+safety     = +4 at a guard of 20% of civilians, +8 at 25%, +10 at 30%
+prosperity = +1 per level of the four producers   // up to +40
+walls      = ceil(4 × wallLevel × wallIntegrity × wallManning)   // up to +40
+popPerDay  = clamp(base + safety + prosperity + walls, 10, 100)
 popPerDay  = min(popPerDay, vacantHousingSpace)
 ```
 
-- Fresh empire: 1/day. All 13 civilian buildings at level 10: 100/day.
-- Each civilian building level is worth ≈ +0.76/day.
-- Nothing gates building levels except cost — the escalating price curve and
-  shifting resource ratios pace progression naturally.
+- Fresh empire: 10/day. Everything maxed: 100/day.
+- **Safety** counts regulars and sellswords alike, against civilians. It is the
+  same 20% line below which peasants scatter.
+- **Prosperity** counts the Grange, Quarry, Mine and Mill only. Storage does not
+  count.
+- **Walls** count only as far as they are whole and held: `wallManning` is the
+  army divided by 200 troops per wall level, capped at 1.
 
 #### Burnt housing does not count until you are awake
 
@@ -333,17 +329,11 @@ The mercy does **not** extend to the Muster Hall. Training is something you do
 at a keyboard, while awake; there is no overnight drift to protect against, so
 burnt bunks count against recruitment immediately.
 
-#### Wall damage penalty (temporary only)
+#### Wall damage
 
-Walls add nothing while intact or unbuilt. Damaged walls scare settlers:
-
-```
-wallPenalty = 1 − 0.5 × damagedFraction     // damagedFraction ∈ [0, 1]
-```
-
-- Fully rubbled walls = **−50% pop/day**.
-- **Repairing fully restores the rate** — you return to exactly what your
-  civilian buildings earn. No permanent loss, ever.
+A damaged wall draws fewer settlers, because the walls term above is scaled by
+`wallIntegrity`: a level-10 wall at half health brings +20 instead of +40.
+Nothing else in the intake is docked. **Repairing fully restores the rate.**
 
 #### Population roles
 
@@ -353,12 +343,12 @@ scales the per-unit effect.
 | Role         | Needs (level ≥ 1)  | Building level scales…                          |
 |--------------|--------------------|-------------------------------------------------|
 | Idle peasant | Hearthsteads (10 each — the one real cap) | Awaiting assignment      |
-| Farmer       | The Grange         | Food/farmer: 5 × level/turn                      |
-| Quarryman    | Mason's Quarry     | Stone/quarryman: 5 × level/turn                  |
-| Miner        | Deepvein Mine      | Ore/miner: 5 × level/turn                         |
-| Lumberjack   | Sawyer's Mill      | Wood/lumberjack: 5 × level/turn                  |
+| Farmer       | The Grange         | Food/farmer: 10 × level/turn                     |
+| Quarryman    | Mason's Quarry     | Stone/quarryman: 10 × level/turn                 |
+| Miner        | Deepvein Mine      | Ore/miner: 10 × level/turn                        |
+| Lumberjack   | Sawyer's Mill      | Wood/lumberjack: 10 × level/turn                 |
 | Merchant     | Market Square      | Caravan capacity 1,000 × level; delivery `max(10,110−10×level)` turns |
-| Researcher   | The Collegium      | Research/scholar: 50 × level/turn                |
+| Researcher   | The Collegium      | Research/scholar: 10 × level/turn                |
 | Spy          | Shadow Guild       | One mission per level; what each spy does (`espionage.md`) |
 | Scout        | Ranger's Lodge     | One mission per level; fewer scouts needed; a stronger watch (`espionage.md`) |
 | Troop        | Muster Hall: 10 per hall             | Combat                          |
@@ -404,8 +394,8 @@ by cost.
 | 13| **Ranger's Lodge** | 1–10   | one scout mission; a stronger watch | Train & run scouts (capped at 5% of your people) |
 | — | **Hearthstead**    | counted| houses 10 people each           | Population cap; growth stops when full     |
 
-All 13 levelled buildings contribute equally to pop/day (≈ +0.76 per level);
-**100/day requires every one of them at level 10** plus enough vacant housing.
+Only the four producers and the wall raise settlers/day (see *Growth rate*);
+**100/day needs all five at level 10, a full garrison** and enough vacant housing.
 
 #### How storage protection works
 
@@ -643,7 +633,7 @@ sabotage it.
 
 Research is conducted by **researchers** — **unlimited** in number (no slot cap;
 you only need a Collegium). Each Collegium level lifts how much research every
-scholar makes: **50 × Collegium level RP per turn at 0% tax** (50 at level 1 up
+scholar makes: **10 × Collegium level RP per turn at 0% tax** (10 at level 1 up
 to 500 at level 10), scaled by `(1 − taxRate)` and Statecraft like all producers
 . A cracked Collegium slows every scholar proportionally.
 
@@ -690,7 +680,7 @@ next dearer, so **what you research first is the strategy**.
 
 There is **no level gate** — every field level is researchable at any time. The
 **Collegium sets only the speed**: scholars are unlimited, and each Collegium
-level lifts every scholar's RP/turn (50 × level). A small library still learns
+level lifts every scholar's RP/turn (10 × level). A small library still learns
 anything, it just crawls; combined with the rising cost, a level-1 Collegium can
 eventually research anything — it just takes a very long time. Raise the
 Collegium (and assign more scholars) to go faster.
@@ -718,7 +708,7 @@ A straight production multiplier applied **after** the tax penalty (the same
 factor the Collegium's own scholars enjoy):
 
 ```
-outputPerWorker = 50 × buildingLevel × (1 − taxRate × hallPenaltyFactor) × (1 + statecraftLevel × 0.2)
+outputPerWorker = 10 × buildingLevel × (1 − taxRate × hallPenaltyFactor) × (1 + statecraftLevel × 0.2)
 ```
 
 - Statecraft 5 = ×2: at 50% tax, workers produce as if untaxed (a level-1
