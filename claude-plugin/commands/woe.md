@@ -14,9 +14,11 @@ The user said: "$ARGUMENTS"
 
 1. **Bind the realm.** Read `~/.woe/config.json` for `{server, token}`
    (fall back to `$WOE_SERVER`, then `http://localhost:3000`). If there is no
-   token: offer to **found an empire** (ask for a name and race, `POST
-   /api/join`, write the config file) or **link** one (they paste the realm
-   token from the web Command View).
+   token: ask the user to sign in at the website, mint an **API key** in the
+   Command View ("Rule from the terminal"), and paste it — write it to the
+   config file. A key cannot be created from here. If `GET /api/state` then
+   says they have no empire this age, offer to **found one** (ask for a name
+   and race, `POST /api/join` with the key).
 2. **No arguments → the court.** Fetch `GET /api/state` and render the
    ASCII dashboard from the skill's templates, then offer a short numbered
    menu (attack, build, train, market, rankings, spy…).

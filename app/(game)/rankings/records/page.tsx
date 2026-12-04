@@ -1,4 +1,4 @@
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
@@ -16,7 +16,7 @@ export default async function WarRecordsPage() {
   const tables = buildEraTables(world);
 
   // The three greatest rulers, for the Victors' Dais.
-  const dais: DaisEntry[] = Object.values(world.players)
+  const dais: DaisEntry[] = listedPlayers(world)
     .map((p) => ({ p, score: (ladderScores(world).get(p.id) ?? 0) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)

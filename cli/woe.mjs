@@ -2,8 +2,8 @@
 // War of Empires — terminal client. Same backend as the web UI (account-token
 // auth over the cmd:* protocol + JSON read endpoints). Zero dependencies.
 //
-//   node cli/woe.mjs join            found an empire (interactive)
-//   node cli/woe.mjs link <token>    bind an existing account
+//   node cli/woe.mjs link <key>      bind an account (mint the key at the website)
+//   node cli/woe.mjs join            found this age's empire (needs a linked key)
 //   node cli/woe.mjs                 interactive court (REPL)
 //   node cli/woe.mjs status          one-shot commands work too
 
@@ -456,13 +456,14 @@ async function doJoin(rl, args) {
     console.log("  Races: " + RACES.map((r) => (RACE_COLOR[r] ?? white)(r)).join(dim(" · ")));
     race = (await rl.question(gold("  Choose a race [human]: "))).trim() || "human";
   }
+  // Founding needs an API key now: sign in at the website, mint a key in the
+  // Command View ("Rule from the terminal"), and `link` it first.
+  if (!config.token) throw new Error("link <key> first — mint one at the website (Command View → Rule from the terminal)");
   const res = await api("POST", "/api/join", { name, race });
-  config = { ...config, server: server(), token: res.token, name: res.name };
+  config = { ...config, server: server(), name: res.name };
   saveConfig(config);
   flagArt(res.name);
   console.log(brightGreen(bold(`  ⚔ ${res.name} enters ${res.era}!`)));
-  console.log(`  Account key saved to ${dim(CONFIG_FILE)}`);
-  console.log(dim("  The same key opens the website and the forum — one account, one key."));
 }
 
 const HELP = `
@@ -535,17 +536,22 @@ async function dispatch(rl, line) {
     case "help": case "h": case "?": console.log(HELP); break;
     case "join": await doJoin(rl, args); break;
     case "link": {
-      if (!args[0]) throw new Error("link <token> [server-url]");
+      if (!args[0]) throw new Error("link <key> [server-url]");
       config = { ...config, token: args[0], ...(args[1] ? { server: args[1] } : { server: server() }) };
       saveConfig(config);
-      const st = await get("/api/state");
-      config.name = st.empire.name; saveConfig(config);
-      console.log(brightGreen(`  ⚔ Linked to ${bold(st.empire.name)} at ${server()}.`));
+      // A key belongs to an account, which may not have founded this age yet.
+      try {
+        const st = await get("/api/state");
+        config.name = st.empire.name; saveConfig(config);
+        console.log(brightGreen(`  ⚔ Linked to ${bold(st.empire.name)} at ${server()}.`));
+      } catch {
+        console.log(yellow(`  Key saved for ${server()}. `) + `No empire this age yet — '${bold("join")}' founds one.`);
+      }
       break;
     }
     case "token":
       console.log(`  ${dim("server")} ${server()}`);
-      console.log(`  ${dim("token ")} ${config.token ?? gray("(none — 'join' or 'link' first)")}`);
+      console.log(`  ${dim("token ")} ${config.token ?? gray("(none — 'link <key>' first)")}`);
       break;
     case "status": case "s": showStatus(await get("/api/state")); break;
     case "buildings": case "b": showBuildings(await get("/api/state")); break;
@@ -825,7 +831,7 @@ async function main() {
     bigBanner();
     console.log(italic(gray("\n  the terminal court — same empire as the web, in glorious ANSI\n")));
     if (!config.token) {
-      console.log(yellow("  No account bound. ") + `'${bold("join")}' founds an empire, '${bold("link <key>")}' binds an existing account (key: Command View → “Your magic link”).`);
+      console.log(yellow("  No key bound. ") + `Sign in at the website, mint a key (Command View → “Rule from the terminal”), then '${bold("link <key>")}'. '${bold("join")}' founds this age's empire once linked.`);
     } else {
       try {
         const st = await get("/api/state");

@@ -1,6 +1,7 @@
 // The gate of the clan: petitions awaiting an answer, and the invitation list.
 // Only the Leader and Vice-Leader see this — Officers may kick, but not admit.
 
+import { listedPlayers } from "@/lib/server/ladder";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
@@ -13,7 +14,7 @@ export function ClanPetitions({ world, clan, path = "/clan" }: { world: World; c
   const full = clan.members.length >= memberCap(clan);
 
   // Anyone bannerless is invitable — minus those already holding an invitation.
-  const invitable = Object.values(world.players)
+  const invitable = listedPlayers(world)
     .filter((t) => !t.clanId && !invites.some((i) => i.playerId === t.id))
     .sort((a, b) => a.name.localeCompare(b.name));
 

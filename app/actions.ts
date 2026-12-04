@@ -8,17 +8,14 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import type { Race } from "@/lib/constants/races";
-import { createAccount, findAccountByToken } from "@/lib/server/accounts";
-import {
-  clearSession,
-  currentAccountId,
-  currentPlayerId,
-  newAccountToken,
-  playerIdForAccount,
-  setAccountSession,
-} from "@/lib/server/auth";
+import { createAccount, ensureAccount } from "@/lib/server/accounts";
+import { clearSession, currentPlayerId, playerIdForAccount } from "@/lib/server/auth";
+import { mintKey, revokeKey } from "@/lib/server/apiKeys";
+import { setClaimCookie, takeClaim } from "@/lib/server/claim";
+import { removeGuestAccount } from "@/lib/server/guestSweep";
+import { devAuthEnabled, devSignIn, sessionActor } from "@/lib/server/identity";
 import { emulatedCardOutcome, grantCharter, paymentMode } from "@/lib/server/premium";
-import { runCommand } from "@/lib/server/pipeline";
+import { runClientCommand, runCommand } from "@/lib/server/pipeline";
 import { getWorld } from "@/lib/server/world";
 
 /** What a command tells the herald. `at` is a nonce so two identical results in
@@ -46,7 +43,7 @@ export async function cmdAction(_prev: CmdResult, formData: FormData): Promise<C
     if (!k.startsWith("__") && !k.startsWith("$")) args[k] = v;
   }
 
-  const result = await runCommand(playerId, name, args);
+  const result = await runClientCommand(playerId, name, args);
   revalidatePath("/", "layout");
 
   // Straight to the report's own page. This used to land on the LADDER with the
@@ -62,35 +59,50 @@ export async function cmdAction(_prev: CmdResult, formData: FormData): Promise<C
 
 // ── Session ─────────────────────────────────────────────────────────────────
 
+const toLogin = (msg: string): never => redirect(`/login?err=${encodeURIComponent(msg)}`);
+
+/** Path-only, so a `next` parameter can never bounce anyone off-site. A
+ *  backslash counts as a slash to a browser, so "/\\host" is off-site too. */
+const safePath = (raw: string): string => (/^\/(?![/\\])/.test(raw) ? raw : "");
+
 /**
- * Found this age's empire — minting the account first if this is a first visit.
+ * Found this age's empire.
  *
- * The account is created silently rather than behind a sign-up form, because
- * the login page's promise is "no account, no email — the throne is yours the
- * moment you click", and that is worth keeping. What the player gets instead of
- * a form is a magic link, shown in the Command View from their first page load.
+ * WHO is founding was settled before this ran. In the browser the founding
+ * form signs a newcomer in as a guest — a Supabase anonymous user — and only
+ * then calls this, so that sign-in is made from the player's own address and
+ * no anonymous user exists for a visitor who never submits the form
+ * (spec/auth.md §3). All this action does is read the session it is handed.
  *
- * A returning player already has the cookie, so this founds under their
- * existing account — and the one-per-age rule in `createEmpireCmd` is what
- * stops them founding a second.
+ * Whether the empire is a guest's is decided HERE, from that session, and
+ * never from anything the form sent.
  */
 export async function createEmpire(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "").trim().slice(0, 30);
   const race = String(formData.get("race") ?? "human") as Race;
-  if (name.length < 2) redirect(`/login?err=${encodeURIComponent("Name your empire (2+ letters).")}`);
+  if (name.length < 2) toLogin("Name your empire (2+ letters).");
 
-  let accountId = await currentAccountId();
-  if (!accountId) {
-    const account = await createAccount({ token: newAccountToken() });
-    accountId = account.id;
-    await setAccountSession(accountId);
+  let actor = await sessionActor();
+  if (!actor && devAuthEnabled()) {
+    // Zero-setup dev: no Supabase to sign in with, so mint a local guest. The
+    // dev panel on /login can verify it, to exercise the save flow.
+    const account = await createAccount({});
+    await devSignIn(account.id);
+    actor = { accountId: account.id, kind: "human", verified: false, via: "dev" };
   }
+  if (!actor) toLogin("Choose how to enter first — as a guest, or by signing in.");
+  await ensureAccount(actor!.accountId, actor!.verified);
 
   // Founding is a command, so it flows through the active write model
   // (single-writer service §14.2, or compare-and-swap store §14.1).
   const id = randomUUID();
-  const r = await runCommand(id, "createEmpire", { name, race, accountId });
-  if (!r.ok) redirect(`/login?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
+  const r = await runCommand(id, "createEmpire", {
+    name,
+    race,
+    accountId: actor!.accountId,
+    guest: !actor!.verified,
+  });
+  if (!r.ok) toLogin(r.message ?? "That did not work.");
   revalidatePath("/", "layout");
   redirect("/");
 }
@@ -100,35 +112,89 @@ export async function createEmpire(formData: FormData): Promise<void> {
    reachable here without any check at all. */
 
 /**
- * Sign in with the magic link — or the bare token out of it.
+ * Called by the browser just before it starts a sign-in.
  *
- * Signing in does NOT require an empire. An account returning on the first day
- * of a new age has none yet, and lands on /login to found one; sending them
- * away with "that token opens no gate" would be telling a returning player
- * their account was gone.
+ * If the person sitting here is a guest, remember which one — signing in is
+ * about to replace their session, and their kingdom must follow them across
+ * (lib/server/claim.ts). For anyone else this does nothing.
  */
-export async function enterWithToken(formData: FormData): Promise<void> {
-  const raw = String(formData.get("token") ?? "").trim();
-  // People paste the whole link far more often than the token inside it.
-  const token = raw.includes("t=") ? decodeURIComponent(raw.split("t=").pop() ?? "") : raw;
-  const account = await findAccountByToken(token.trim());
-  if (!account) {
-    redirect(`/login?err=${encodeURIComponent("That link opens no gate here.")}`);
-  }
-  await setAccountSession(account!.id);
+export async function beginSave(): Promise<void> {
+  const actor = await sessionActor();
+  if (actor && !actor.verified) await setClaimCookie(actor.accountId);
+}
 
-  const world = await getWorld();
-  const id = playerIdForAccount(world, account!.id);
-  if (id && world.players[id]?.banned) {
-    redirect(`/login?err=${encodeURIComponent("This empire has been banished by the crown.")}`);
+/**
+ * Called once a sign-in has landed and the browser holds the real session.
+ *
+ * Makes sure the account exists, hands over a guest's kingdom if one was
+ * waiting, and sends the player where they were going.
+ */
+export async function completeSignIn(next: string): Promise<void> {
+  const actor = await sessionActor();
+  if (!actor) toLogin("That sign-in did not take. Try again.");
+  await ensureAccount(actor!.accountId, actor!.verified);
+
+  let notice = "";
+  const guestId = await takeClaim();
+  if (guestId && guestId !== actor!.accountId && actor!.verified) {
+    const world = await getWorld();
+    const kingdom = playerIdForAccount(world, guestId);
+    if (kingdom) {
+      const r = await runCommand(kingdom, "claimEmpire", { accountId: actor!.accountId });
+      // Refused only when this account already rules an empire this age. The
+      // guest's kingdom is left where it stands and lapses with its shield.
+      if (r.ok) await removeGuestAccount(guestId).catch((e) => console.error("[claim]", e));
+      else notice = r.message ?? "";
+    }
   }
+
   revalidatePath("/", "layout");
-  redirect(id ? "/" : "/login");
+  const world = await getWorld();
+  const id = playerIdForAccount(world, actor!.accountId);
+  if (id && world.players[id]?.banned) toLogin("This empire has been banished by the crown.");
+  if (notice) redirect(`/?err=${encodeURIComponent(notice)}`);
+  redirect(safePath(next) || (id ? "/" : "/login"));
+}
+
+/**
+ * Zero-setup dev only: stand in for "signed in with Google".
+ *
+ * Mints a verified local account and runs the same claim the real flow runs,
+ * so the save path can be exercised with no Supabase project at all.
+ */
+export async function devVerify(): Promise<void> {
+  if (!devAuthEnabled()) toLogin("The dev login is not available here.");
+  await beginSave();
+  const account = await createAccount({ verified: true });
+  await devSignIn(account.id);
+  await completeSignIn("");
 }
 
 export async function leaveSession(): Promise<void> {
   await clearSession();
   redirect("/login");
+}
+
+// ── API keys (the terminal client) ──────────────────────────────────────────
+
+export type KeyResult = { secret?: string; error?: string; at: number } | null;
+
+/** Mint a player key. The secret is returned once and never stored. */
+export async function mintPlayerKey(_prev: KeyResult, formData: FormData): Promise<KeyResult> {
+  const actor = await sessionActor();
+  if (!actor) redirect("/login");
+  if (!actor!.verified) return { error: "Save your kingdom first — keys belong to a saved account.", at: Date.now() };
+  const label = String(formData.get("label") ?? "").trim().slice(0, 40) || undefined;
+  const { secret } = await mintKey({ kind: "player", accountId: actor!.accountId, label });
+  revalidatePath("/", "layout");
+  return { secret, at: Date.now() };
+}
+
+export async function revokePlayerKey(formData: FormData): Promise<void> {
+  const actor = await sessionActor();
+  if (!actor) redirect("/login");
+  await revokeKey(String(formData.get("id") ?? ""), actor!.accountId);
+  revalidatePath("/", "layout");
 }
 
 // ── The Regent's Charges (new-player onboarding) ─────────────────────────────
@@ -174,8 +240,10 @@ export async function toggleTheme(formData: FormData): Promise<void> {
 /** Test-terminal purchase — active only when Stripe keys are absent.
  *  Emulates Stripe test-mode cards (4242 4242 4242 4242 succeeds). */
 export async function emulatorPurchase(formData: FormData): Promise<void> {
-  const playerId = await currentPlayerId(await getWorld());
+  const world = await getWorld();
+  const playerId = await currentPlayerId(world);
   if (!playerId) redirect("/login");
+  if (world.players[playerId!]?.guest) redirect("/save");
   if (paymentMode() !== "emulator") {
     redirect(`/premium?err=${encodeURIComponent("Stripe is configured — use the checkout button.")}`);
   }
@@ -185,7 +253,7 @@ export async function emulatorPurchase(formData: FormData): Promise<void> {
     String(formData.get("cvc") ?? ""),
   );
   if (outcome) redirect(`/premium?err=${encodeURIComponent(outcome)}`);
-  await grantCharter(playerId);
+  await grantCharter(playerId!);
   revalidatePath("/", "layout");
   redirect(`/premium?ok=${encodeURIComponent("Payment accepted (test mode) — the Royal Charter is sealed!")}`);
 }

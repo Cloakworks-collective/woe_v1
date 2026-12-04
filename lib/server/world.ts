@@ -400,9 +400,37 @@ export async function getCurrentWorld(): Promise<World> {
 
 // ── The tick ────────────────────────────────────────────────────────────────
 
+/**
+ * A guest has as long as the newcomer shield lasts — one number, not two
+ * (spec/auth.md §4). A kingdom still unsaved when its shield runs out is
+ * deleted here, and its account is noted for the sweep that removes the
+ * anonymous sign-in behind it.
+ *
+ * Safe to delete outright: a guest can hold nothing that points back at them
+ * from elsewhere in the world — no clan, no caravan, no battle, no message.
+ *
+ * The deadline is a fairness rule, not only a funnel one. A guest is unlisted
+ * and cannot be struck, so without it one could grow in perfect safety for
+ * weeks and step onto the ladder fully built.
+ */
+export function expireGuests(world: World): number {
+  const tick = world.meta.tickNumber;
+  let gone = 0;
+  for (const p of Object.values(world.players)) {
+    if (!p.guest || p.shieldUntilTick > tick) continue;
+    if (p.accountId) (world.meta.expiredGuestAccounts ??= []).push(p.accountId);
+    delete world.players[p.id];
+    gone++;
+  }
+  return gone;
+}
+
 export function runOneTick(world: World, nowMs = Date.now()): void {
   world.meta.tickNumber += 1;
   const tick = world.meta.tickNumber;
+
+  // Before anything is produced: an expired guest earns nothing more.
+  expireGuests(world);
 
   const paying = reparationRoll(world, tick);
   for (const p of Object.values(world.players)) {
@@ -651,7 +679,8 @@ function advanceAccrual(
  */
 export function updateCrown(world: World, nowMs = Date.now()): void {
   if (world.meta.winner) return;
-  const players = Object.values(world.players);
+  // Guests are unlisted, so they are never #1 and never hold a clock.
+  const players = Object.values(world.players).filter((p) => !p.guest);
   if (players.length === 0) return;
 
   // ── Grand Overlord ──
@@ -793,6 +822,7 @@ export function eraReset(world: World): World {
 
   // Seal this age's annals for good — the history books of the realm.
   const finalLadder = Object.values(world.players)
+    .filter((p) => !p.guest) // unlisted in life, unlisted in the history books
     .map((p) => ({ name: p.name, score: rankingScore(p) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);

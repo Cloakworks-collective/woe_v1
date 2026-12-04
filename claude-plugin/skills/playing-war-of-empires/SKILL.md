@@ -15,12 +15,14 @@ cheat, only command.
 - Config file: `~/.woe/config.json` → `{"server": "...", "token": "woe_..."}`.
   `$WOE_SERVER` overrides server; default `http://localhost:3000`.
 - Every request: `Authorization: Bearer <token>` header.
-- **Found an empire** (no token yet):
-  `curl -s -X POST $S/api/join -H 'content-type: application/json' -d '{"name":"Emberwatch","race":"orc"}'`
-  → save `token` from the response into the config file. Races: human, elf,
-  orc, troll, dwarf, gnoll.
-- **Link an existing empire**: the user pastes the token from the web
-  Command View ("Rule from the terminal") — write it to the config file.
+- **Get a key**: the `token` is an API key. The user signs in at the website
+  (Google, Discord or email — a guest must save their kingdom first), mints
+  one in the Command View ("Rule from the terminal") and pastes it; write it
+  to the config file. It is shown once, cannot be created over the API, and
+  cannot sign in to the website. A 401 means it was mistyped or revoked.
+- **Found this age's empire** (key linked, no empire yet — one per account per age):
+  `curl -s -X POST $S/api/join -H "authorization: Bearer $T" -H 'content-type: application/json' -d '{"name":"Emberwatch","race":"orc"}'`
+  Races: human, elf, orc, troll, dwarf, gnoll.
 - The repo's own CLI (`node cli/woe.mjs`, if you're inside the woe repo) is
   an alternative client; curl works from anywhere.
 

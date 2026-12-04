@@ -5,7 +5,7 @@
 
 import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { magicLink, newAccountToken, playerIdForAccount } from "./auth";
+import { playerIdForAccount } from "./auth";
 import type { World } from "./store";
 
 const tmp = `/tmp/woe-accounts-test-${process.pid}`;
@@ -23,42 +23,47 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the magic link", () => {
-  it("is prefixed, long, and never repeats", () => {
-    const seen = new Set<string>();
-    for (let i = 0; i < 500; i++) {
-      const t = newAccountToken();
-      expect(t).toMatch(/^woe_[0-9a-f]{40}$/); // 160 bits
-      expect(seen.has(t)).toBe(false);
-      seen.add(t);
-    }
-  });
-
-  it("builds an absolute link that survives being pasted elsewhere", () => {
-    expect(magicLink("woe_abc", "https://woe.example")).toBe("https://woe.example/enter?t=woe_abc");
-    // A trailing slash must not produce a double slash — the origin is built
-    // from a request header, which sometimes carries one.
-    expect(magicLink("woe_abc", "https://woe.example/")).toBe("https://woe.example/enter?t=woe_abc");
-  });
-
-  it("resolves its account, and refuses anything that is not a token", async () => {
+describe("an account", () => {
+  it("takes the id it is given — a human's is their sign-in's id", async () => {
     const accounts = await import("./accounts");
-    const token = newAccountToken();
-    const account = await accounts.createAccount({ token });
+    const a = await accounts.createAccount({ id: "11111111-1111-4111-8111-111111111111" });
+    expect(a.id).toBe("11111111-1111-4111-8111-111111111111");
+    expect(a.kind).toBe("human");
+    // No real identity yet: a guest.
+    expect(a.verifiedAt).toBeUndefined();
+  });
 
-    expect(await accounts.findAccountByToken(token)).toMatchObject({ id: account.id });
-    expect(await accounts.findAccountByToken(newAccountToken())).toBeNull();
-    // The prefix check runs first, so a blank box or a pasted password never
-    // reaches the table at all.
-    expect(await accounts.findAccountByToken("")).toBeNull();
-    expect(await accounts.findAccountByToken("hunter2")).toBeNull();
+  it("is created on first sight, and found — not duplicated — on the second", async () => {
+    const accounts = await import("./accounts");
+    const first = await accounts.ensureAccount("acc-1", false);
+    const again = await accounts.ensureAccount("acc-1", false);
+    expect(again.id).toBe(first.id);
+    expect((await accounts.listAccounts()).length).toBe(1);
+  });
+
+  it("becomes verified once, and is never un-verified", async () => {
+    const accounts = await import("./accounts");
+    await accounts.ensureAccount("acc-1", false);
+    const verified = await accounts.ensureAccount("acc-1", true);
+    expect(verified.verifiedAt).toBeTruthy();
+    // A later request whose session still reads as a guest (a stale tab) must
+    // not take it back.
+    const after = await accounts.ensureAccount("acc-1", false);
+    expect(after.verifiedAt).toBe(verified.verifiedAt);
+  });
+
+  it("can be deleted outright", async () => {
+    const accounts = await import("./accounts");
+    await accounts.ensureAccount("acc-1", false);
+    await accounts.deleteAccount("acc-1");
+    expect(await accounts.findAccount("acc-1")).toBeNull();
   });
 });
 
 describe("the forum name", () => {
   it("is absent until claimed — an account that only plays has no handle", async () => {
     const accounts = await import("./accounts");
-    const a = await accounts.createAccount({ token: newAccountToken() });
+    const a = await accounts.createAccount({});
     expect(a.handle).toBeUndefined();
 
     expect(await accounts.claimHandle(a.id, "Tokenwright")).toBe(true);
@@ -67,7 +72,7 @@ describe("the forum name", () => {
 
   it("is claimed once and never renamed", async () => {
     const accounts = await import("./accounts");
-    const a = await accounts.createAccount({ token: newAccountToken() });
+    const a = await accounts.createAccount({});
     await accounts.claimHandle(a.id, "First");
     // A second claim is refused rather than silently overwriting — a poster who
     // can be renamed has no reputation to build.
@@ -77,8 +82,8 @@ describe("the forum name", () => {
 
   it("is unique, case-insensitively", async () => {
     const accounts = await import("./accounts");
-    const a = await accounts.createAccount({ token: newAccountToken() });
-    const b = await accounts.createAccount({ token: newAccountToken() });
+    const a = await accounts.createAccount({});
+    const b = await accounts.createAccount({});
     expect(await accounts.claimHandle(a.id, "Warlord")).toBe(true);
     expect(await accounts.claimHandle(b.id, "WARLORD")).toBe(false);
     expect(await accounts.findAccountByHandle("warlord")).toMatchObject({ id: a.id });

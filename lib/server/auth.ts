@@ -1,74 +1,42 @@
-// ONE identity for the whole system.
+// From a person to an empire.
 //
-// There used to be three credentials: a `woe_session` cookie holding a player
-// id, a `woe_` realm token for the CLI, and — once the forum existed — a second
-// account with its own handle, password and cookie. Nothing joined them, so
-// "who are you" had three different answers depending on which page you were
-// standing on.
+// WHO is asking is lib/server/identity.ts — a Supabase session, an API key, or
+// the dev cookie, all reduced to one Actor. This file answers the next
+// question: which account is that, and which empire does it rule this age.
 //
-// Now there is an ACCOUNT. It holds one secret, `woe_<40 hex>`, which is both
-// the magic link and the API bearer token. What the account *has* is layered on
-// top and is deliberately not identity:
+// The split between the two is the point. `eraReset` replaces the world, so an
+// empire cannot be an identity; the account is the person who keeps founding
+// them, and it is what makes "one empire per account per age" a rule that can
+// exist at all. What the account HAS is layered on top and is not identity:
 //
 //   • a forum handle — claimed once, kept forever (lib/server/accounts.ts)
-//   • an empire      — one per AGE, named and raced afresh each time
-//
-// That split is the whole point. `eraReset` replaces the world, so an empire
-// cannot be an identity; the account is the person who keeps founding them, and
-// it is what makes "one empire per player per age" a rule that can exist at all.
-//
-// No email, no password, no reset flow. Whoever holds the link is the account —
-// the bearer-token trade the game has always made, now made once instead of
-// three times.
+//   • an empire      — one per age, named and raced afresh each time
 
-import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { findAccount, findAccountByToken, type Account } from "./accounts";
+import { ensureAccount, type Account } from "./accounts";
 import { impersonatedPlayerId } from "./admin";
+import { requestActor, sessionActor, signOut } from "./identity";
 import type { World } from "./store";
 
-const COOKIE = "woe_account";
-
-/** 160 bits. The prefix makes a stray one recognisable in a log or a paste. */
-export function newAccountToken(): string {
-  return `woe_${randomBytes(20).toString("hex")}`;
-}
-
-/** The one-click gate. Absolute, so it survives being pasted anywhere. */
-export function magicLink(token: string, origin: string): string {
-  return `${origin.replace(/\/$/, "")}/enter?t=${encodeURIComponent(token)}`;
-}
-
-// ── Session ────────────────────────────────────────────────────────────────
-
-export async function setAccountSession(accountId: string): Promise<void> {
-  const jar = await cookies();
-  jar.set(COOKIE, accountId, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    // A forum you have to sign into weekly is a forum nobody posts in, and an
-    // age lasts days. Long-lived on purpose; the magic link is the recovery.
-    maxAge: 60 * 60 * 24 * 365,
-  });
-}
-
 export async function clearSession(): Promise<void> {
-  const jar = await cookies();
-  jar.delete(COOKIE);
+  await signOut();
 }
 
 export async function currentAccountId(): Promise<string | null> {
-  return (await cookies()).get(COOKIE)?.value ?? null;
+  return (await sessionActor())?.accountId ?? null;
 }
 
-/** The signed-in account, or null. Never redirects — a guest is a normal state
- *  on the forum, and the game's own pages decide what to do about it. */
+/**
+ * The signed-in account, or null. Never redirects — a stranger is a normal
+ * state on the forum, and the game's own pages decide what to do about it.
+ *
+ * Creates the account row on first sight: Supabase owns sign-in, so a valid
+ * session is the first this side ever hears of a new person.
+ */
 export async function currentAccount(): Promise<Account | null> {
-  const id = await currentAccountId();
-  if (!id) return null;
-  return findAccount(id);
+  const actor = await sessionActor();
+  if (!actor) return null;
+  return ensureAccount(actor.accountId, actor.verified);
 }
 
 // ── Account → empire ───────────────────────────────────────────────────────
@@ -108,25 +76,17 @@ export async function currentPlayerId(world: World): Promise<string | null> {
   return playerIdForAccount(world, accountId);
 }
 
-// ── API bearer auth ────────────────────────────────────────────────────────
-
-async function playerIdFromToken(world: World, token: string): Promise<string | null> {
-  const account = await findAccountByToken(token);
-  if (!account) return null;
-  return playerIdForAccount(world, account.id);
-}
-
 /**
- * Bearer token if present (Authorization or X-Realm-Token), else the session
- * cookie. The one auth entrypoint for API routes. Banished empires resolve to
- * null everywhere.
+ * The empire behind an API request: an API key if one is presented, else the
+ * browser session. The one auth entrypoint for API routes. Banished empires
+ * resolve to null everywhere.
  */
 export async function resolvePlayerId(req: NextRequest, world: World): Promise<string | null> {
-  const header = req.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ")
-    ? header.slice(7).trim()
-    : (req.headers.get("x-realm-token") ?? "");
-  const id = token ? await playerIdFromToken(world, token) : await currentPlayerId(world);
+  const actor = await requestActor(req);
+  // A key names its account outright; only a browser session can be wearing
+  // another throne from the admin console.
+  const id =
+    actor?.via === "key" ? playerIdForAccount(world, actor.accountId) : await currentPlayerId(world);
   if (!id || world.players[id]?.banned) return null;
   return id;
 }

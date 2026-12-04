@@ -1,7 +1,7 @@
 // GET /api/empire/[id] — a public profile: what the ladder and the War
 // Ledger already reveal, gathered in one place. No composition, no economy.
 
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, visibleTo } from "@/lib/server/ladder";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicBattle, settlementTitle } from "@/lib/engine";
 import { resolvePlayerId } from "@/lib/server/auth";
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
   const { id } = await ctx.params;
   const p = world.players[id];
-  if (!p) return NextResponse.json({ error: "no such empire" }, { status: 404 });
+  if (!visibleTo(p, viewerId)) return NextResponse.json({ error: "no such empire" }, { status: 404 });
 
   const tick = world.meta.tickNumber;
   const scores = ladderScores(world);

@@ -10,6 +10,7 @@
 // once at seal time and bound into the Annals for good. Clan cells link to the
 // clan's page (/clan/[id]) when the banner is still known.
 
+import { listedPlayers } from "./listed";
 import { researchOrdinalCost } from "../constants/research";
 import { TURN_MINUTES } from "../constants";
 import {
@@ -235,7 +236,7 @@ function crownRows(
 
 export function buildEraTables(world: World, opts: { link?: boolean } = {}): ElderTable[] {
   const link = opts.link ?? true; // live page links to clan pages; sealed ages don't (clans are gone)
-  const players = Object.values(world.players);
+  const players = listedPlayers(world);
   const records = world.eraRecords;
   const tables: ElderTable[] = [];
   if (players.length === 0) return tables;

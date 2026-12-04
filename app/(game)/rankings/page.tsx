@@ -1,4 +1,4 @@
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { Ladder, type LadderRow } from "@/components/Ladder";
@@ -48,7 +48,7 @@ export default async function RankingsPage({
   const tick = world.meta.tickNumber;
 
   const scores = ladderScores(world);
-  const ladder = Object.values(world.players)
+  const ladder = listedPlayers(world)
     .map((p) => ({ p, score: scores.get(p.id) ?? 0 }))
     .sort((a, b) => b.score - a.score);
 

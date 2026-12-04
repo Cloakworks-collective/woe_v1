@@ -1,3 +1,4 @@
+import { GuestBanner } from "@/components/auth/GuestBanner";
 import { AdvisorAlerts } from "@/components/AdvisorAlerts";
 import { EventToasts, type ToastItem } from "@/components/EventToasts";
 import { FlashProvider } from "@/components/FlashProvider";
@@ -62,6 +63,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
       <ResourceBar player={player} meta={world.meta} />
       <EventToasts playerId={player.id} items={toasts} />
       <AdvisorAlerts player={player} />
+      {player.guest && <GuestBanner player={player} tick={world.meta.tickNumber} />}
       {world.meta.winner && (
         <div className="alert alert-win" role="status">
           <span className="alert-icon">👑</span>

@@ -30,6 +30,9 @@ There are 6 playable races, each with distinct bonuses and penalties:
 | `espionage.md` | spies and scouts, the spy-turn economy, every operation |
 | `clans.md` | banners, clan war, diplomacy, and the Royal Charter |
 | `architecture.md` | how it is built: the tick, the command pipeline, storage |
+| `ai_bots.md` | empires played by software: the two kinds of bot, playbooks, clan orders, the bot API (design only) |
+| `auth.md` | who may sign in: guests, saved accounts, API keys, agents and operators |
+| `ages.md` | per-age rules and feature switches (shelved plan) |
 
 Nothing is described twice. Where this file mentions a mechanic it links to the
 file that owns it, because a summary that repeats detail is just a second place
@@ -168,6 +171,10 @@ empire name for an individual win).
 
 Ranking measures the **visible empire** — what a besieger outside the gate
 could see. Every weight is in `SCORE`.
+
+**A guest's kingdom is not ranked.** Until it is saved it is absent from the
+ladder and from every listing, cannot be struck, and never holds a victory
+clock (`auth.md` §4). Empires run by agents are ranked and may win.
 
 | Component | Points |
 |---|---|

@@ -341,9 +341,22 @@ export async function TopBar({
           👑 {player.name}
         </button>
         <div className="throne-pop" role="menu">
+          {player.guest && (
+            <a href="/save" role="menuitem" className="throne-save">
+              📜 Save your kingdom
+            </a>
+          )}
           <form action={leaveSession}>
-            <button type="submit" role="menuitem" title="Leave this throne and return to the gate">
-              Sign out
+            <button
+              type="submit"
+              role="menuitem"
+              title={
+                player.guest
+                  ? "A guest who signs out cannot come back — this kingdom would be lost. Save it first."
+                  : "Leave this throne and return to the gate"
+              }
+            >
+              {player.guest ? "Abandon this kingdom" : "Sign out"}
             </button>
           </form>
         </div>

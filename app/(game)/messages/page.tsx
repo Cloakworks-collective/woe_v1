@@ -1,3 +1,4 @@
+import { listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { LearnLink } from "@/components/LearnLink";
 import { ticksAgo } from "@/lib/engine";
@@ -39,7 +40,7 @@ export default async function LettersPage({
   // splitting the channel string, so nothing here depends on the shape of an
   // empire id.
   const partnerOf = new Map<string, string>();
-  const others = Object.values(world.players).filter((t) => t.id !== p.id);
+  const others = listedPlayers(world).filter((t) => t.id !== p.id);
   for (const t of others) partnerOf.set(dmChannel(p.id, t.id), t.id);
 
   const lastOf = new Map<string, ForumMessage>();

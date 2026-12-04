@@ -1,4 +1,4 @@
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, visibleTo } from "@/lib/server/ladder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Art } from "@/components/Art";
@@ -26,7 +26,8 @@ export default async function EmpireProfilePage({
   const { id } = await params;
   const { world, player: me } = await getGame();
   const p = world.players[id];
-  if (!p) notFound();
+  // A guest's kingdom is unlisted: to anyone but its own ruler it is not there.
+  if (!visibleTo(p, me.id)) notFound();
 
   const tick = world.meta.tickNumber;
   const scores = ladderScores(world);

@@ -1,6 +1,7 @@
 // GET /api/state — the player's own empire as JSON (CLI / agent clients).
 // Everything here is information the web UI already shows its owner.
 
+import { listedPlayers } from "@/lib/server/ladder";
 import { NextResponse, type NextRequest } from "next/server";
 import { eventLine } from "@/components/eventLine";
 import {
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
   const p = playerId ? world.players[playerId] : undefined;
   if (!p) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
-  const ladder = Object.values(world.players)
+  const ladder = listedPlayers(world)
     .map((q) => ({ id: q.id, score: rankingScore(q) }))
     .sort((a, b) => b.score - a.score);
   const rank = ladder.findIndex((e) => e.id === p.id) + 1;

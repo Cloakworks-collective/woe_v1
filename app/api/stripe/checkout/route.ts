@@ -8,8 +8,12 @@ import { createCharterCheckout, paymentMode } from "@/lib/server/premium";
 import { getWorld } from "@/lib/server/world";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const playerId = await currentPlayerId(await getWorld());
+  const world = await getWorld();
+  const playerId = await currentPlayerId(world);
   if (!playerId) return NextResponse.redirect(new URL("/login", req.url), 303);
+  // A guest cannot hold the Charter, so a guest must never reach the till: a
+  // purchase has to belong to an account that can be signed back in to.
+  if (world.players[playerId]?.guest) return NextResponse.redirect(new URL("/save", req.url), 303);
   if (paymentMode() !== "stripe") {
     return NextResponse.redirect(
       new URL(`/premium?err=${encodeURIComponent("Stripe is not configured — use the test terminal below.")}`, req.url),

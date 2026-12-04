@@ -264,6 +264,17 @@ export interface Player {
    * game rules.
    */
   accountId?: string;
+  /**
+   * Founded by a GUEST — an account with no real identity attached yet
+   * (spec/auth.md §4). Cleared when the kingdom is saved.
+   *
+   * Mirrored here, rather than asked of the auth service, because the command
+   * pipeline is pure and replays on a write conflict: it can read the world it
+   * was handed and nothing else. While set, the empire may issue only the
+   * commands in `GUEST_COMMANDS`, is unlisted, cannot be struck, and is
+   * deleted when its newcomer shield runs out. Server-managed.
+   */
+  guest?: boolean;
   /** Banished by the crown (admin) — all logins and commands rejected.
    *  Server-managed; never part of game rules. */
   banned?: boolean;

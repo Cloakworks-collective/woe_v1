@@ -1,5 +1,5 @@
 // Everything that OUTLIVES an age: accounts, bans, and the forum's threads and
-// posts. Supabase when the keys exist, a JSON file otherwise — the same two-mode
+// posts. (Who may SIGN IN to an account is lib/server/identity.ts.) Supabase when the keys exist, a JSON file otherwise — the same two-mode
 // shape the world store uses, so `npm run dev` works with no cloud project.
 //
 // Deliberately NOT the world blob. `eraReset` replaces the whole world, so the
@@ -13,11 +13,22 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { getSupabaseClient } from "./store";
 
+export type AccountKind = "human" | "agent";
+
 export interface Account {
+  /** For a human this IS their Supabase user id, so a session names its
+   *  account with no lookup. An agent has no Supabase user and gets its own. */
   id: string;
-  /** The magic link's secret — whoever holds it IS this account. One credential
-   *  for the game, the forum and the CLI. Never rendered except to its owner. */
-  token: string;
+  kind: AccountKind;
+  /**
+   * When the first real identity (Google, Discord, email) was attached.
+   *
+   * Undefined = a GUEST. Kept on the row rather than read off the session,
+   * because an API-key request carries no session to read it from.
+   */
+  verifiedAt?: string;
+  /** Agents only: the operator that founded this bot (spec/auth.md §5). */
+  operatorId?: string;
   /**
    * The forum name, claimed the first time this account tries to POST.
    *
@@ -131,7 +142,9 @@ function fail(message: string): never {
 type Row = Record<string, unknown>;
 const accountFromRow = (r: Row): Account => ({
   id: String(r.id),
-  token: String(r.token),
+  kind: r.kind === "agent" ? "agent" : "human",
+  verifiedAt: (r.verified_at as string) ?? undefined,
+  operatorId: (r.operator_id as string) ?? undefined,
   handle: (r.handle as string) ?? undefined,
   handleLower: (r.handle_lower as string) ?? undefined,
   isAdmin: Boolean(r.is_admin),
@@ -180,26 +193,6 @@ export async function findAccountByHandle(handle: string): Promise<Account | nul
   return readFile().accounts.find((a) => a.handleLower === lower) ?? null;
 }
 
-/**
- * Resolve a magic-link token to its account.
- *
- * Compared by equality rather than in constant time: a token is 160 bits of
- * randomness with no structure to probe, so there is no oracle a timing
- * difference could feed. The prefix check runs first, so a blank box or a
- * pasted password never reaches the table at all.
- */
-export async function findAccountByToken(token: string): Promise<Account | null> {
-  const t = token.trim();
-  if (!t.startsWith("woe_")) return null;
-  const sb = getSupabaseClient();
-  if (sb) {
-    const { data, error } = await sb.from("accounts").select("*").eq("token", t).maybeSingle();
-    if (error) fail(error.message);
-    return data ? accountFromRow(data) : null;
-  }
-  return readFile().accounts.find((a) => a.token === t) ?? null;
-}
-
 export async function findAccount(id: string): Promise<Account | null> {
   const sb = getSupabaseClient();
   if (sb) {
@@ -221,26 +214,41 @@ export async function listAccounts(): Promise<Account[]> {
 }
 
 /**
- * A brand-new person. No handle yet — that is claimed at the forum, later.
+ * A brand-new account. No handle yet — that is claimed at the forum, later.
+ *
+ * The caller supplies the id: for a human it is the Supabase user id the
+ * session already carries, for an agent a fresh one.
  *
  * Deliberately never auto-admin. The forum's old signup crowned whoever
- * registered FIRST, which on a fresh deployment now means whoever founds the
- * first empire — an arbitrary stranger holding the moderation tools. The crown
- * is granted from the Crown Chamber instead (/admin/forum), which is already
- * behind the operator's password.
+ * registered FIRST, which on a fresh deployment means whoever founds the first
+ * empire — an arbitrary stranger holding the moderation tools. The crown is
+ * granted from the Crown Chamber instead (/admin/forum).
  */
-export async function createAccount(a: { token: string; isAdmin?: boolean }): Promise<Account> {
+export async function createAccount(a: {
+  id?: string;
+  kind?: AccountKind;
+  verified?: boolean;
+  operatorId?: string;
+}): Promise<Account> {
+  const now = new Date().toISOString();
   const account: Account = {
-    id: randomUUID(),
-    token: a.token,
-    isAdmin: a.isAdmin ?? false,
-    createdAt: new Date().toISOString(),
+    id: a.id ?? randomUUID(),
+    kind: a.kind ?? "human",
+    verifiedAt: a.verified ? now : undefined,
+    operatorId: a.operatorId,
+    isAdmin: false,
+    createdAt: now,
   };
   const sb = getSupabaseClient();
   if (sb) {
     const { data, error } = await sb
       .from("accounts")
-      .insert({ token: account.token, is_admin: account.isAdmin })
+      .insert({
+        id: account.id,
+        kind: account.kind,
+        verified_at: account.verifiedAt ?? null,
+        operator_id: account.operatorId ?? null,
+      })
       .select("*")
       .single();
     if (error) fail(error.message);
@@ -250,6 +258,58 @@ export async function createAccount(a: { token: string; isAdmin?: boolean }): Pr
   f.accounts.push(account);
   writeFile(f);
   return account;
+}
+
+/**
+ * The account behind a signed-in person, created on first sight.
+ *
+ * Supabase owns sign-in, so the first we hear of a new user is a valid session
+ * arriving. `verified` is what the session says right now; it only ever moves
+ * one way here — a guest who has since attached a real identity is stamped
+ * verified, and nothing un-verifies an account.
+ */
+export async function ensureAccount(id: string, verified: boolean): Promise<Account> {
+  const existing = await findAccount(id);
+  if (!existing) {
+    try {
+      return await createAccount({ id, verified });
+    } catch (e) {
+      // Two requests from one fresh session race to create the row; the loser
+      // hits the primary key. The row it wanted exists, so read it back.
+      const again = await findAccount(id);
+      if (again) return again;
+      throw e;
+    }
+  }
+  if (verified && !existing.verifiedAt) {
+    const now = new Date().toISOString();
+    const sb = getSupabaseClient();
+    if (sb) {
+      const { error } = await sb.from("accounts").update({ verified_at: now }).eq("id", id);
+      if (error) fail(error.message);
+    } else {
+      const f = readFile();
+      const a = f.accounts.find((x) => x.id === id);
+      if (a) a.verifiedAt = now;
+      writeFile(f);
+    }
+    return { ...existing, verifiedAt: now };
+  }
+  return existing;
+}
+
+/** Remove an account outright — a guest whose kingdom was claimed by a real
+ *  account, or whose 72 hours ran out. Its forum rows cascade or null out. */
+export async function deleteAccount(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { error } = await sb.from("accounts").delete().eq("id", id);
+    if (error) fail(error.message);
+    return;
+  }
+  const f = readFile();
+  f.accounts = f.accounts.filter((a) => a.id !== id);
+  writeFile(f);
 }
 
 /**

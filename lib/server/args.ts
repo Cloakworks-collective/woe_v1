@@ -7,6 +7,9 @@ export interface CommandResult {
   ok: boolean;
   message?: string;
   battleId?: string;
+  /** Refused because the empire is a guest's — the UI offers "save your
+   *  kingdom" in place of a bare refusal. */
+  guestBlocked?: boolean;
 }
 
 /**

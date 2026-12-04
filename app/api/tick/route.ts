@@ -25,6 +25,7 @@
 // None of those are correctness bugs. The heartbeat is a backstop that keeps
 // the backlog near zero so none of them can start.
 
+import { sweepExpiredGuests } from "@/lib/server/guestSweep";
 import { NextResponse, type NextRequest } from "next/server";
 import { writeSpectatorSnapshot } from "@/lib/server/analytics";
 import { commitWithRetry, getWorld, runDueTicks, tickHealth } from "@/lib/server/world";
@@ -132,6 +133,10 @@ export async function GET(req: NextRequest) {
 
   // §14.4: awaited so serverless does not drop the background write.
   if (processed > 0) await writeSpectatorSnapshot(world);
+
+  // Guests whose 72 hours ran out were deleted from the world by the tick;
+  // remove the anonymous sign-ins they left behind. Never fails the beat.
+  await sweepExpiredGuests().catch((e) => console.error("[guest sweep]", e));
 
   const health = tickHealth(world);
   await pingDeadMan(!health.losingTime, health.losingTime ? `${health.minutesBehind}m behind` : "");

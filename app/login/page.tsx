@@ -3,9 +3,13 @@ import { Flash } from "@/components/Flash";
 import { NameField } from "@/components/NameField";
 import { RACES, RACE_NAMES } from "@/lib/constants";
 import type { Race, RaceModifiers } from "@/lib/constants/races";
-import { createEmpire, enterWithToken } from "@/app/actions";
+import { devVerify } from "@/app/actions";
+import { FoundingForm, RaiseButton } from "@/components/auth/FoundingForm";
+import { SignInButtons } from "@/components/auth/SignInButtons";
+import { NEWCOMER_SHIELD_HOURS } from "@/lib/constants";
 import { devOpenAdmin } from "@/lib/server/admin";
-import { currentAccount, currentPlayerId } from "@/lib/server/auth";
+import { currentPlayerId } from "@/lib/server/auth";
+import { devAuthEnabled, sessionActor } from "@/lib/server/identity";
 import { getWorld } from "@/lib/server/world";
 
 export const dynamic = "force-dynamic";
@@ -50,9 +54,9 @@ function BonusValue({ value, goodWhenLow }: { value: number; goodWhenLow?: boole
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ err?: string }>;
+  searchParams: Promise<{ err?: string; dev?: string }>;
 }) {
-  const { err } = await searchParams;
+  const { err, dev } = await searchParams;
   const world = await getWorld();
 
   // Already on a throne? Straight back to it — /login is for founding.
@@ -65,12 +69,18 @@ export default async function LoginPage({
   // player on the first day of a new one. They get the same founding form, not
   // a sign-in prompt — and founding will bind to the account they already have,
   // so the page can say so plainly instead of pretending they are a stranger.
-  const account = await currentAccount();
-  const returning = Boolean(account) && !sessionId;
+  const actor = await sessionActor();
+  const returning = Boolean(actor?.verified) && !sessionId;
+  // No Supabase keys and not a production build: sign-in is a local stand-in.
+  const devAuth = devAuthEnabled();
 
   // Entering an existing empire without its token is a debug power, so it lives
   // in the Crown Chamber now. Point there only while the chamber is unlocked.
-  const devDoor = devOpenAdmin();
+  // Shown only when asked for with `/login?dev` — the landing page should look
+  // like the landing page, even on a developer's machine. The parameter is not
+  // a key: it only reveals a link, and the chamber decides for itself who may
+  // enter (it is open only with no ADMIN_PASSWORD and outside production).
+  const devDoor = dev !== undefined && devOpenAdmin();
   const contending = Object.keys(world.players).length;
 
   return (
@@ -133,7 +143,7 @@ export default async function LoginPage({
         <p className="mst-tagline">Raise a banner at first light. Race for the throne.</p>
 
         {/* The founding: race muster + charter, one form. */}
-        <form action={createEmpire} style={{ display: "contents" }}>
+        <FoundingForm>
           <fieldset className="mst-muster" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="mst-charter-eyebrow" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
               Choose your people
@@ -200,9 +210,7 @@ export default async function LoginPage({
             <div className="mst-charter-body">
               <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
                 <NameField />
-                <button className="mst-raise" type="submit">
-                  Raise the banner
-                </button>
+                <RaiseButton label={returning ? "Raise the banner" : "Play instantly as guest"} />
               </div>
               <p className="mst-fineprint">
                 {returning ? (
@@ -214,42 +222,44 @@ export default async function LoginPage({
                 ) : (
                   <>
                     No account, no email — the throne is yours the moment you click. You begin with
-                    5,000 gold, 1,000 of each resource, 100 souls, and a 72-hour shield. Your magic
-                    link waits in the Command View: it is the only key you will ever need, here, on
-                    the forum and in the terminal.
+                    5,000 gold, 1,000 of each resource, 100 souls, and a {NEWCOMER_SHIELD_HOURS}-hour
+                    shield. A guest&apos;s kingdom lasts those {NEWCOMER_SHIELD_HOURS} hours:{" "}
+                    <b>save it</b> with Google, Discord or email at any point to keep it and step
+                    into the wider realm.
                   </>
                 )}
               </p>
             </div>
           </section>
-        </form>
+        </FoundingForm>
       </div>
 
       <section className="mst-return">
-        <h2>{returning ? "Signed in" : "Played before?"}</h2>
+        <h2>{returning ? "Signed in" : "Or sign in to keep your realm"}</h2>
         {returning ? (
           <p style={{ fontSize: 13.5, color: "#7a5a2e" }}>
             Your account is recognised — you simply have no empire in{" "}
             <b>{world.meta.eraName}</b> yet. Raise a banner above and the age is yours to enter.
           </p>
-        ) : (
-          <>
-            <form action={enterWithToken} className="mst-token">
-              <input
-                name="token"
-                placeholder="Paste your magic link, or the woe_… key inside it"
-                aria-label="Magic link"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <button className="mst-throne-chip" type="submit">
-                Enter
+        ) : devAuth ? (
+          <div className="gate-keys">
+            <form action={devVerify}>
+              <button className="gate-key" type="submit">
+                <span className="gate-key-mark" aria-hidden>⚙</span>
+                <span>Dev — enter as a saved account</span>
               </button>
             </form>
-            <p style={{ marginTop: 7, fontSize: 13, color: "#7a5a2e" }}>
-              One key for everything: this gate, the <a href="/forum">forum</a>, and the terminal
-              client. It lives in your Command View, and it outlives every age — next age it
-              founds your next empire rather than reopening this one.
+            <p className="gate-note">
+              No Supabase keys are set, so Google, Discord and email are replaced by this local
+              stand-in. It is refused outright in a production build.
+            </p>
+          </div>
+        ) : (
+          <>
+            <SignInButtons />
+            <p className="gate-note">
+              Played before? The same buttons bring you back to your realm. One account for the
+              game and the <a href="/forum">forum</a>, kept across every age.
             </p>
           </>
         )}

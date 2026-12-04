@@ -46,8 +46,10 @@ export async function getForumViewer(): Promise<ForumViewer> {
     return {
       account,
       ban,
-      canPost: !ban && Boolean(account.handle),
-      needsHandle: !ban && !account.handle,
+      // A guest may read every board but not post: speaking in public is one
+      // of the things a saved account is for (spec/auth.md §4).
+      canPost: !ban && Boolean(account.handle) && Boolean(account.verifiedAt),
+      needsHandle: !ban && !account.handle && Boolean(account.verifiedAt),
       isAdmin: account.isAdmin,
     };
   } catch (e) {

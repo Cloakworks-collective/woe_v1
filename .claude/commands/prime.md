@@ -18,6 +18,7 @@ Prime yourself on the War of Empires project. Read, in order:
    - `spec/clans.md` — leadership, clan buildings, wars, truce
    - `spec/victory.md` — eras, Grand Overlord, clan victory, ranking
    - `spec/premium.md` — the Royal Charter (Stripe) and the Steward (queues, standing orders)
+   - `spec/ai_bots.md` — AI-run empires: playbook and guide agents, clan orders, bot API (design only)
 
 Then give a 5-line summary of project state and stop. Do not start any work
 until asked.

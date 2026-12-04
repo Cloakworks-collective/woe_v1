@@ -1,6 +1,6 @@
 import { Btn } from "@/components/Btn";
 import Link from "next/link";
-import { MagicKeyPanel } from "@/components/MagicKeyPanel";
+import { KeyPanel } from "@/components/KeyPanel";
 import { Art } from "@/components/Art";
 import { BuildingArt } from "@/components/BuildingArt";
 import { Census } from "@/components/Census";
@@ -726,7 +726,7 @@ export default async function CommandView({
         </Panel>
       )}
 
-      <MagicKeyPanel />
+      <KeyPanel />
     </>
   );
 }

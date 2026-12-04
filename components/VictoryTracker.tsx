@@ -1,4 +1,4 @@
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Info } from "./Info";
 import { ARMY_FLOORS, HOLD_CLOCKS, WONDER_MAX_LEVEL } from "@/lib/constants";
@@ -36,7 +36,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   if (world.meta.winner) return null;
 
   const scores = ladderScores(world);
-  const ladder = Object.values(world.players)
+  const ladder = listedPlayers(world)
     .map((p) => ({ p, score: scores.get(p.id) ?? 0 }))
     .sort((a, b) => b.score - a.score);
   const leader = ladder[0];

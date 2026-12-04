@@ -8,6 +8,7 @@
 // displayed presence at all, so nothing in this app regresses; a CLI client
 // reading the field now sees null for strangers, which is the intent.
 
+import { listedPlayers } from "@/lib/server/ladder";
 import { NextResponse, type NextRequest } from "next/server";
 import { rankingScore, settlementTitle, totalPopulation, troopStrengthLabel } from "@/lib/engine";
 import { resolvePlayerId } from "@/lib/server/auth";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
 
   const tick = world.meta.tickNumber;
   const numbers = empireNumbers(world);
-  const ladder = Object.values(world.players)
+  const ladder = listedPlayers(world)
     .map((p) => ({
       id: p.id,
       no: numbers.get(p.id),

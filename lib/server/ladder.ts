@@ -1,6 +1,9 @@
 import { cache } from "react";
 import { rankingScore } from "@/lib/engine";
+import { listedPlayers } from "./listed";
 import type { World } from "./store";
+
+export { listedPlayers, visibleTo } from "./listed";
 
 /**
  * Every empire's ranking score, worked out ONCE per request.
@@ -13,5 +16,6 @@ import type { World } from "./store";
  */
 export const ladderScores = cache(
   (world: World): Map<string, number> =>
-    new Map(Object.values(world.players).map((p) => [p.id, rankingScore(p)])),
+    // Listed empires only, so a rank read off this map never counts a guest.
+    new Map(listedPlayers(world).map((p) => [p.id, rankingScore(p)])),
 );

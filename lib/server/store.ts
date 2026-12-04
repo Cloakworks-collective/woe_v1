@@ -52,6 +52,12 @@ export interface WorldMeta {
   clanAccruing: HoldInterval | null;
   winner?: { kind: "overlord" | "clan"; id: string; name: string; atTick: number };
   crownHolderId?: string; // last-recorded #1, to notice when the crown passes
+  /**
+   * Accounts whose guest kingdoms the tick has deleted, waiting for the sweep
+   * that removes their anonymous sign-in (lib/server/guestSweep.ts). The tick
+   * is pure and cannot call the auth service, so it leaves a note instead.
+   */
+  expiredGuestAccounts?: string[];
 }
 
 /** One line in the world's grand chronicle (the Annals of the Age). */

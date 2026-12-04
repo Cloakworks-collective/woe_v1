@@ -306,6 +306,7 @@ machine.
 | [clans.md](spec/clans.md) | Leadership, clan buildings, wars, truces |
 | [overview.md](spec/overview.md) | Eras, Grand Overlord, clan victory, ranking |
 | [clans.md](spec/clans.md) | The Royal Charter (Stripe) and the Steward |
+| [ai_bots.md](spec/ai_bots.md) | AI-run empires: playbook and guide agents, clan orders, the bot API (design only) |
 
 Working on this repo with Claude Code? Run `/prime` to load full context.
 All game numbers are tunable placeholders unless marked otherwise; the spec

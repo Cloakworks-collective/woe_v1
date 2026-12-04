@@ -15,7 +15,7 @@
 // giftToAlly). Leadership can silence a member in the hall without stopping
 // them reading it.
 
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { Art } from "@/components/Art";
 import { Btn } from "@/components/Btn";
@@ -75,7 +75,7 @@ export function ClanMembers({
   const day = eraDay(tick, world.meta.eraStartedAtTick);
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const ranks = new Map(
-    Object.values(world.players)
+    listedPlayers(world)
       .map((p) => ({ id: p.id, score: (ladderScores(world).get(p.id) ?? 0) }))
       .sort((a, b) => b.score - a.score)
       .map((e, i) => [e.id, i + 1]),

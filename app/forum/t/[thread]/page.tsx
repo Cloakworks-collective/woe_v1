@@ -1,4 +1,4 @@
-import { ladderScores } from "@/lib/server/ladder";
+import { ladderScores, listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FORUM_LIMITS, FORUM_REACTIONS, forumChannel } from "@/lib/constants/forum";
@@ -42,7 +42,7 @@ async function gameIdentities(accountIds: string[]): Promise<Map<string, GameIde
   const out = new Map<string, GameIdentity>();
   try {
     const world = await getWorld();
-    const ladder = Object.values(world.players)
+    const ladder = listedPlayers(world)
       .map((p) => ({ id: p.id, score: (ladderScores(world).get(p.id) ?? 0) }))
       .sort((a, b) => b.score - a.score);
     const rank = new Map(ladder.map((r, i) => [r.id, i + 1]));

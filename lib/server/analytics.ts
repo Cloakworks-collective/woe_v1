@@ -8,6 +8,7 @@
 // a graceful no-op (local file-store dev and the standalone service keep
 // working, the spectator page just shows "no snapshot yet").
 
+import { listedPlayers } from "./listed";
 import { rankingScore, totalPopulation } from "../engine";
 import { getSupabaseClient, type World } from "./store";
 import { clanHold, overlordHold } from "./world";
@@ -48,7 +49,7 @@ export interface SpectatorSnapshot {
 /** Pure — build the top-N ladder + crown view from the world (no I/O). Exported
  *  for the writer and for tests. */
 export function buildSpectatorSnapshot(world: World, nowMs = Date.now()): SpectatorSnapshot {
-  const ladder = Object.values(world.players)
+  const ladder = listedPlayers(world)
     .map((p) => ({
       id: p.id,
       name: p.name,

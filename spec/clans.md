@@ -290,8 +290,12 @@ queues *people* or buffers overflow.
   0002 declined; 9995 insufficient funds; 0069 expired; 0127 bad CVC).
   Same dual-mode philosophy as the store (Supabase ↔ JSON file).
 - Env: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (see `.env.example`).
-- The flag lives on the Player document. **TBD:** move to the account level
-  so it survives era wipes (today the dev world's players persist anyway).
+- **A guest cannot buy the Charter.** Checkout sends an unsaved kingdom to
+  `/save` first: a purchase must belong to an account that can be signed back
+  in to (`auth.md` §4).
+- The flag lives on the Player document. A `purchases` table keyed to the
+  account exists (`auth.md` §2) but the grant does not read it yet — that is
+  phase 7 of the auth plan.
 
 ### The Steward (premium features)
 

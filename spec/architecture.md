@@ -426,23 +426,51 @@ Logical protocol: `cmd:*` are Next.js API routes (request/response);
 `evt:*` are delivered via Supabase Realtime channels (see Engineering
 Decisions). The tables below define the contract, not the transport.
 
-### Auth: session cookie + realm tokens
+### Auth: one identity seam, three credentials
 
-Two credentials open the same empire:
+The design and its reasoning are `auth.md`. What is built:
 
-- **Browser session cookie** — set on found/re-enter (Supabase Auth takes
-  this over later).
-- **Realm token** (`woe_…`, per empire) — bearer credential for the CLI and
-  any headless client (`Authorization: Bearer` or `X-Realm-Token`). Minted
-  at creation (and lazily backfilled), shown in the Command View ("Rule
-  from the terminal") and by `woe token`; also re-enters the empire at the
-  login gate. Server-managed field on the Player doc — never game state.
+**`lib/server/identity.ts` is the only code that reads a credential.** It
+reduces whichever one arrived to an `Actor` — `{ accountId, kind, verified,
+via }` — and `lib/server/auth.ts` turns that into an empire.
+
+| Credential | Who | How it is checked |
+|---|---|---|
+| Supabase session | every human in a browser, guests included (anonymous users) | `getClaims()` verifies the token against the project's public ES256 key locally — no call to Supabase per page. The account id is the Supabase user id; guest-or-not is the `is_anonymous` claim |
+| API key (`woe_…`, `woe_agent_…`, `woe_op_…`) | the CLI, the plugin, agents, operators | SHA-256 looked up in `api_keys`; the secret is shown once and never stored (`lib/server/apiKeys.ts`). An agent key is live only while its operator is |
+| Dev cookie | local development with no Supabase keys | a plain account id. Refused unless there are no Supabase keys **and** the build is not production |
+
+- `middleware.ts` refreshes the Supabase session before anything renders,
+  because Server Components cannot write cookies.
+- Sign-in calls are made **from the browser** (`lib/supabase/browser.ts`), so
+  Supabase's per-IP limits see the player and not the deployment.
+- No key signs in to the web UI.
+- `accounts`, `operators`, `api_keys` and `purchases` are in migration
+  `0005_auth.sql`; every table is service-role only.
+
+**Guests.** An empire founded by a guest carries `guest: true` in the world
+document, because the pure pipeline cannot ask the auth service anything.
+While set: only `GUEST_COMMANDS` are accepted (an allowlist in
+`lib/server/pipeline.ts`), the empire is absent from `listedPlayers` and so
+from every public listing, it cannot be targeted, and the tick deletes it when
+its newcomer shield runs out (`expireGuests`). `lib/server/guestSweep.ts`,
+run after a tick commits, removes the anonymous sign-in left behind.
+
+**Saving a kingdom.** `beginSave` sets a 15-minute signed cookie naming the
+guest account (`lib/server/claim.ts`); the browser signs in; `completeSignIn`
+spends the cookie and issues the internal `claimEmpire` command, which moves
+the empire to the signed-in account and clears the flag.
+
+**Internal commands.** `runCommand` trusts its caller. The two client doors —
+the form action and `POST /api/cmd/[name]` — go through `runClientCommand`,
+which refuses `INTERNAL_COMMANDS` (`createEmpire`, `grantCharter`,
+`syncPlayer`, `claimEmpire`) for every credential.
 
 ### Read endpoints (JSON, for CLI / agent clients)
 
 | Route                | Returns                                              |
 |----------------------|------------------------------------------------------|
-| `POST /api/join`     | Found an empire: `{name, race}` → realm token (the only unauthenticated route) |
+| `POST /api/join`     | Found this age's empire for the API key's account: `{name, race}`. Requires a key — no route is unauthenticated |
 | `GET /api/state`     | Own empire: meta, population, economy + production, army, buildings (+next costs), research, steward, advisors, chronicle, revenge windows |
 | `GET /api/rankings`  | The public ladder (target discovery — id, name, race, title, clan, score, shield/vacation flags) |
 | `GET /api/market`    | Bazaar board (price + supply per resource) and own caravans — counterparties never exposed |
@@ -506,9 +534,10 @@ Three clients, one backend:
 
 - the **Next.js web UI**;
 - **`cli/woe.mjs`** — a zero-dependency Node terminal client (`pnpm woe`)
-  speaking realm-token auth over the same `cmd:*` pipeline + read
-  endpoints. Full-color ANSI + ASCII art (castle banner, battle standards,
-  trophy/skull); `join` founds an empire entirely from the terminal;
+  speaking API-key auth over the same `cmd:*` pipeline + read endpoints.
+  Full-color ANSI + ASCII art (castle banner, battle standards, trophy/skull).
+  `link <key>` binds a key minted at the website; `join` then founds that
+  account's empire for the age;
 - the **Claude Code plugin** (`claude-plugin/`, marketplace manifest at
   `.claude-plugin/marketplace.json`): `/woe` slash command + a
   `playing-war-of-empires` skill (API reference, rules digest, strategy,
@@ -540,6 +569,10 @@ CSS (no UI framework) — the retro look *is* the design system.
 - **Market** (`/market`) — The Grand Bazaar: anonymous player order book, caravans, price history.
 - **Black Market** (`/blackmarket`) — The fence: instant resource sales at 1 and purchases at 20 (straddling the Bazaar's 2–19 band), plus the breaker's yard for salvaging siege engines. Mercenaries are hired on the Army page.
 - **Spy/Scout** — Launch espionage and recon operations.
+- **Login** (`/login`) — the founding form ("Play instantly as guest") and the
+  three sign-in buttons; the same buttons bring a returning player back.
+- **Save** (`/save`) — where a guest attaches Google, Discord or email.
+- **Sign-in return** (`/auth/callback`) — where a provider hands the player back.
 
 ### UI Elements
 - Resource bar (gold, food, wood, ore) — always visible.
@@ -594,8 +627,8 @@ it, timing-safe check). Crown decrees bypass the game pipeline:
   (`lib/engine/` — all rules; `lib/constants/` — every number in these
   specs), imported by API routes, the cron handler, and sim scripts alike.
   No side effects in the engine: `(state, command|tick) → (state, events)`.
-- **DB + Auth:** **Supabase** — Postgres for state, Supabase Auth
-  (email/password) for accounts. Player state as a JSONB document (one row
+- **DB + Auth:** **Supabase** — Postgres for state, Supabase Auth for
+  sign-in (anonymous guests, Google, Discord, email code — see `auth.md`). Player state as a JSONB document (one row
   per player, versioned for optimistic concurrency); normalized tables for
   market orders, battle reports, clans, chat/forum, rankings snapshots, and
   the era registry. DMs and era history live outside the per-era wipe.
@@ -634,8 +667,8 @@ store (`lib/server/store.ts`) persists the whole World as a versioned JSONB
 document (`world_docs`, migration 0002) whenever the env keys exist —
 serverless-safe today. Falls back to a JSON file (`data/world.json`) with
 no env keys. Still pending: decomposing the world doc into the normalized
-0001 tables, Supabase Auth (a session cookie stands in), and Realtime
-(page-load refresh stands in). The `cmd:*` protocol is live at
+0001 tables, and Realtime (page-load refresh stands in). Supabase Auth is
+wired (`auth.md`). The `cmd:*` protocol is live at
 `POST /api/cmd/[name]`; UI forms use server actions calling the same
 pipeline (`lib/server/pipeline.ts`).
 
