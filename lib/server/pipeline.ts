@@ -136,6 +136,15 @@ import { NOT_A_CLAN_COMMAND, TRUCE_WARNING, clanCommand } from "./clanCommands";
 import { breakTheTruce, heldByReparations, settleVictory, strikeGate } from "./clanWorld";
 import { ERA_PEACE_TICKS, REQUEST_CATCH_UP_CAP, REVENGE_WINDOW_TICKS, commitWithRetry, revengePendingOn, runDueTicks, updateCrown } from "./world";
 import { forwardCommand, worldServiceEnabled } from "./worldClient";
+import {
+  NOT_AN_AGENT_COMMAND,
+  agentRateProblem,
+  isAgent,
+  letterProblem,
+  ordersCommand,
+  rememberReply,
+  rememberedReply,
+} from "./agentRules";
 
 function regularKills(l: UnitLosses): number {
   return l.footmen + l.archers + l.cavalry + l.engineers;
@@ -247,6 +256,27 @@ export function applyOneCommand(
   player.roofDamageUnseen = false;
 
   // A guest reaches no further than their own walls.
+  // An agent's command may carry an idempotency key (spec/auth.md §5). The
+  // key and its answer live on the empire, inside the same commit as the
+  // command itself, so a retry after a lost reply is answered from the record
+  // and never runs twice.
+  const idem = isAgent(player) ? str(args.__idem).slice(0, 80) : "";
+  if ("__idem" in args) {
+    args = { ...args };
+    delete args.__idem;
+  }
+  if (idem) {
+    const earlier = rememberedReply(player, idem);
+    if (earlier) return { result: { ...earlier, replayed: true }, dirty: false };
+  }
+  if (isAgent(player)) {
+    const slow = agentRateProblem(player);
+    if (slow) return { result: { ok: false, message: slow }, dirty: true };
+    // A person collects the opening charges by loading a page; an agent loads
+    // none, so they are settled as it acts.
+    applyOnboardingRewards(player);
+  }
+
   if (player.guest && !GUEST_COMMANDS.has(name)) {
     return { result: { ok: false, message: GUEST_REFUSAL, guestBlocked: true }, dirty: true };
   }
@@ -264,15 +294,22 @@ export function applyOneCommand(
     };
   }
 
+  // `dispatch` may replace the empire's record, so the reply is written onto
+  // whichever one the world holds afterwards.
+  const settle = (result: CommandResult): { result: CommandResult; dirty: boolean } => {
+    const now = world.players[playerId];
+    if (idem && now) rememberReply(now, idem, result);
+    return { result, dirty: true };
+  };
   try {
     const result = dispatch(world, player, name, args);
     // §14.3: every command can reorder the ladder top — credit the crown-holder
     // by exact elapsed ms right now, not at the next 10-minute tick boundary.
     updateCrown(world);
-    return { result: result ?? { ok: true }, dirty: true };
+    return settle(result ?? { ok: true });
   } catch (e) {
     // A user-level rejection still persists the ticks that ran this pass.
-    if (e instanceof EngineError) return { result: { ok: false, message: e.message }, dirty: true };
+    if (e instanceof EngineError) return settle({ ok: false, message: e.message });
     throw e; // unexpected — bubble out (neither a conflict nor a user error)
   }
 }
@@ -363,6 +400,11 @@ function createEmpireCmd(world: World, id: string, args: Record<string, unknown>
   // Decided by the caller from the session, never by the client: only the two
   // founding paths (the sign-in flow, an operator founding a bot) reach here.
   if (args.guest === true) p.guest = true;
+  if (args.agent === true) {
+    p.isAgent = true;
+    const tag = str(args.spokenFor).trim().slice(0, 40);
+    if (tag) p.spokenFor = tag;
+  }
   world.players[id] = p;
   return { ok: true, message: "Empire founded." };
 }
@@ -425,7 +467,14 @@ function dispatch(
       // The index is validated against the server's own position inside
       // answerQuestion — a client that could choose its own question could skip
       // to the last one and claim the endowment for a single lucky guess.
-      const next = answerQuestion(player, Number(args.index), Number(args.choice));
+      // The examination raises its own error type; a bad answer over the API
+      // is a refusal like any other, never a server fault.
+      let next: Player;
+      try {
+        next = answerQuestion(player, Number(args.index), Number(args.choice));
+      } catch (e) {
+        throw new EngineError("exam", e instanceof Error ? e.message : "That answer cannot be taken.");
+      }
       const { player: settled, paid } = payEndowment(next);
       put(settled);
       if (paid) {
@@ -840,8 +889,11 @@ function dispatch(
         channel = `clan:${clan.id}`;
       } else if (isLetter) {
         const other = channel.slice(3);
-        if (!world.players[other]) throw new EngineError("dm", "No such empire");
+        const to = world.players[other];
+        if (!to) throw new EngineError("dm", "No such empire");
         channel = dmChannel(player.id, other);
+        const refused = letterProblem(world, player, to, tick, channel);
+        if (refused) throw new EngineError("dm", refused);
       } else {
         channel = "era";
       }
@@ -865,6 +917,8 @@ function dispatch(
     }
 
     default: {
+      const o = ordersCommand(world, player, name, args);
+      if (o !== NOT_AN_AGENT_COMMAND) return o;
       const r = clanCommand(world, player, name, args);
       if (r === NOT_A_CLAN_COMMAND) throw new EngineError("command", `Unknown command: ${name}`);
       return r;
@@ -996,6 +1050,8 @@ function doAttack(
 
   // Revenge bookkeeping (combat.md): every attack opens the victim's window;
   // attacking someone anew re-arms their right to revenge you.
+  // Public, like the War Ledger it summarises: when this realm was last struck.
+  d.lastAttackedAtTick = tick;
   d.recentAttackers = [
     ...d.recentAttackers.filter((r) => tick - r.tick <= REVENGE_WINDOW_TICKS),
     { playerId: a.id, tick },

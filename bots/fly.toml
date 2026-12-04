@@ -1,0 +1,71 @@
+# Fly.io deploy for the bot server (spec/ai_bots.md, "Hosting").
+# EXAMPLE — rename the app, then, from the repo root:
+#
+#   fly apps create woe-bots
+#   fly volumes create woe_bots --size 1 --region iad -a woe-bots
+#   fly secrets set -a woe-bots \
+#     WOE_OPERATOR_KEY=woe_op_...            `# minted on the game's /admin page` \
+#     BOT_ADMIN_SECRET=$(openssl rand -hex 24) \
+#     OPENROUTER_API_KEY=sk-or-...           `# optional: without it every bot runs on the rules`
+#   fly deploy . -c bots/fly.toml
+#
+# IMPORTANT: run exactly ONE machine. The scheduler and the SQLite file belong
+# to one process; a second machine would log every bot in twice.
+#
+# There is no public HTTP service here on purpose. The bot server calls out to
+# the game; nothing needs to call in except the admin API, which listens on
+# port 8790 on Fly's private network only:
+#
+#   from another Fly app in the same organisation   http://woe-bots.internal:8790
+#   from your own machine                           fly proxy 8790 -a woe-bots
+#                                                   then http://localhost:8790
+#
+# The game's admin console reaches it through BOT_SERVER_URL. A game hosted
+# outside Fly's private network (Vercel, say) cannot reach a private port: to
+# use the console's AI rulers page from there you must choose to publish the
+# admin port, by uncommenting the [http_service] block at the bottom. It is
+# then on the internet behind BOT_ADMIN_SECRET alone, so make that secret long.
+
+app = "woe-bots"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  WOE_GAME_URL = "https://your-game.example"   # the game's public URL
+  BOT_DB_PATH = "/data/bots.sqlite"
+  BOT_ADMIN_PORT = "8790"
+  BOT_ADMIN_HOST = "::"                        # Fly's private network is IPv6
+  BOT_CONCURRENCY = "4"
+  # BOT_PRIMARY_MODEL = "..."                  # the defaults are placeholders: choose yours
+  # BOT_CHEAP_MODEL = "..."
+  # BOT_SHADOW = "1"                           # plan, but send nothing
+
+# The bot database: characters, lessons, grudges and every bot's agent key.
+[mounts]
+  source = "woe_bots"
+  destination = "/data"
+
+# Is the process up? (TCP only: every admin route needs the secret.)
+[checks]
+  [checks.admin]
+    type = "tcp"
+    port = 8790
+    interval = "30s"
+    timeout = "2s"
+    grace_period = "20s"
+
+# One small machine, never more.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+# Uncomment ONLY to let a game outside Fly's private network reach the admin
+# API (see the note at the top).
+# [http_service]
+#   internal_port = 8790
+#   force_https = true
+#   auto_stop_machines = false
+#   auto_start_machines = false
+#   min_machines_running = 1

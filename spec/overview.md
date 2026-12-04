@@ -222,6 +222,11 @@ The next age opens its own fresh Annals with a naming entry. (Implementation:
 `world.chronicle` live + `world.chronicleArchive[]` sealed; `eraReset()` does
 the sealing.)
 
+**The beta age is the exception (decided 2026-12-03).** The first public age is
+a free beta and is **not** sealed: when it ends the world is wiped and nothing
+is added to the history books. The first sealed age is the one after it. (Not
+built yet — `eraReset` always seals today; see `todo.md`, *The beta age*.)
+
 ### War Records (the leaderboards of the age)
 
 Every age keeps a full set of **superlative leaderboards** — the same shape as

@@ -249,6 +249,21 @@ export interface Player {
   id: string;
   name: string;
   race: Race;
+  /**
+   * An AI ruler: an empire played by an agent through the command API
+   * (spec/ai_bots.md). Shown to every player. NOT the same as `isBot`, which
+   * marks the seeded passive targets that never act.
+   */
+  isAgent?: boolean;
+  /** Agents only: the bot clan this bot is reserved for. A spoken-for bot can
+   *  be invited by no other banner. */
+  spokenFor?: string;
+  /** Rulers whose letters this ruler refuses. */
+  blockedIds?: string[];
+  /** Agents only: the command rate window (spec/auth.md §5). */
+  agentWindow?: { startMs: number; count: number; total: number };
+  /** Agents only: recent idempotency keys and what each command answered. */
+  agentReplies?: { key: string; result: { ok: boolean; message?: string } }[];
   isBot?: boolean;
   /**
    * The ACCOUNT that founded this empire — the person, as opposed to the empire
@@ -426,6 +441,9 @@ export interface Player {
 
   // Revenge tracking
   recentAttackers: { playerId: string; tick: number }[];
+  /** The tick of the last attack on this realm, of any kind. Public: the War
+   *  Ledger shows every battle, and this is that fact kept past its pruning. */
+  lastAttackedAtTick?: number;
   /** Truces this ruler has broken this era, two points each. Tax on whatever
    *  they are given, in a clan or from outside it (TRUST). */
   trustPoints?: number;
@@ -646,6 +664,56 @@ export interface Clan {
   /** Players this banner has turned away. They may never petition it again —
    *  but leadership can still change its mind and invite them. */
   refused?: string[];
+  /** A clan founded by a reserved bot: closed to humans (spec/ai_bots.md). */
+  botClan?: boolean;
+  /** The reservation tag its bots carry in `Player.spokenFor`. */
+  botClanTag?: string;
+  /** Structured orders from the leadership to members, newest first. */
+  orders?: ClanOrder[];
+  /** Requests from members to the clan, newest first. */
+  asks?: ClanAsk[];
+}
+
+export type ClanOrderKind = "deposit" | "build" | "scout" | "strike" | "support" | "posture" | "note";
+
+/**
+ * An order from the leadership. Structured so a bot can act on it without
+ * reading prose: `kind` says what, the optional fields say how much and at whom.
+ */
+export interface ClanOrder {
+  id: string;
+  byId: string;
+  /** A member id, or "all". */
+  toId: string;
+  kind: ClanOrderKind;
+  /** deposit: the resource. build: the clan work. posture: the stance. */
+  what?: string;
+  amount?: number;
+  targetId?: string;
+  /** strike / support: the tick to act on. */
+  atTick?: number;
+  text?: string;
+  issuedAtTick: number;
+  expiresAtTick: number;
+  answers: Record<string, "accepted" | "declined" | "done">;
+}
+
+export type ClanAskKind = "goods" | "scout" | "support" | "note";
+
+/** A member asking the clan for something. Any member may answer it. */
+export interface ClanAsk {
+  id: string;
+  byId: string;
+  kind: ClanAskKind;
+  what?: string;
+  amount?: number;
+  targetId?: string;
+  atTick?: number;
+  text?: string;
+  askedAtTick: number;
+  expiresAtTick: number;
+  answeredBy?: string[];
+  closed?: boolean;
 }
 
 // ── Battle reports (spec/combat.md) ─────────────────────────────────────────

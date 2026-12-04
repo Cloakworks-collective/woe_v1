@@ -257,6 +257,10 @@ players who can't check in every ten minutes. The Charter lasts until the
 era turns (every empire begins a new age uncharted, since the world resets).
 All numbers tunable.
 
+**The beta age is free (decided 2026-12-03).** No payment is taken in the first
+public age. Whether every beta ruler is given the Steward or the Charter is
+simply switched off is still open (`todo.md`, *The beta age*).
+
 ---
 
 ### The fairness principle (design pillar)

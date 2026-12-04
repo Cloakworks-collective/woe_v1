@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
       id: p.id,
       no: numbers.get(p.id),
       name: p.name,
+      isAgent: Boolean(p.isAgent),
       race: p.race,
       title: settlementTitle(p),
       clan: p.clanId ? (world.clans[p.clanId]?.name ?? null) : null,

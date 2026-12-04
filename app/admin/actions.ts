@@ -26,6 +26,9 @@ import {
   SPY_OPS,
 } from "@/lib/constants";
 import type { Race } from "@/lib/constants/races";
+import { cookies } from "next/headers";
+import { mintKey } from "@/lib/server/apiKeys";
+import { createOperator, revokeOperator } from "@/lib/server/operators";
 import type { MarketOrder, Player, Resource } from "@/lib/engine";
 import { shelterCapacity } from "@/lib/engine";
 import { emptyMercForce, emptySiegeCounters, emptySiegeGear, fullCounterIntegrity, fullGearIntegrity } from "@/lib/engine/types";
@@ -593,4 +596,49 @@ export async function adminSeedWar(formData: FormData): Promise<void> {
   });
   revalidatePath("/", "layout");
   back(outcome.msg, outcome.ok);
+}
+
+// ── AI rulers ───────────────────────────────────────────────────────────────
+
+/** How many AI rulers and bot clans the age holds. Read by the bot server,
+ *  which founds whatever is missing (spec/ai_bots.md). */
+export async function adminSetBotPlan(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const whole = (name: string, max: number) => {
+    const n = Math.floor(Number(formData.get(name)));
+    return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;
+  };
+  const bots = whole("bots", 500);
+  const botClans = whole("botClans", 20);
+  const botClanSize = Math.max(1, whole("botClanSize", 16));
+  if (botClans * botClanSize > bots) back("The bot clans need more bots than the total allows.", false);
+  const r = await decree((world) => {
+    world.meta.botPlan = { bots, botClans, botClanSize };
+    return { ok: true, msg: `The age will hold ${bots} AI rulers, ${botClans} bot clans of ${botClanSize}.` };
+  });
+  revalidatePath("/admin");
+  back(r.msg, r.ok);
+}
+
+/** The cookie that carries a freshly minted key to the next page view, once.
+ *  Never the URL: a key in a query string ends up in history and logs. */
+const OPERATOR_KEY_FLASH = "woe_admin_new_key";
+
+export async function adminCreateOperator(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const label = String(formData.get("label") ?? "").trim().slice(0, 60);
+  const botCap = Math.max(1, Math.min(500, Math.floor(Number(formData.get("botCap")) || 120)));
+  if (!label) back("Name the operator.", false);
+  const op = await createOperator(label, botCap);
+  const { secret } = await mintKey({ kind: "operator", operatorId: op.id, label });
+  (await cookies()).set(OPERATOR_KEY_FLASH, secret, { httpOnly: true, sameSite: "strict", path: "/admin", maxAge: 120 });
+  revalidatePath("/admin");
+  back(`Operator "${label}" created. Its key is shown below for two minutes; it cannot be shown again.`);
+}
+
+export async function adminRevokeOperator(formData: FormData): Promise<void> {
+  await requireAdmin();
+  await revokeOperator(String(formData.get("operatorId") ?? ""));
+  revalidatePath("/admin");
+  back("Operator revoked. Every bot it founded is disabled.");
 }

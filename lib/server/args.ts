@@ -7,6 +7,10 @@ export interface CommandResult {
   ok: boolean;
   message?: string;
   battleId?: string;
+  /** The id of whatever the command created (a clan order, a request). */
+  id?: string;
+  /** Agents only: this answer was replayed from an earlier, identical command. */
+  replayed?: boolean;
   /** Refused because the empire is a guest's — the UI offers "save your
    *  kingdom" in place of a bare refusal. */
   guestBlocked?: boolean;

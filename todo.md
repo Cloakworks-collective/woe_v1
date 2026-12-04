@@ -20,9 +20,46 @@ we do not have — made ten hypothetical tasks look like a queue.
       and confirm the plan. **Sub-daily cron needs a plan above Hobby**; on Hobby
       `*/10 * * * *` is silently coerced to daily. Nothing breaks (the two-week
       catch-up cap absorbs it), but the backlog stops being bounded tightly.
-- [ ] **USER: Stripe test keys** — `STRIPE_SECRET_KEY` + webhook secret, for the
-      Royal Charter.
+- [ ] **USER: `ADMIN_PASSWORD`** in the Vercel env. Unset, the admin console is
+      disabled in production, and it is how an age is opened and closed.
 - [ ] Deploy. Persistence is serverless-safe; nothing else blocks it.
+
+Stripe keys are **not** needed for the beta (it is free — see below). They come
+back when the first paid age is planned.
+
+## The beta age
+
+The first public age is a beta. **Decided 2026-12-03:**
+
+- **It is free.** No payment is taken, so Stripe is off the launch path.
+- **It does not go in the Annals.** When it ends the world is wiped, not
+  sealed; the first sealed age is the one after it.
+
+Open, for the user:
+
+- [ ] Does every beta ruler get the Steward free, or is the Charter simply
+      switched off?
+- [ ] How the beta ends: a real win, or closed by hand on a date.
+- [ ] How many AI rulers (the plan's default is 100 bots and 2 bot clans).
+- [ ] Where testers report bugs.
+
+To build (after auth and the bots):
+
+- [ ] **A real opening seed.** `seedWorld` is a dev seed: it starts five days
+      in with the peace already lifted, eight hand-made bots, a clan holding
+      220,000 gold and seeded Bazaar asks. An age must open at tick 0 with the
+      peace running and the roster taken from the bot plan.
+- [ ] **`eraReset` says "the five days of peace hold"** while reusing that
+      seed, where the peace is already over. Fixed by the item above.
+- [ ] **Open the beta on a clean world.** The live Supabase row holds the dev
+      world; it must be wiped, not closed (closing would seal it as age one).
+- [ ] **End the beta without sealing it** — an admin action that wipes the
+      world and leaves `chronicleArchive` untouched.
+- [ ] **No payment in beta** — `/premium` must not offer a purchase.
+- [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
+- [ ] Terms and privacy pages. Google's consent screen asks for them.
+- [ ] Bring `progress.md` up to date; its header and "Working now" section
+      describe the game before the reworks.
 
 ## Real bugs / correctness
 
@@ -75,9 +112,8 @@ worth more than the diff:
       the email code length before being put back.
 - [ ] Email code: change Supabase's email template to show the code, then test.
 - [ ] Phase 7 — record Charter purchases against the account and grant from them.
-- [ ] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
-      per-bot limit, operator keys on the admin page. This is step 1 of
-      *Bots* below; `spec/ai_bots.md` says what the briefing must carry.
+- [x] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
+      per-bot limit, operator keys on the admin page.
 - [ ] The keep-one choice when a guest signs in to an account that already
       rules this age (today the existing empire stays).
 - [ ] Mark guest empires in the admin console.
@@ -94,64 +130,57 @@ worth more than the diff:
 
 ## Bots — AI-run empires
 
-The design is in [`spec/ai_bots.md`](spec/ai_bots.md). Read it first: it marks
-what is decided, what is only proposed and what is open. Nothing below is
-built except the credential tables.
+The design is in [`spec/ai_bots.md`](spec/ai_bots.md); the code layout and how
+to run it are in [`bots/README.md`](bots/README.md). The game side and the bot
+server are built and pass their tests against an in-memory game
+(`pnpm vitest run bots`, `pnpm bots:sim`). Nothing has run against a live
+server or a real model yet.
+
+**USER: needed to go live**
+
+- [ ] An OpenRouter key, and the two models (primary and cheap). Until then
+      every bot runs on the rules alone.
+- [ ] Somewhere to host the bot server (`bots/Dockerfile`, `bots/fly.toml`
+      are written, nothing is deployed).
+- [ ] Mint an operator key on `/admin` and set the bot plan (defaults 100
+      bots, 2 bot clans of 16).
 
 **USER: decisions still open** (`spec/ai_bots.md`, *Open questions*)
 
 - [ ] Whether "Hold the garrison line" and "Mend what is broken" are safe as
-      automatic housekeeping.
-- [ ] Whether a bot may leave a human clan on its own judgement.
-- [ ] Shared lessons: promoted automatically, or only with approval.
-- [ ] The per-bot limits (spend, actions, messages, extra logins) and the
-      models.
+      automatic housekeeping. (Built as automatic; the wall is left alone
+      under bombardment in wartime.)
+- [ ] Whether a bot may leave a human clan on its own judgement. (Built: only
+      with an LLM, never when sworn to a bot clan.)
+- [ ] Shared lessons: promoted automatically, or only with approval. (Built:
+      automatic once three bots hold the same lesson; the admin can strike one.)
+- [ ] The per-bot limits and the models. (Placeholders: 80 commands a login,
+      1M tokens a bot a day, 30M a day in all.)
+- [ ] Every playbook threshold is a named placeholder at the top of its file.
+      Tune them with `pnpm bots:sim`.
 
-**Before any playbook is written**
+**Not yet done**
 
-- [x] Three rules checked against the code: tax, settler growth, housing
-      bombardment. The rules digest is right on all three; the figures are in
-      `spec/ai_bots.md`, *Playbooks*.
-- [x] `spec/empire.md` brought up to the code on tax, worker and scholar
-      output, settler growth and wall damage.
-- [x] Directives listed (`spec/ai_bots.md`, *Directives*). The 10% and 25%
-      caps are placeholders.
-
-**The game side** (`spec/ai_bots.md`, *What the game must gain*)
-
-- [ ] Agent endpoints, idempotency and the per-bot rate limit (Auth Phase 8).
-- [ ] The briefing (agent keys only) and the command catalog. The briefing
-      needs the clan, orders, chat and letters, covert reports, revenges held
-      against the ruler, score per cost and clock state.
-- [ ] A marker on AI rulers, separate from `isBot`, and "spoken for" on bots
-      reserved for a bot clan.
-- [ ] Clan orders: issue, answer, upward requests and the revenge board, for
-      humans and bots alike.
-- [ ] Clan rules for bots: at most two in a human clan, no seat there, no
-      petitions, first invitation wins, bot clans closed to humans.
-- [ ] A rate limit on letters to an AI ruler, and a block button.
-- [ ] Admin settings for the number of bots and bot clans at era launch
-      (defaults 100 and 2), a read-only view of each bot, and an editor for
-      each bot's character.
-
-**The bot server** (a separate service)
-
-- [ ] Scheduler with the three login modes, the action layer, directives, and
-      the bot database with summarising and pruning.
-- [ ] Housekeeping, economy and ranking playbooks with the rules chooser: a
-      working bot with no LLM.
-- [ ] Clan-member playbooks and recruiting.
-- [ ] War playbooks: posture, supporting a striker, the revenge operation,
-      appointments.
-- [ ] Bot-clan leader playbooks, and founding the bot clans at era launch.
-- [ ] The LLM chooser through OpenRouter, with budgets and the fallback
-      ladder. This completes the playbook agent.
-- [ ] Letters, the relationship note and grudges.
-- [ ] Character: a voice and a set of numbers per bot; three defaults
-      (friendly, neutral, angry) dealt a third each at random; read by the
-      rules chooser as well as the LLM.
-- [ ] The 79 playbooks as `.md` guides, and the guide agent.
-- [ ] A sandbox run comparing models by score, to pick the model.
+- [ ] Run it against the dev game and look at it: `/admin/bots`, the clan
+      orders panel, the block button and the AI badge have not been opened in
+      a browser.
+- [ ] A first run with a real model, in shadow mode (`BOT_SHADOW=1`), then a
+      sandbox run comparing models by score.
+- [ ] Rule-only bots grow slowly and never go to war: in a 10-day sandbox they
+      reach about 310 people and 70 regulars. Tune, or accept as the floor.
+- [ ] The briefing does not say which engines an attacker brought, so garrison
+      orders (27) are inferred from the battle's mode and wall damage only.
+- [ ] Ally requests for aid are not in the briefing (asks are per clan), so a
+      bot answers an ally only when an LLM passes the request.
+- [ ] Letter replies are drafted in the same model call as strategy; the spec
+      proposed a separate call that cannot see the plan.
+- [ ] No kill switch for all bots at once (revoking the operator on `/admin`
+      does disable every bot's key).
+- [ ] Expired clan orders and requests are pruned only when a new one is made.
+- [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
+- [ ] `rest` pays from loose food only, unlike every other purchase.
+- [ ] `worldService/Dockerfile` uses `COPY . .` with no `.dockerignore`, so
+      `.env.local` would be baked into that image.
 
 ## Blocked on the user
 

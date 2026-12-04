@@ -58,6 +58,9 @@ export interface WorldMeta {
    * is pure and cannot call the auth service, so it leaves a note instead.
    */
   expiredGuestAccounts?: string[];
+  /** How many AI rulers and bot clans the age is meant to hold. Set by the
+   *  admin before an era opens; read by the bot server (spec/ai_bots.md). */
+  botPlan?: { bots?: number; botClans?: number; botClanSize?: number };
 }
 
 /** One line in the world's grand chronicle (the Annals of the Age). */

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Art } from "@/components/Art";
 import { ClanManage } from "@/components/ClanManage";
 import { ClanMembers } from "@/components/ClanMembers";
+import { ClanOrders } from "@/components/ClanOrders";
 import { ClanPetitions } from "@/components/ClanPetitions";
 import { ClanTabs } from "@/components/ClanTabs";
 import { CmdForm } from "@/components/CmdForm";
@@ -343,6 +344,9 @@ export default async function ClanHallPage({
           </div>
         ))}
       </Panel>
+
+      {/* ── Orders and requests — every member; AI rulers read them too ─ */}
+      <ClanOrders world={world} clan={clan} viewerId={p.id} path="/clan" />
 
       {/* ── The gate — petitions & invitations (Leader/Vice only) ─────── */}
       {canAdmit(clan, p.id) && (

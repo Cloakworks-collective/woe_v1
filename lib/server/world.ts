@@ -844,6 +844,8 @@ export function eraReset(world: World): World {
   const fresh = seedWorld();
   fresh.meta.eraNumber = world.meta.eraNumber + 1;
   fresh.meta.eraName = `The Era of ${winnerName}`;
+  // How many AI rulers the admin asked for carries into the next age.
+  if (world.meta.botPlan) fresh.meta.botPlan = world.meta.botPlan;
   fresh.chronicleArchive = [...(world.chronicleArchive ?? []), sealed];
   pushChronicle(
     fresh,

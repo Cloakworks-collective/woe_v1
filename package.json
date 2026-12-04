@@ -10,7 +10,9 @@
     "sim": "vitest run --config vitest.sim.config.ts",
     "woe": "node cli/woe.mjs",
     "typecheck": "tsc --noEmit",
-    "world-service": "tsx worldService/main.ts"
+    "world-service": "tsx worldService/main.ts",
+    "bots": "tsx bots/main.ts",
+    "bots:sim": "tsx bots/sim.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -874,6 +874,7 @@ export function repairBuilding(input: Player, id: BuildingId): EngineResult {
 export function repairSiege(input: Player, type: SiegeGearType | CounterType): EngineResult {
   const p = structuredClone(input);
   const isGear = type in SIEGE_GEAR;
+  if (!isGear && !(type in SIEGE_COUNTERS)) throw new EngineError("siege", "Unknown siege engine");
   const integrity = isGear
     ? p.army.siegeGearIntegrity[type as SiegeGearType]
     : p.army.siegeCounterIntegrity[type as CounterType];

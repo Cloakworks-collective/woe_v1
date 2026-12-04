@@ -56,6 +56,7 @@ import {
   type ClanResource,
   type Player,
 } from "../engine";
+import { agentClanGate, markBotClan } from "./agentRules";
 import {
   ALLIANCE,
   CLAN_FOUNDING_GOLD,
@@ -129,6 +130,8 @@ export function clanCommand(
     return c;
   };
 
+  agentClanGate(world, player, name, args);
+
   switch (name) {
     // ── Founding, joining, leaving ────────────────────────────────────
     case "clanCreate": {
@@ -141,7 +144,7 @@ export function clanCommand(
       if (!spendGold(player, CLAN_FOUNDING_GOLD)) {
         throw new EngineError("gold", `Founding costs ${fmt(CLAN_FOUNDING_GOLD)} gold`);
       }
-      const c = newClan(randomUUID(), title, player);
+      const c = markBotClan(player, newClan(randomUUID(), title, player));
       player.clanId = c.id;
       player.everJoinedClan = true; // founding counts — see ARMY_FLOORS
       save(c);

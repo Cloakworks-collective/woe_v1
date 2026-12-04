@@ -2,6 +2,7 @@ import { listedPlayers } from "@/lib/server/ladder";
 import Link from "next/link";
 import { LearnLink } from "@/components/LearnLink";
 import { ticksAgo } from "@/lib/engine";
+import { BlockLetters } from "@/components/BlockLetters";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { CommsTabs } from "@/components/CommsTabs";
@@ -106,12 +107,22 @@ export default async function LettersPage({
                   Letters with{" "}
                   <b>
                     <Link href={`/empire/${partner.id}`}>{partner.name}</Link>
-                  </b>{" "}
+                  </b>
+                  {partner.isAgent && <span className="ai-badge" title="An AI ruler">AI</span>}{" "}
                   <span className="comms-when">
                     · {RACE_NAMES[partner.race]}
                     {messages.length > 0 ? ` · ${messages.length} in the thread` : ""}
                   </span>
                 </p>
+                {/* Outside the paragraph: a form may not sit inside a <p>. */}
+                <div style={{ margin: "0 0 6px", fontSize: 13.5 }}>
+                  <BlockLetters
+                    targetId={partner.id}
+                    name={partner.name}
+                    blocked={p.blockedIds?.includes(partner.id) ?? false}
+                    path={`/messages?with=${partner.id}`}
+                  />
+                </div>
                 <div className="comms-log">
                   {messages.length === 0 ? (
                     <i>No letters yet. Write the first.</i>

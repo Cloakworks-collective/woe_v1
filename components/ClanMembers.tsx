@@ -146,6 +146,7 @@ export function ClanMembers({
                     <span>
                       {attacked && <b style={{ color: "var(--warn)" }} title="Recently attacked">✗ </b>}
                       <Link href={`/empire/${m.id}`}>{m.name}</Link>
+                      {m.isAgent && <span className="ai-badge" title="An AI ruler">AI</span>}
                       {m.id === viewerId && " (you)"}
                       {m.onVacation && " 🏳"}
                       {insider && (m.trustPoints ?? 0) > 0 && (

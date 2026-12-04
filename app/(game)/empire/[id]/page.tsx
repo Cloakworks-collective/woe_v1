@@ -2,12 +2,16 @@ import { ladderScores, visibleTo } from "@/lib/server/ladder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Art } from "@/components/Art";
+import { BlockLetters } from "@/components/BlockLetters";
+import { Btn } from "@/components/Btn";
+import { CmdForm } from "@/components/CmdForm";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { PublicBattleTable } from "@/components/PublicBattleTable";
 import { WarCouncil } from "@/components/WarCouncil";
 import { RACE_NAMES } from "@/lib/constants";
-import { level, mayDeliverClanRevenge, publicBattle, regularTroops, settlementTitle, troopTotal, veterancyBonus } from "@/lib/engine";
+import { canAdmit, invitedTo, level, mayDeliverClanRevenge, memberCap, publicBattle, regularTroops, settlementTitle, troopTotal, veterancyBonus } from "@/lib/engine";
+import { AGENTS_PER_HUMAN_CLAN, agentJoinProblem, agentsIn } from "@/lib/server/agentRules";
 import { readableReports } from "@/lib/server/clanView";
 import { clanStanding } from "@/lib/server/clanWorld";
 import { getGame } from "@/lib/server/session";
@@ -46,6 +50,27 @@ export default async function EmpireProfilePage({
   const sharedOnThem = readableReports(world, me).filter((r) => r.record.targetId === p.id).length;
   const revengeOpen = personalRevenge || clanRevenge;
 
+  // An AI ruler under no banner, seen by someone who may invite: say plainly
+  // whether an invitation would be taken, so nobody wastes one.
+  const recruit = (() => {
+    if (!p.isAgent || p.clanId || p.id === me.id || !myClan || !canAdmit(myClan, me.id)) return null;
+    if (invitedTo(myClan, p.id)) return { text: "Your clan has invited it. It answers at its next login.", invite: false };
+    const problem = agentJoinProblem(world, p, myClan);
+    if (problem) {
+      return {
+        text: p.spokenFor
+          ? "Sworn to another banner. It cannot be invited."
+          : agentsIn(world, myClan) >= AGENTS_PER_HUMAN_CLAN
+            ? `Your clan already holds ${AGENTS_PER_HUMAN_CLAN} AI rulers, the most a clan may.`
+            : problem,
+        invite: false,
+      };
+    }
+    if (myClan.members.length >= memberCap(myClan)) return { text: "Free to invite, but your Hall is full.", invite: false };
+    return { text: "Free to invite. The first clan to invite it gets it.", invite: true };
+  })();
+  const blocked = me.blockedIds?.includes(p.id) ?? false;
+
   const mine = world.battles
     .filter((b) => b.attackerId === id || b.defenderId === id)
     .map(publicBattle);
@@ -61,6 +86,12 @@ export default async function EmpireProfilePage({
           <dl className="kv" style={{ flex: 1 }}>
             <dt>Ranking</dt>
             <dd>#{rank} — {fmt(score)} points</dd>
+            {p.isAgent && (
+              <>
+                <dt>Ruler</dt>
+                <dd><span className="ai-badge">AI</span> This empire is played by an AI agent.</dd>
+              </>
+            )}
             <dt>Clan</dt>
             <dd>
               {p.clanId && world.clans[p.clanId] ? (
@@ -70,6 +101,24 @@ export default async function EmpireProfilePage({
               )}
               {standing.allied && <b style={{ color: "var(--pos)" }}> · 🤝 your ally</b>}
             </dd>
+            {recruit && (
+              <>
+                <dt>Recruiting</dt>
+                <dd>
+                  {recruit.invite ? (
+                    <CmdForm name="clanInvite" path={`/empire/${p.id}`}>
+                      <input type="hidden" name="targetId" value={p.id} />
+                      <span style={{ fontWeight: 400 }}>{recruit.text}</span>
+                      <Btn className="btn btn-mini" title={`Invite ${p.name} to ${myClan?.name ?? "your clan"}.`}>
+                        Invite
+                      </Btn>
+                    </CmdForm>
+                  ) : (
+                    <span style={{ fontWeight: 400 }}>{recruit.text}</span>
+                  )}
+                </dd>
+              </>
+            )}
             {sharedOnThem > 0 && (
               <>
                 <dt>Clan reports</dt>
@@ -90,6 +139,14 @@ export default async function EmpireProfilePage({
               {p.onVacation ? "🏖 on vacation" : p.shieldUntilTick > tick ? "🛡 shielded" : "at large"}
               {p.id === me.id && " (this is you)"}
             </dd>
+            {p.id !== me.id && (
+              <>
+                <dt>Letters</dt>
+                <dd>
+                  <BlockLetters targetId={p.id} name={p.name} blocked={blocked} path={`/empire/${p.id}`} />
+                </dd>
+              </>
+            )}
           </dl>
         </div>
         {p.id !== me.id && (

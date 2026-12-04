@@ -103,6 +103,7 @@ export default async function RankingsPage({
     return {
       id: p.id,
       name: p.name,
+      isAgent: Boolean(p.isAgent),
       race: p.race,
       raceName: RACE_NAMES[p.race],
       rank: i + 1,

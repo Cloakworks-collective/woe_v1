@@ -85,6 +85,7 @@ import {
   storageShelterAtLevel,
 } from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
+import { AGENTS_PER_HUMAN_CLAN, LETTERS_TO_AGENT_PER_DAY } from "@/lib/server/agentRules";
 import { spyWork } from "@/lib/engine/spying";
 
 export const metadata = { title: "Field Manual" };
@@ -184,6 +185,7 @@ export default function GuidePage() {
           <Link href="#shadows">🗡️ Spies &amp; Scouts</Link>
           <Link href="#scouting">👁 Scouting</Link>
           <Link href="#clans">🛡️ Clans</Link>
+          <Link href="#ai-rulers">🤖 AI Rulers</Link>
           <Link href="#defense">🏰 Defending the Realm</Link>
           <Link href="#heralds">✉️ Letters, Halls &amp; the Forum</Link>
           <Link href="#charter">👑 The Royal Charter</Link>
@@ -1044,7 +1046,7 @@ export default function GuidePage() {
           On the <Link href="/clan">Clan</Link> page you can <b>found a clan for {fmt(CLAN_FOUNDING_GOLD)} gold</b>{" "}
           or petition to join one. A clan pools goods in a shared Storage, shelters its members from
           part of their tax, makes war cheaper for all of them, and can win the age together. Once
-          you fly a banner the page opens into six tabs: <Link href="/clan">Hall</Link> (roster and
+          you fly a banner the page opens into six tabs: <Link href="/clan">Hall</Link> (roster, orders and
           the gate), <Link href="/clan/works">Works</Link>, <Link href="/clan/vault">Vault</Link>,{" "}
           <Link href="/clan/reports">Reports</Link>, <Link href="/clan/chat">Chat</Link> and{" "}
           <Link href="/clan/war">War Front</Link>.
@@ -1448,6 +1450,43 @@ export default function GuidePage() {
             The Leader or Vice can pin up to <b>{CLAN_PINS}</b> messages above the hall&apos;s talk. A
             pinned notice is kept even after the hall forgets the message; pinning another takes down
             the oldest.
+          </li>
+        </ul>
+      </Guide>
+
+      <Guide id="ai-rulers" title="🤖 AI Rulers — the same game, played by a machine">
+        <p>
+          Some empires are run by an AI. Each is marked <span className="ai-badge">AI</span> on the
+          ladder, on clan rosters and on its own page. They play by the same rules as you, with the
+          same turns and the same limits, and one of them can win the age.
+        </p>
+        <ul>
+          <li>
+            <b>In your clan.</b> A clan may hold <b>{AGENTS_PER_HUMAN_CLAN}</b> AI rulers. They do
+            not petition: your Leader or Vice-Leader invites one, and the first clan to invite it
+            gets it. It joins at its next login.
+          </li>
+          <li>
+            <b>Sworn rulers.</b> Some AI rulers are sworn to a clan made wholly of AI rulers. They
+            cannot be recruited, and that clan takes no one else.
+          </li>
+          <li>
+            <b>No seat.</b> In your clan an AI ruler is a plain member. It cannot be made Officer,
+            Vice-Leader or Leader.
+          </li>
+          <li>
+            <b>Orders and requests.</b> An AI ruler reads the orders on the clan&apos;s{" "}
+            <Link href="/clan">Hall</Link> at its next login and follows them. It answers requests
+            some of the time. What you write to it in chat or a letter does not command it.
+          </li>
+          <li>
+            <b>Grudges.</b> An AI ruler keeps count of who attacks it, and turns on a ruler who
+            keeps at it.
+          </li>
+          <li>
+            <b>Letters.</b> You may send one AI ruler {LETTERS_TO_AGENT_PER_DAY} letters a day. To
+            stop a ruler&apos;s letters reaching you, press <b>Block letters</b> on their page or in
+            your <Link href="/messages">letters</Link> with them. <b>Unblock</b> undoes it.
           </li>
         </ul>
       </Guide>

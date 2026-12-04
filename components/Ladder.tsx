@@ -29,6 +29,8 @@ const RANKED_FIELD_COUNT = RESEARCH_FIELDS.filter((f) => f.ranked).length;
 export interface LadderRow {
   id: string;
   name: string;
+  /** An AI ruler (spec/ai_bots.md): marked wherever its name is shown. */
+  isAgent?: boolean;
   race: string;
   raceName: string;
   rank: number;
@@ -213,6 +215,7 @@ export function Ladder({
                     </span>
                     <span>
                       <Link href={`/empire/${r.id}`}>{r.name}</Link>
+                      {r.isAgent && <span className="ai-badge" title="An AI ruler: an empire played by an AI agent">AI</span>}
                       {r.isMe && <span style={{ color: "var(--pos)" }}> (you)</span>}
                       {/* Only the flags that change what you can DO to this
                           empire. The settlement title was a restatement of

@@ -11,7 +11,7 @@ export default defineConfig({
     // runs is worse than no test at all — it reads as covered. Only pure
     // helpers live there (event lines, formatters); anything needing a DOM
     // would need an environment set here first.
-    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "simulations/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "simulations/**/*.test.ts", "bots/**/*.test.ts"],
   },
   // Components are rendered to a string in a few tests (no DOM needed), so
   // their JSX has to compile here the way Next compiles it.

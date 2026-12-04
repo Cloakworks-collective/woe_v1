@@ -3,7 +3,19 @@ import { COVERT_LOG_DAYS, TICKS_PER_HOUR } from "@/lib/constants";
 import { storeMode } from "@/lib/server/store";
 import { getWorld } from "@/lib/server/world";
 import { accountStoreMode } from "@/lib/server/accounts";
-import { adminBackfillStorage, adminCloseAge, adminForceTicks, adminSeed, adminSeedWar } from "./actions";
+import { cookies } from "next/headers";
+import { botPlan } from "@/lib/server/agents";
+import { listOperators } from "@/lib/server/operators";
+import {
+  adminBackfillStorage,
+  adminCloseAge,
+  adminCreateOperator,
+  adminForceTicks,
+  adminRevokeOperator,
+  adminSeed,
+  adminSeedWar,
+  adminSetBotPlan,
+} from "./actions";
 import { fmt } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +70,10 @@ export default async function AdminOverview({
   // advances when the heartbeat fires, so if it has stopped, nothing else on
   // this page matters until it is running again.
   const now = Date.now();
+  const plan = botPlan(world);
+  const operators = await listOperators().catch(() => []);
+  const newKey = (await cookies()).get("woe_admin_new_key")?.value;
+  const aiRulers = players.filter((p) => p.isAgent);
   const lastTickMs = Date.parse(world.meta.lastTickAt);
   const sinceTick = Number.isFinite(lastTickMs) ? now - lastTickMs : NaN;
   const tickLate = sinceTick / 60_000 - TICK_MINUTES;
@@ -170,6 +186,52 @@ export default async function AdminOverview({
         <form action={adminCloseAge}>
           <button className="flat-btn is-danger" type="submit">Close the age</button>
         </form>
+      </div>
+
+      <div className="flat-card">
+        <h2>AI rulers</h2>
+        <p className="flat-sub">
+          {aiRulers.length} AI rulers stand in this age, {aiRulers.filter((p) => p.spokenFor).length} of them
+          sworn to a bot clan. The bot server founds whatever the plan below is missing.
+        </p>
+        <form action={adminSetBotPlan} className="flat-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <label>AI rulers <input name="bots" type="number" min={0} max={500} defaultValue={plan.bots} style={{ width: 80 }} /></label>
+          <label>Bot clans <input name="botClans" type="number" min={0} max={20} defaultValue={plan.botClans} style={{ width: 60 }} /></label>
+          <label>Bots per clan <input name="botClanSize" type="number" min={1} max={16} defaultValue={plan.botClanSize} style={{ width: 60 }} /></label>
+          <button className="flat-btn" type="submit">Set the plan</button>
+        </form>
+        <p className="flat-hint" style={{ marginTop: 6 }}>
+          Set this before the age opens. Bots sworn to a bot clan cannot be recruited by anyone else;
+          the rest are free for any clan to invite, two to a clan.
+        </p>
+        <hr style={{ border: 0, borderTop: "1px solid var(--flat-line)", margin: "14px 0" }} />
+        <h3>Operators</h3>
+        <p className="flat-sub">An operator key lets a bot server found and retire its own bots. It cannot play.</p>
+        {newKey && (
+          <p className="flat-notice is-good" style={{ wordBreak: "break-all" }}>
+            New operator key, shown once: <code>{newKey}</code>
+          </p>
+        )}
+        <form action={adminCreateOperator} className="flat-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <input name="label" placeholder="Label, e.g. bot server" aria-label="Operator label" />
+          <label>Bot cap <input name="botCap" type="number" min={1} max={500} defaultValue={120} style={{ width: 70 }} /></label>
+          <button className="flat-btn" type="submit">Create operator</button>
+        </form>
+        {operators.length > 0 && (
+          <ul style={{ marginTop: 10, paddingLeft: 18 }}>
+            {operators.map((o) => (
+              <li key={o.id} style={{ marginBottom: 4 }}>
+                <b>{o.label}</b> · up to {o.botCap} bots · {o.revokedAt ? "revoked" : "live"}
+                {!o.revokedAt && (
+                  <form action={adminRevokeOperator} style={{ display: "inline", marginLeft: 8 }}>
+                    <input type="hidden" name="operatorId" value={o.id} />
+                    <button className="flat-btn is-ghost" type="submit">Revoke</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="flat-card">

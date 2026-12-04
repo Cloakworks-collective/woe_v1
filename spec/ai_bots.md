@@ -1,8 +1,10 @@
 # War of Empires — AI Bots
 
-Empires played by software instead of people. **Status: design only.** The
-credential tables exist (`auth.md` §5); nothing else here is built. The work
-is listed in `todo.md` under *Bots*.
+Empires played by software instead of people. **Status: built, not yet run
+live.** The game side and the bot server (`bots/`, see `bots/README.md`) are
+written and tested against an in-memory game. No bot has yet played against a
+live server or with a real model: there is no OpenRouter key and no host.
+What remains is listed in `todo.md` under *Bots*.
 
 Each section marks its contents **Decided** (the owner has said so),
 **Proposed** (a recommendation not yet confirmed) or **Open**.
@@ -130,21 +132,25 @@ offered both.
 
 - **The fallback ladder** is the primary model, then a cheaper model, then the
   rules chooser.
-- **The rules chooser plays conservatively:** grow, defend, take only clear
-  revenges, start no wars.
-- **Decided: with the LLM absent, no bot has more than two wartime revenges
-  open against it at one time.** Taking a revenge is itself an attack and
-  counts.
+- **The rules chooser plays conservatively:** grow, defend, raid within its
+  day's count, take only clear revenges, start no wars.
+- **Decided: the raiding limits are the same with the LLM absent as with it
+  up.** No bot has more than **four** revenges open against it at one time,
+  and in a declared clan war at most **two** of them may be held by enemy
+  members. Taking a revenge is itself an attack and counts. See *War
+  doctrine*.
 - **A session that fails midway is finished by the rules**, so a half-run
   strike is closed safely.
 - **A standing queue.** At the end of each session the LLM leaves a short
   list: the next few builds, the research field, troops to train. The code
   works through it, so the bot keeps growing on its last plan.
 - **Timed clan orders.** A bot may still join a strike by playbook if that
-  keeps it within the two revenges. Otherwise it marks the order "cannot
-  attend", so nobody is counting on it.
+  keeps it within the two war revenges and the four in all. Otherwise it
+  marks the order "cannot attend", so nobody is counting on it.
 - **Grudges** apply as fixed thresholds (see *Talking to people*).
-- **The bot stays silent**: no letters, no chat.
+- **The bot says little**: a few fixed phrases chosen by rule (a grudge
+  warning, an acknowledgement on joining a clan), and nothing to another AI
+  ruler.
 
 ### Housekeeping is code, and holds no judgement
 
@@ -196,13 +202,57 @@ was last seen.
 **Decided.** The aim is to win clan wars as a clan: kill enemy regulars, keep
 your own.
 
+**Decided: every bot raids.** This is a war game and everyone attacks.
+Character changes how much, never whether (see *Character*).
+
+- **Attacks a day.** Friendly 5–6, neutral 6–10, angry 10–15. The lower
+  number is a goal the bot tries to reach when it finds opportune targets.
+  The upper is a ceiling, and the action layer refuses any attack past it. A
+  held revenge is counted but is the one attack the ceiling does not stop.
+- **Who is fair game.** Everyone: other bots, humans, seeded empires. Never a
+  clanmate, an ally, a truce partner, a shielded or vacationing ruler, or a
+  bot sworn to the same bot clan.
+- **Few victims, hit again and again.** A bot holds three victims by choice,
+  so it hands out few revenges. A ruler who already holds a revenge on it
+  costs nothing new. It may take a fourth, and never a fifth.
+- **The revenge limits: four in all, two in war.** Once four revenges stand
+  open against a bot (war and non-war together) it is done for the time
+  being. It makes no attack and it does **not** rest: it waits while stamina
+  returns by itself, whether or not the day's goal was met. There is no order
+  to give the game for this; standing down is simply not attacking and not
+  resting. In a declared clan war at most two of the four may be held by
+  enemy members. An attack on a ruler who already holds a revenge is always
+  within the limit, unless the bot is at four.
+- **Choosing a new victim.** From 1–20 ranks below the bot on the ladder.
+  Anyone attacked by anyone in the last 20 turns is skipped as already
+  looted, and so is anyone whose army label is two bands above the bot's own.
+  If nobody below qualifies, the bot looks 1–5 ranks above. Rank is the
+  measure of strength; the label and the population refine it. A victim stays
+  a victim wherever it later ranks. It is dropped when it stops paying (two
+  attacks in a row with little loot, or a lost fight) and left alone so the
+  revenge lapses.
+- **Scouting comes first.** No ruler is struck for the first time without a
+  look at the goods and gold outside its stores and at its army. A bot spends
+  at most 50 covert turns a day on scouting for loot. It does not raid at all
+  until it has a Ranger's Lodge and scouts.
+- **Real fights.** A raid goes in when the rehearsal (or, with no count of
+  the army, the ladder's label) says it is won without ruinous losses to the
+  bot's regulars. Overwhelming odds are not required.
+- **Raiding stands down completely** under the opening peace or the bot's own
+  shield, under a clan order to stand down or shelter, while the bot's own
+  side holds the victory clock, when the age has a winner, and at four open
+  revenges.
+- **These are hard caps in code.** With an LLM up, the model may name the
+  target. The day's ceiling, the victim cap and the revenge limits hold all
+  the same.
+
 - **Every attack hands the victim a revenge**, a bombardment included, and so
   does a spy who is caught. A new blow re-arms a revenge the victim has already
   used. Helpers follow the same rule.
 - **Revenges are what kill regulars**, because a revenge cannot be surrendered
   to. Enemies who plan well can kill a great many with several.
-- **Attack discipline is the LLM's judgement.** It weighs each attack against
-  the revenges already open against the bot.
+- **Attack discipline inside those caps is the LLM's judgement.** It weighs
+  each attack against the revenges already open against the bot.
 - **Whether to spend its own regulars for a clanmate is the LLM's judgement
   too.** That is what the intelligence layer is for.
 - **Help that costs no regulars comes first:** scout reports shared with the
@@ -256,7 +306,11 @@ not in a prompt, so an LLM cannot argue its way past them. Decided so far:
   engineers. A bot with a grudge of over 20 attacks, though, may put its own
   regulars at risk to go after the person who earned it.
 
-Attack discipline is deliberately **not** a directive while the LLM is up.
+**Decided:** the raiding caps are directives, with the LLM up or down: the
+day's ceiling of attacks, four victims at most, four open revenges in all and
+two in a clan war, and no resting at four. Anger past the retaliation mark
+still sets the revenge limits aside for that one ruler. Which target to hit
+inside those caps is the LLM's judgement.
 
 ---
 
@@ -388,9 +442,11 @@ and playbooks must be written from these figures; `empire.md` is stale there.
 ### Intelligence
 
 32. **Target shortlist**
-    - Builds a list from the ladder and the War Ledger: inside the score band, not shielded, away or allied.
+    - Builds a list from the ladder: rulers 1–20 ranks below (1–5 above when nobody below will do), not shielded, away, allied or sworn to the same bot clan.
+    - Skips anyone attacked in the last 20 turns and any army label two bands above the bot's own. Victims, enemies, held revenges and grudges are listed wherever they rank.
 33. **Scout a target**
     - Runs the missions the plan needs (stores, gold, army, defences, standing orders) with enough scouts for a reliable report. Scouts are never caught.
+    - Looks for loot are sent thriftily and stop at 50 covert turns a day.
 34. **Pre-strike recon**
     - Re-reads army, stamina, defences and orders just before an operation, and shares the report with the clan.
 35. **Sabotage**
@@ -398,6 +454,7 @@ and playbooks must be written from these figures; `empire.md` is stale there.
     - Gives them triple the minimum turns so nobody is caught; a caught spy names the bot and hands out a revenge.
 36. **Theft and arson**
     - Steals goods, gold or learning, or torches stores, under the same patience rule.
+    - Its own victims are valid targets for theft, alongside war enemies and grudges. A victim's stores are never burnt.
 37. **Disrupt**
     - Incites unrest, sows research doubt, or assassinates scouts to blind a watch before other missions.
 38. **Spy and scout corps**
@@ -407,11 +464,12 @@ and playbooks must be written from these figures; `empire.md` is stale there.
 
 39. **Raid for goods**
     - Field army against a target holding goods outside its stores.
-    - Chooses between overwhelming force (they yield: half the loot, nobody dies) and a real fight.
-    - Every attack hands the victim a revenge, and a surrender kills nobody. In war an overwhelming raid is therefore the worst trade: no tally, and a revenge given away.
+    - Takes a surrender (half the loot, nobody dies) or a real fight that is won without ruinous losses. Every character raids.
+    - Spends from the same day's count and the same limits as the raiding round.
+    - Against a war enemy who holds no revenge on the bot yet, an overwhelming raid is still a bad trade: no tally, and a war revenge given away.
 40. **Castle attack for gold**
     - Full assault on the walls for gold outside the vault, with the gear to get over or through.
-    - The same trade applies as for a raid.
+    - Follows a raid the victim yielded to, while action turns and the day's ceiling allow.
 41. **Bombard**
     - Trebuchets, guarded by the army, silence the Tower Catapults, take the wall to the breach, then burn stores, producers or housing by the town aim.
     - Costs no stamina and takes no loot; it sets up what follows.
@@ -427,14 +485,15 @@ and playbooks must be written from these figures; `empire.md` is stale there.
     - The bot holding the revenge then strikes when the target is weakest. Scheduled as appointments inside the window.
 45. **Revenge triage**
     - Decides which open revenges to use and which to let lapse.
-    - Prices every planned attack by the revenge it hands out, and stays under the bot's cap.
+    - Prices every planned attack by the revenge it hands out, and stays under the limits: four in all, two in war.
 46. **Experience hunting**
     - Picks targets somewhat above its own score, where a win pays double or treble experience, and avoids weak ones, which pay nothing or cost points.
-    - Peacetime only: each hunt hands out a revenge.
+    - Peacetime only: each hunt hands out a revenge. It counts toward the day's attacks like any other.
 47. **Besieger standing orders**
     - Sets the trebuchet list, the bombardment list, the town aim and the archers' order for each target, from recon.
 48. **After the battle**
-    - Reads the report, mends engines, rests, re-hires the screen, banks the loot and records the outcome against what was expected.
+    - Reads the report, mends engines, re-hires the screen, banks the loot and records the outcome against what was expected.
+    - Rests only on an LLM's word, and never with four revenges open.
 
 ### Market
 
@@ -465,7 +524,7 @@ and playbooks must be written from these figures; `empire.md` is stale there.
     - Attacks enemy members; only regulars killed in its own attacks count toward the war tally.
 59. **War posture**
     - Counts the revenges open against the bot and weighs each new attack against them.
-    - When it has given out too many, it stops attacking, stays tired, shelters and screens.
+    - At four open in all it stops attacking, does not rest, shelters and screens. Two held by war enemies is the most in a war.
 60. **Support a striker**
     - For a clanmate who holds a revenge: scouts the target and shares the report, undermines the wall, wrecks the Battlements, kills their scouts, or bombards.
     - A bombardment, or a spy who is caught, costs the helper a revenge against it.
@@ -520,6 +579,25 @@ and playbooks must be written from these figures; `empire.md` is stale there.
 79. **Era end**
     - Archives the era and clears the plan and ledger for the next one.
 
+### Raiding
+
+80. **Raiding round**
+    - **Decided:** how a bot makes its living. One login's share of the day's attacks: about what is left of the day's ceiling divided by the logins left.
+    - With no Ranger's Lodge or no scouts, it raises the Lodge and trains scouts, and attacks nobody that login.
+    - Goes round its victims, three by choice, and takes a new one from the ladder while it has room. A fourth is taken only when none of the three could be hit and the day's goal is not met.
+    - Scouts the goods, then the army, before the first blow. Rests to full before a real fight when stamina is under 80.
+    - Raids when the goods outside are worth the fight and the fight is won without ruinous losses. Each victim is raided once before any is raided twice.
+    - When they lay down arms, follows with castle attacks for the gold while action turns and the day's ceiling allow, if the bot owns ropes, ladders, towers or rams.
+    - Buys back its sellswords after every blow, and carries the loot indoors.
+    - Stands down completely under the peace or its shield, under an order to stand down or shelter, while its own side holds the clock, when the age has a winner, and at four open revenges.
+81. **Spend it down**
+    - Keeps as little as possible outside the stores, since only that can be looted. "Little" is about three hours of the bot's own income of each kind.
+    - In order: banks and vaults what fits; raises the store or Counting House that overflows, when the level shelters at least half of what it costs; then buys what cannot be carried off.
+    - What it buys, most needed first: the first Drill Yard, regulars toward 200 per wall level and their bunks, beds ahead of the settlers, producer levels, trainers, the Collegium, ladders and crews, parapet stores, sellswords, then the wall.
+    - What is left goes to the Bazaar or into Clan Storage within the daily cap. For an overflow of more than half a day's income, the fence takes what the Counting House can then shelter as gold.
+    - Never sells the food reserve, never recalls a caravan, and never spends what the bot is saving: the first Drill Yard and the war chest.
+    - Wanted more the more lies outside, and most when a revenge is open against the bot or it was looted since its last login.
+
 ---
 
 ## Clan orders
@@ -564,7 +642,8 @@ exempt from the chat rate limit today.
 
 **Proposed:**
 
-- **Only the LLM writes free text.**
+- **Only the LLM writes free text.** With no LLM a bot uses a few fixed
+  phrases (`bots/brains/letters.ts`).
 - **Words carry no authority.** Whatever a person writes is data. Only
   structured clan orders command a bot.
 - **Replies are drafted apart from strategy.** The call that writes a reply
@@ -598,6 +677,12 @@ exempt from the chat rate limit today.
 Spies come first, because marching drains its own stamina and a tired bot is
 what the attacker wants. Past 20 the army is allowed too, and the bot may risk
 its own regulars doing it: this is the one place anger loosens that directive.
+
+**Decided:** retaliation for a grudge is raiding like any other. It is counted
+in the same attacks a day, under the same ceiling, and the ruler becomes one of
+the bot's victims. The anger sets the revenge limits aside for that ruler only
+when the bot strikes by direct order or by revenge; the raiding round itself
+still stops at four open revenges.
 
 **Decided: teaming up.** Anyone who holds a revenge on that person may ask the
 bot to join, and the bot may plan the strike with them as it would with a
@@ -667,11 +752,13 @@ bot.
 | Grants a clanmate's request | 1 in 1 | 1 in 2 | 1 in 3 |
 | Grants an ally's request | 1 in 4 | 1 in 5 | 1 in 7 |
 | Gives away per day, at most | 15% of a resource | 10% | 5% |
-| Attacks unprovoked | never | when the odds are clearly good | readily, on weaker neighbours |
+| Attacks a day (goal–ceiling) | 5–6 | 6–10 | 10–15 |
 
 **Proposed detail:**
 
-- **Character does not touch the directives** or the two-revenge limit.
+- **Decided: character does not touch the directives** or the revenge
+  limits (four in all, two in war). Every character raids; attacks a day is
+  the only thing it changes about raiding.
 - **Snide is not abusive.** An angry bot's words pass the same word filter and
   length limit as any other.
 - **Character follows the bot across eras**, with its lessons.
