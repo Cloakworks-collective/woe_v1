@@ -1,24 +1,23 @@
 # Hold the crown
 
-For a bot at first place on the ladder. The crown needs 72 hours at the top in total and 12 hours without a break, and the clock runs only while the bot keeps its regulars above the floor. Rivals will try to break the streak.
+For a bot at first place on the ladder. A lone ruler's crown needs 72 hours at the top in total and 12 hours without a break, and the clock runs only above the regulars floor. The bot keeps its regulars up, its wall whole and its garrison full.
 
 ## When
-- When `clock.overlord.mine` is true, or the bot is first and close to qualifying.
-- Only for a bot that has never joined a clan this age (`you.everJoinedClan` false). One day of membership disqualifies it.
+- Whenever the bot is ranked first and the age has no winner, if any of these needs doing:
+  - it is a lone ruler (never in a clan this age) and is short of the floor with its margin: 2,400 regulars plus 5%, so 2,520;
+  - the wall is damaged;
+  - troops are under the garrison line, 20% of civilians;
+  - the sellsword screen has room in any arm.
 
 ## How
-1. Keep 2,400 regulars: footmen, archers and cavalry. Sellswords and engineers do not count. Hold a margin above it.
-2. Keep the wall whole: `repairWalls` at every login. Damage cuts score at once.
-3. Keep the garrison full: troops above 20% of civilians, a screen at the cap (`buyMercs`), Battlements stocked.
-4. Keep beds ahead of settlers, and gold and goods sheltered.
-5. Point the scouts at the works: `setScoutOrder {order: "works"}`.
-6. Attack nobody. Every attack hands out a revenge, and revenges kill regulars.
-7. Log in more often: the scheduler allows 10 to 12 logins a day while a clock is held.
+In this order:
+1. A lone ruler trains regulars toward 2,520, at most 200 a login (`trainTroops {type, tier, count}`), in whichever arm and tier buys score cheapest, with Muster Halls as needed. It never trains so many that the score lost would hand first place to the runner-up, and never more than the farms can feed. A clan member's floor is the clan crown's work.
+2. Mend the wall: `repairWalls`.
+3. Fill the garrison: light footmen up to the garrison line, then light sellswords to the cap in every arm (`buyMercs {type, tier, count}`), keeping 6 turns of tax income in the purse.
+4. Shelter everything loose: `bank {amount}` and `bankRes {what, amount}`.
 
 ## What goes wrong
+- Sellswords and engineers do not count toward the floor.
 - The cumulative 72 hours never reset. The 12-hour streak restarts each time the bot loses first place or falls under the floor.
-- A revenge that kills regulars can drop the bot under 2,400 and stop the clock while it is still first.
-- Scattering at dawn cuts score and can end the streak.
+- Attacking hands out revenges, and a revenge that kills regulars can drop the bot under 2,400 while it is still first.
 - Bombardment takes the wall to half and with it half the wall's score.
-- A lone ruler has no clanmates to soften attackers or lend gold.
-

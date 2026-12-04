@@ -417,7 +417,9 @@ export function forbids(
     // its support to it. It is still counted.
     if (s(args.mode) !== "revenge") {
       if (attacksLeftToday(ctx) <= 0) return `directive: ${attacksToday(ctx)} attacks already made today`;
-      const known = isVictim(ctx, target) || Boolean(ladderRow(b, target)?.holdsRevengeOnMe) || angryAt(ctx, target);
+      // Anger lifts the revenge limits for one ruler, never the cap of four
+      // victims: a fifth is never taken (spec, Raiding).
+      const known = isVictim(ctx, target) || Boolean(ladderRow(b, target)?.holdsRevengeOnMe);
       if (!known && victims(ctx).length >= VICTIMS_AT_MOST) return `directive: ${victims(ctx).length} victims are enough`;
     }
   }

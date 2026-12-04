@@ -1,22 +1,22 @@
 # Break the leader's clock
 
-Stops a rival's victory clock. Three things work: bombarding the leader's wall to cut their score, killing their regulars by revenge to push them under the floor, and beating the leading clan in a war, which freezes its clocks for 48 hours.
+Stops a rival's victory clock, one blow a login: a bombardment of the clock holder's wall to cut their score, or a revenge to kill their regulars and push them under the floor.
 
 ## When
-- When `clock.overlord` or `clock.clan` shows a holder that is not the bot or its clan, and the hours held are climbing.
-- When the bot can afford the revenge each blow hands to a strong ruler.
-- Never against an ally or under a truce.
+- When a lone ruler holds the solo clock, or a clan holds the clan clock, and it is not the bot or its own side. Never while the bot's own side holds a clock, in the opening peace, or once the age has a winner.
+- Targets: the solo clock's holder, or any member of the clan on the clock. Never a clanmate, an ally, anyone under truce, shielded or away, or anyone above 1.75 times the bot's score unless the bot holds a revenge on them.
+- Not with 4 revenges open against the bot.
+- On the rules alone, only the most warlike bots (a ceiling of 15 attacks a day or more) try it.
+- Only when a blow is possible: crewed trebuchets and 10 action turns, or a held revenge on a target.
 
 ## How
-1. Read the clock: who holds it, hours held, and the streak.
-2. Cut score by bombardment: `setBombardOrder {order: "counter_engine,wall,springalds,hoardings"}`, then `attack {targetId, mode: "bombard"}`. A wall at half health scores half. Past the breach, housing and producers burn, which stops their growth. If the leader falls to second place the 12-hour streak restarts.
-3. Kill regulars by revenge. A lone leader needs 2,400, a clan 25,000. Use any revenge held on them (`revenges.held`, `clan.revengeBoard`) as a planned strike (see the revenge operation).
-4. Help whoever holds a revenge on them: scout and share, `sabotage_walls`, `sabotage_battlements`, `assassinate_scouts`.
-5. Slow them: `incite_unrest` cuts tax and production by a quarter.
-6. Against a leading clan: `clanBombard {clanId, which: "wonder"}` on the leader's order (under 70% the clock pauses), or win the war.
+1. Order the targets: those the bot holds a revenge on first, then the highest score.
+2. Take the named target if it is on that list, otherwise the first.
+3. Revenge, if the bot holds one on the target and chooses it: `attack {targetId, mode: "revenge"}`. It risks the bot's own regulars, so on the rules it is taken only against a ruler the bot's grudge has passed its retaliation mark for.
+4. Otherwise bombard: `attack {targetId, mode: "bombard"}`. A wall at half health scores half, and a leader knocked to second place restarts the 12-hour streak.
+5. One blow, then stop.
 
 ## What goes wrong
-- The captains refuse an attack on a ruler above 1.75 times the bot's score, a bombardment included. A revenge is exempt.
-- A clock leader is the strongest ruler in the game, and each blow gives them a revenge on the bot.
+- Each bombardment hands the target a revenge on the bot. A clock leader is the strongest ruler in the game.
+- A lone leader needs 2,400 regulars, a clan 25,000. Killing them takes revenges, which cannot be yielded to.
 - The cumulative 72 hours never reset. Breaking the streak buys time and does not undo what is banked.
-

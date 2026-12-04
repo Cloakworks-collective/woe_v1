@@ -1,23 +1,20 @@
 # Raiding round
 
-How a bot makes its living. Every bot raids; character only sets how often. The round scouts a few victims near the bot on the ladder, raids them for goods, storms the castle when they yield, and re-hires its sellswords after every blow.
+How a bot makes its living. It scouts a few victims near it on the ladder, raids them for goods, storms the castle when they yield, and re-hires its sellswords after every blow.
 
 ## When
-- Every login, until the day's attacks are made: friendly 5 to 6 a day, neutral 6 to 10, angry 10 to 15. The first number is the goal. The second is never passed.
-- Never under the opening peace or the bot's own shield, under an order to stand down or shelter, or while its own side holds the victory clock.
-- Never with four revenges open. It waits: no `attack`, no `rest`.
+- Every login until the day's attacks are made: friendly 5 to 6, neutral 6 to 10, angry 10 to 15. The first is the goal, the second is never passed. One login makes what is left of the ceiling divided by the logins left (4 a day).
+- Never under the peace or its shield, under an order to stand down or shelter, while its side holds the victory clock, once the age has a winner, while starving, or at four open revenges. Then it waits: no `attack`, no `rest`.
 
 ## How
-1. No Ranger's Lodge or scouts: `build {id: "rangers_lodge"}`, `trainScouts {count}`. No attack this login.
-2. Go round the victims already held: three by choice, never more than four.
-3. For a new victim, look 1 to 20 ranks below. Skip anyone struck in the last 20 turns, or with an army label two bands above the bot's. With nobody below, look 1 to 5 above.
-4. Scout: `survey_resources`, then `map_army`. At most 50 spy turns a day.
-5. Below 80 stamina, `rest` to 100 before a real fight.
-6. `attack {targetId, mode: "raid"}`, then `buyMercs` back to the cap.
-7. If they yielded and the bot has ropes, ladders, towers or rams: `attack {targetId, mode: "siege"}` for the gold, while turns and ceiling allow.
-8. Vault the loot.
+1. No Ranger's Lodge, or under 12 scouts before its first raid: `build {id: "rangers_lodge"}`, `trainScouts {count}`, up to 15 a login, calling men off the works if none are idle. No attack this login.
+2. Go round its victims and rulers past its retaliation mark, then the best new candidate while it holds under 3 victims. A 4th only when nothing was hit this login and the goal is not met.
+3. Each in turn: `survey_resources`, thriftily, inside the 50 scouting turns. Under 5,000 goods outside, skip (3 such looks drop a victim). Then `map_army`, unless its last raid paid. Without Lodge 5, go only if the ladder shows them outnumbered 1.5 to 1.
+4. Raid when won at no more than 15% of its regulars, or they yield. Below 80 stamina, `rest` to 100 before a real fight.
+5. `attack {targetId, mode: "raid"}`, then `buyMercs` back toward the cap.
+6. If they yielded and it has ropes, ladders, towers or rams: `attack {targetId, mode: "siege"}` while they keep yielding and 5,000 gold or more is expected.
+7. Each victim once before any twice; then back to those with 5,000 still outside.
+8. Vault the loot. Raise the Lodge toward 5 at 3 times its price in hand.
 
 ## What goes wrong
 - A victim that pays little twice running, or wins the field, is dropped until its revenge lapses.
-- One login makes a quarter of the day's attacks.
-- In a clan war, two revenges held by enemy members is the most.

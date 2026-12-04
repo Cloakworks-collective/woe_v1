@@ -1,20 +1,20 @@
 # Settler growth
 
-Raises the three things that draw settlers each day: the garrison's share of civilians, the manned wall, and the producers. More settlers mean more tax, more workers and 20 score each.
+Raises what draws settlers each day: the garrison's share of civilians and the manned wall. More settlers mean more tax, more workers and 20 score each.
 
 ## When
-- Whenever the daily intake is under 100 and the bot can afford one of the levers.
-- From the first days: the 20 founding footmen soon fall under a fifth of the civilians.
-- Always with beds to match. Growth without Hearthsteads is lost at dawn.
+- Only while the daily intake is under 100.
+- First when the guard is under 35% of civilians and the bot has a Drill Yard and can pay for a footman.
+- With no Drill Yard yet, only when the yard can be finished now. While saving for it, the wall waits.
+- Otherwise when the wall is damaged or worth raising.
 
 ## How
 1. Read the parts. Base 10. Garrison: +4 at 20% of civilians, +8 at 25%, +10 at 30%; sellswords count. Producers: +1 per level of the four, up to +40. Wall: +4 per level, scaled by integrity and by manning, up to +40. The total is capped at 100 and by free beds.
-2. No Drill Yard yet: save for it once the producers stand at level 2 (see the opening book).
-3. Train the garrison to 35% of civilians, which leaves room for a day's arrivals: `trainTroops {type: "footman", tier: "light", count}`. With nobody idle, take hands off the works: `recallWorkers {role, count}`.
-4. Mend the wall: `repairWalls`. A wall at half health draws half its settlers.
-5. Man the wall: one settler a day for every 50 troops, up to 4 per level.
-6. Raise the wall only when the present one is at least half manned: `build {id: "walls"}`.
-7. Raise producers, and beds for the new rate: `build {id: "hearthstead", count}`.
+2. The Drill Yard first. Once the four producers stand at level 2, buy the wood and stone it lacks (`marketBuy` or `blackMarketBuy`) if that costs at most 60% of the gold, priced at 20 a unit, and leaves the yard's gold and the reserve. Then `build {id: "drill_yard"}`.
+3. Train the garrison to 35% of civilians, which leaves room for a day's arrivals: `trainTroops {type: "footman", tier: "light", count}`. With too few idle, take hands off the works with `recallWorkers {role, count}`: scholars first, then the trade with most hands. Never farmers.
+4. Mend the wall: `repairWalls`.
+5. Raise the wall one level, `build {id: "walls"}`, if it is the first, or the present one is at least half manned (200 troops a level), and it leaves the savings.
+6. Producers and beds are raised by their own playbooks, not here.
 
 ## What goes wrong
 - Stone ahead of the garrison draws nobody. A level 6 wall needs 1,200 troops to count in full.

@@ -1,24 +1,22 @@
 # Fight the clan war
 
-Attacks members of a clan the bot's clan is at war with. A war is won by the first clan to kill 2,000 more enemy regulars in its own attacks than the other, so the aim is to kill their regulars while keeping the bot's own.
+Attacks members of a clan the bot's clan is at war with, or, when it will not attack, scouts them for the clan. A war is won by the first clan to kill 2,000 more enemy regulars in its own attacks, so the aim is to kill theirs while keeping the bot's own.
 
 ## When
-- When `clan.wars` lists a war that is `hot` and has no truce.
-- When the bot holds a revenge on an enemy member, or an enemy member will stand and fight.
-- Stop when the bot is at its limit of open revenges (see war posture).
-- An overwhelming raid is a bad trade here: the defender yields, nobody dies, nothing reaches the tally, and a revenge has been handed out.
+- When `clan.wars` lists a war and the era's opening peace is over.
+- Attack only when the bot is not standing down: fewer than 4 revenges open, and no stand-down or shelter posture.
+- With an LLM, the LLM names the target. On the rules alone the bot attacks only under a `press` posture, and only a member whose garrison label is None or Weak, in a war past its grace with no truce.
+- Otherwise scout: needs a Ranger's Lodge and scouts, and an enemy member not scouted in the last 6 hours.
 
 ## How
-1. Read `clan.wars[].members`. Drop anyone shielded or on vacation.
-2. Prefer targets on `revenges.held` and `clan.revengeBoard`. A revenge cannot be yielded to.
-3. For any other attack, scout `map_army`. The target fights only at 30 stamina or more and when not outweighed 1.4 to 1.
-4. Rest, fill the screen, and strike: `attack {targetId, mode}`.
-5. After each battle read the tally: `clan.wars[].kills` and `losses`.
+1. Pick a target from `clan.wars[].members`: reachable, not shielded, away, allied or under truce. Under `press`, the thinnest garrison first.
+2. Strike: `attack {targetId, mode}`. The mode is `raid` unless the plan calls for `siege` or `bombard`. This playbook does not rest first.
+3. If an order asked for the blow, mark it: `clanOrderAnswer {orderId, answer: "done"}`.
+4. With no blow to make, scout the enemy member scouted longest ago (lowest score on a tie): best mission the Lodge allows, `map_defences` first, then `clanShareReport {reportId, with: "clan"}`.
 
 ## What goes wrong
-- Only regulars killed in the bot's own attacks count. Kills made while defending count for nobody. Sellswords never count; recruits do.
+- An overwhelming raid is a bad trade: the defender yields, nobody dies, nothing reaches the tally, and a war revenge is handed out.
+- Only regulars killed in the bot's own attacks count. Sellswords never count.
 - A bombardment adds nothing to the tally.
-- Once grace is spent, both sides deal double damage and a win takes everything outside the stores. A battle kills about 2.5 times what it would in peace.
-- Every attack opens a revenge for an enemy whose clanmates will soften the bot first.
-- Losing costs each member 5% of their experience, a day of reparations and 48 hours of frozen victory clocks.
-
+- At most 2 war revenges may stand against the bot. An enemy who already holds one adds none.
+- Losing costs each member 5% of their experience, a day of reparations and 48 hours of frozen clocks.

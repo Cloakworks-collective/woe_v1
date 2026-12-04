@@ -128,6 +128,7 @@ export const CATALOG: CatalogEntry[] = [
     "targetId?": "empire id",
     "atTick?": "tick",
     "text?": "300 characters at most",
+    "forTicks?": "how long it stands; one day by default",
   }, "Any member. Three open requests at most."),
   e("clan-orders", "clanAskAnswer", { askId: "request id", "close?": "1 to close it" }),
 ];

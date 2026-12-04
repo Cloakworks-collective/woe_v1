@@ -583,7 +583,10 @@ function gunLineSafe(ctx: Ctx, targetId: string): boolean {
 
 /** Whom the rules would bombard: a ruler the bot has sworn to go after, or an enemy member in a war. */
 function bombardSubject(ctx: Ctx): string | undefined {
-  if (crewedTrebuchets(ctx) <= 0 || holdingShield(ctx) || standingDown(ctx) || !hasTurns(ctx)) return undefined;
+  // A bombardment opens a revenge like any attack, so on its own judgement the
+  // bot keeps every stand-down the raiding round keeps, four revenges included.
+  // Anger lifts the limit only for a direct order or a revenge (spec, Grudges).
+  if (crewedTrebuchets(ctx) <= 0 || raidingHalt(ctx) || !hasTurns(ctx)) return undefined;
   return shortlist(ctx, 10).find(
     (t) => (t.enemy || t.grudge > ctx.char.grudgeRetaliateAt) && mayProvoke(ctx, t.id) && gunLineSafe(ctx, t.id),
   )?.id;
@@ -629,6 +632,7 @@ async function runCampaign(ctx: Ctx, params: Record<string, unknown> | undefined
   if (holdingShield(ctx)) return NO;
   rememberReports(ctx);
   const asked = text(params?.targetId);
+  if (!(ctx.llmUp && asked) && raidingHalt(ctx)) return NO;
   let camp = campaign(ctx);
   if (asked && camp?.targetId !== asked) camp = { targetId: asked, stage: 0, startedTick: tick(ctx.b) };
   if (!camp) {
@@ -962,6 +966,7 @@ export const offence: Playbook[] = [
       if (holdingShield(ctx)) return NO;
       rememberReports(ctx);
       const asked = text(params?.targetId);
+      if (!(ctx.llmUp && asked) && raidingHalt(ctx)) return NO;
       const targetId = asked || bombardSubject(ctx);
       if (!targetId || outOfReach(ctx, targetId, "army") || !mayProvoke(ctx, targetId)) return NO;
       // On the rules alone the guns are not set up in front of a garrison that can ride them down.
@@ -974,7 +979,9 @@ export const offence: Playbook[] = [
 
   play(42, {
     want: (ctx) => {
-      if (holdingShield(ctx) || standingDown(ctx)) return 0;
+      // A campaign already under way stands down like any raid: every blow in
+      // it opens a revenge.
+      if (raidingHalt(ctx)) return 0;
       const camp = campaign(ctx);
       if (camp) return hasTurns(ctx) && mayProvoke(ctx, camp.targetId) && !outOfReach(ctx, camp.targetId, "army") ? 56 : 0;
       return campaignTarget(ctx) ? (ctx.llmUp ? 28 : 42) : 0;

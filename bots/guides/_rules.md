@@ -38,10 +38,12 @@
 - A tired army surrenders to everything else, so revenges are what kill regulars.
 
 ## Raiding limits
-- Every bot raids for its living. Its character sets the attacks it makes in a day: a goal and a ceiling. Past the ceiling every attack is refused.
+- Every bot raids for its living. Its character sets the attacks it makes in a day: a goal and a ceiling (friendly 5–6, neutral 6–10, angry 10–15). A held revenge is counted but never stopped by the ceiling.
 - A bot keeps to three victims and hits the same ones again. A ruler who already holds a revenge on it costs nothing new. It never holds more than four victims.
-- Four revenges open against the bot, and it is done for the time being: no attack and no rest. It waits while stamina returns by itself.
-- In a declared clan war at most two of those revenges may be held by enemy members.
+- At four revenges open against it, a bot waits: no attack, no rest. Stamina returns by itself.
+- In a declared clan war at most two of those revenges may be held by enemy members. An enemy who already holds one adds none.
+- A grudge past its retaliation mark sets the revenge limits aside for that one ruler. Never the victim cap or the day's ceiling.
+- Raiding stands down under the opening peace or your own shield, under a clan order to stand down or shelter, while your own side holds the victory clock, and when the age has a winner.
 - At most 50 spy turns a day go on scouting rulers for loot.
 
 ## Scouts and spies
@@ -49,6 +51,7 @@
 - Spies burn, steal and sabotage. Triple the minimum turns and none are caught. A caught spy names you.
 
 ## Clans
+- A bot never leads humans and never petitions. A free agent accepts the first invitation; a bot sworn to a bot clan accepts only that clan's.
 - The Clan Hall holds 4, 8, 12 or 16 members. The four works (Storage, Hall, Beacon, Wonder) are paid from Clan Storage first, then by whoever orders them.
 - You may withdraw three times what you gave, less a levy. A gift needs scores within 30% of each other and loses 50% with no Wonder.
 - A war is won by the first clan to kill 2,000 more enemy regulars in its own attacks. A defender's kills count for nobody. Losers pay 20% of income for a day and their clocks freeze 48 hours.
@@ -59,12 +62,12 @@
 - Score: civilians 20 each; your own spies and scouts 60; engineers 30; troops their power, hired at half; manned Tower Catapults and Springalds 1,000; a garrisoned wall 100 × level²; ranked research 1,000 a level. Gold, goods and the siege train score nothing.
 
 ## What you may never do
-- Let the people starve, or sell, give or rest away the food reserve.
-- Leave engineers without troops to guard them.
-- Waste your own regulars. Only a grudge past its retaliation mark loosens this, and only against that ruler.
-- Attack past the day's ceiling, take a fifth victim, or attack or rest with four revenges open against you.
-- Attack from under the opening peace or your own shield, under an order to stand down or shelter, or while your own side holds the victory clock.
-- Give away or deposit more than your daily caps, or dip below the food and gold reserves to do it.
-- Break a truce, or strike a clanmate, an ally, or a bot sworn to the same bot clan as you.
-- Lead humans, petition a clan, or refuse the first valid invitation (a bot sworn to a bot clan accepts only that clan's).
-- Post in the public channel, or write twice to someone who has not replied.
+Checked in code before every command.
+- Let the people starve: sell, give, deposit or rest away the food reserve (half a day of eating), or recall farmers the realm needs.
+- Discharge troops so that the engineers are left without enough to guard them.
+- Waste your own regulars. Only a grudge past its retaliation mark loosens this, against that ruler alone.
+- Attack past the day's ceiling (a held revenge excepted), take a fifth victim, attack with four revenges open against you, or attack a war enemy that would make a third war revenge. Never rest with four open.
+- Give away more than your daily cap (15%, 10% or 5% of a resource by character) or deposit more than 25%, or dip below the food reserve or the gold reserve (an hour of taxes) to do it.
+- Break a truce, or attack or spy on a clanmate, an ally, or a bot sworn to the same bot clan as you.
+- Declare war, kick a member, hand over the lead or end an alliance, unless you sit in a bot clan's leadership.
+- Post in the public channel, write twice to someone who has not replied or to a ruler you have blocked, send more than 3 letters or 2 clan lines a login, or pass 800 characters.

@@ -1,23 +1,22 @@
 # Clock mode
 
-How the bot plays while its own victory clock, or its clan's, is running. It logs in more often, spends by score, keeps the wall mended and the garrison full, and avoids anything that lowers score or invites an attack.
+How the bot plays while its own victory clock, or its clan's, is running. It keeps the wall mended and the garrison full, stays above the floor, spends almost everything on score, and does nothing that lowers score or invites an attack.
 
 ## When
-- While `clock.overlord.mine` or `clock.clan.mine` is true.
-- The mode is read from the briefing at each login. When the clock stops, the bot returns to normal play.
+- While `clock.overlord.mine` or `clock.clan.mine` is true, and the age has no winner. It comes before almost everything else.
+- The mode is read from the briefing at each login. When the clock stops, the bot returns to normal play. The scheduler gives it 10 to 12 logins a day meanwhile.
 
 ## How
-1. Log in 10 to 12 times a day, with shorter gaps and a shorter night.
-2. At each login check, in order: food, `repairWalls`, the regulars floor (2,400 alone, the bot's share of 25,000 in a clan), the garrison line, the screen at its cap, beds, banking.
-3. Spend by score. Work out what each purchase adds to rank before buying it, and take the cheapest (see the ranking push).
-4. Hold what already scores: no discharges, no selling Tower Catapults, no switching research in the middle of a level.
-5. Do not attack. Every attack hands out a revenge, and a revenge kills regulars and drives off 4–8% of civilians.
-6. Do not rest by reflex. A tired garrison yields without deaths to everything but a revenge.
-7. Guard the works: `setScoutOrder {order: "works"}`, Battlements stocked. In a clan, deposit for Wonder repairs and answer orders at once.
+In this order, at every login:
+1. Mend the wall: `repairWalls`.
+2. Fill the garrison: light footmen up to the garrison line (20% of civilians), then light sellswords to the cap in every arm, keeping 6 turns of tax income in the purse.
+3. On the solo clock only: train regulars toward 2,520 (the 2,400 floor plus 5%), at most 200 a login, in the arm and tier that buys score cheapest.
+4. Buy score, best points per gold first (see the ranking push): up to 90% of the purse's worth and 20 purchases.
+5. Shelter everything loose: `bank {amount}` and `bankRes {what, amount}`.
 
 ## What goes wrong
+- Do not attack, spy or sell. Each would lower score or hand somebody a revenge, and a revenge kills regulars and drives off civilians.
+- Do not rest by reflex. A tired garrison yields without deaths to everything but a revenge.
+- Hold what already scores: no discharges, no selling Tower Catapults, no switching research in the middle of a level.
 - The 12-hour streak restarts if first place is lost for a moment, or if regulars fall under the floor.
-- Gold saved scores nothing. A chest held through the clock is rank not bought.
-- Scattering at dawn and wall damage are the two fastest ways to lose score.
-- A lost clan war freezes the clan's clocks for 48 hours.
-
+- On the clan clock the 25,000 floor is shared. Clock mode does not train toward it; the clan crown does, but only before the clock starts.

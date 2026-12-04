@@ -17,6 +17,7 @@
 //   A CLAN REVENGE     A `strike` order whose `what` is "clan-revenge" names
 //                      the member who delivers one of the clan's revenges.
 
+import { raidingHalt } from "./offence";
 import { AID_SCORE_BAND, CHURN, CLAN_WORK_MAX, CLAN_WORKS, SPYING, WAR, covertOp, type ClanWork } from "../../lib/constants";
 import {
   bankGold,
@@ -308,7 +309,11 @@ export async function obeyDeposit(ctx: Ctx, o: Order): Promise<string | null> {
     ...Object.fromEntries(Object.entries(given).filter(([id]) => live.has(id))),
     [o.id]: before + n,
   });
-  await answer(ctx, o, before + n >= o.amount ? "done" : "accepted");
+  // A deposit that cannot be made at all (no Storage yet, or Storage full) is
+  // declined, so the leader knows; one only slowed by the daily cap stays
+  // accepted and is paid over the next logins.
+  const blocked = c.works.storage.level < 1 || c.storage[o.what].held >= c.storage[o.what].cap;
+  await answer(ctx, o, before + n >= o.amount ? "done" : blocked && n === 0 ? "declined" : "accepted");
   return n > 0 ? `deposited ${n} ${o.what} as ordered` : null;
 }
 
@@ -713,7 +718,9 @@ export const clanMember = [
   play(58, {
     want: (ctx) => {
       if (!atWar(ctx.b) || inPeace(ctx.b)) return 0;
-      if (!standingDown(ctx) && (ctx.llmUp || pressTarget(ctx))) return 55;
+      // A war blow opens a revenge like any raid, so it keeps the raiding
+      // round's stand-downs: the shield, four revenges, our own clock.
+      if (!raidingHalt(ctx) && (ctx.llmUp || pressTarget(ctx))) return 55;
       // Otherwise the rules only scout.
       return canScout(ctx) && toScout(ctx).length > 0 ? 35 : 0;
     },
@@ -721,7 +728,8 @@ export const clanMember = [
       // An LLM names the target. On the rules alone the bot attacks only under
       // a "press" order, and then only a garrison too thin to cost it regulars.
       const targetId = ctx.llmUp ? text(params?.targetId) || (pressing(ctx) ? pressTarget(ctx)?.id : undefined) : pressTarget(ctx)?.id;
-      if (targetId && !standingDown(ctx) && isEnemy(ctx.b, targetId) && reachable(ctx, targetId)) {
+      const ordered = ctx.llmUp && Boolean(text(params?.targetId));
+      if (targetId && !standingDown(ctx) && (ordered || !raidingHalt(ctx)) && isEnemy(ctx.b, targetId) && reachable(ctx, targetId)) {
         const mode = ["raid", "siege", "bombard"].includes(text(params?.mode)) ? text(params?.mode) : "raid";
         if (await ctx.act.ok("attack", { targetId, mode })) {
           const orderId = text(params?.orderId);

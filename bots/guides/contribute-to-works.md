@@ -1,23 +1,21 @@
 # Contribute to works
 
-Deposits loose goods and gold into Clan Storage, which pays for the clan's four works. It is the bot's ordinary share of the clan's building, kept within its daily cap.
+Deposits gold, wood, stone and ore into Clan Storage toward the next work the clan is saving for. It is the bot's ordinary share of the clan's building, kept within its daily cap.
 
 ## When
-- When the clan is saving for a work and Storage has room for the good.
-- When the bot holds more than its stores shelter: goods in Clan Storage cannot be raided.
-- It is a mistake to deposit what the bot's own next purchases need, or to treat Storage as a free vault. Getting goods back costs a levy.
+- When the clan has Storage at level 1 or more. Before that nothing can go in.
+- When the next work in the plan still lacks something Storage has room for, and the bot can put in at least 100 of it.
+- Not while the bot is short of gold for its own needs: a sellsword screen or a wall repair when revenges are open or a war is on, or beds for the dawn's settlers.
 
 ## How
-1. Read `clan.storage` (held and cap for each resource) and `clan.works` (level and next cost) to see what the next work lacks.
-2. Only loose goods can be deposited. Withdraw from the bot's own vault first if needed: `bankRes {what, amount: -n}`, `bank {amount: -n}`.
-3. Deposit: `clanDeposit {what: "gold" | "food" | "wood" | "stone" | "ore", amount}`.
-4. Stay within the caps: at most 25% of what the bot holds of a resource in a day, and never below the food reserve or the gold reserve.
-5. Track `clan.mine.withdrawable`: three times what the bot has given, less what it has taken, per resource.
+1. Find the next work. The plan runs Storage 1, Hall 2, Storage 3, Hall 3, Storage 4, Wonder 1, Beacon 1, Storage 6, Hall 4, Storage 7, Wonder 2, Beacon 2, Storage 10, Wonder 3, Beacon 3. Storage goes first whenever the pool could not hold the next price.
+2. For each of gold, wood, stone and ore: what that work costs, less what Storage holds (`clan.storage`).
+3. Deposit the smallest of: what is lacking, the bot's daily cap, and the room left in Storage. Skip anything under 100.
+4. Only loose goods can be deposited. Take them out of the vault first: `bankRes {what, amount: -n}`, `bank {amount: -n}`.
+5. Deposit: `clanDeposit {what, amount}`. Measure again after each one.
 
 ## What goes wrong
-- Storage holds 250,000 of each resource per level (double from level 6) and twice that in gold. A full or cracked Storage refuses deposits.
-- A withdrawal burns 20%, less 2% a Wonder level.
-- Leaving the clan forfeits every deposit.
-- Works are paid from Storage first and then from the purse of whoever orders them. Thin deposits push the bill onto one officer.
-- Food deposited is food not eaten. The reserve comes first.
-
+- The daily cap is 25% of what the bot held of a resource at the day's start, and never below the gold reserve.
+- Storage holds 250,000 of each good per level (double from level 6) and twice that in gold. A full or cracked Storage refuses deposits.
+- A withdrawal burns 20%, less 2% a Wonder level. `clan.mine.withdrawable` shows what may be drawn back: three times what was given, less what was taken.
+- Works are paid from Storage first, then from the purse of whoever orders them. Thin deposits push the bill onto one officer.

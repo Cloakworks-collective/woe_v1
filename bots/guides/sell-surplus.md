@@ -1,22 +1,23 @@
 # Sell surplus
 
-Posts caravans of goods the bot does not need on the Bazaar, priced to sell, and never recalls them. It also raises the Market Square and seats merchants so that caravans are bigger and arrive sooner.
+Posts caravans of goods the bot does not need on the Bazaar, priced to sell, and never recalls them. It also founds the Market Square and seats merchants so caravans can ride.
 
 ## When
-- When a good piles up beyond what the next purchases need. Nothing beyond what its store shelters counts as needed.
-- When gold is the bottleneck and goods are not.
-- It is a mistake to sell food below the reserve, ore before a muster, or anything a planned operation or clan work will need.
+- When some good has a surplus of at least 200. Never while the bot's side holds the victory clock: goods are worth more as score. Never once the age has a winner.
+- Surplus is what is left after keeping back:
+  - food: 2 days of eating, and at least twice the granary reserve;
+  - wood, stone, ore: 3 levels of the next producer or a day's own output, whichever is more, but no more than the store shelters; plus the wall's mending, the war chest and the first Drill Yard.
 
 ## How
-1. Build the market and seat merchants: `build {id: "market_square"}`, `assignWorkers {role: "merchants", count}`. Each merchant runs one caravan at a time.
-2. A caravan carries 10,000 × Market Square level of one good. It takes 66 − 6 × level turns to arrive (60 at level 1, 6 at level 10) and cannot be bought until it does.
-3. Post: `marketPost {resource, amount, price}`. The price is a whole number of gold per unit from 2 to 19.
-4. Price to sell. Read `market.board` and ask the current price or one below. Buyers are filled from the cheapest ask upward.
-5. Gold arrives as the goods sell. A fee of 20% of each sale is burned; the Merchants' Charter cuts it by 4 points a level.
-6. Leave the caravan out until it sells.
+1. No Market Square: `build {id: "market_square"}`, but only when the bot could pay 3 times its cost and still keep its savings.
+2. Seat merchants as needed, up to 4: `assignWorkers {role: "merchants", count: 1}`, only from idle peasants the garrison line does not need. Each merchant runs one caravan.
+3. Largest surplus first. Each caravan carries up to 10,000 × Market Square level.
+4. Post: `marketPost {resource, amount, price}`. Ask 1 gold under the cheapest caravan on `market.board`, never under 3. With nothing listed, ask 6.
+5. Take the goods out of the vault first: `bankRes {what, amount: -n}`.
+6. If more is left than the wagons can carry, raise the Market Square, again only at 3 times its cost in hand.
+7. Leave the caravan out until it sells.
 
 ## What goes wrong
 - Recalling with `marketCancel {orderId}` loses half the remaining load. A bot does not recall.
-- Prices can move during the journey, and a caravan posted too high sits unsold with its merchant busy.
-- Even 19 gold a unit is below what the Black Market charges, so goods the bot will need again cost more to buy back.
-
+- A fee of 20% of each sale is burned; the Merchants' Charter cuts it by 4 points a level.
+- A caravan takes 66 − 6 × level turns to arrive and cannot be bought until then. Prices can move on the way.

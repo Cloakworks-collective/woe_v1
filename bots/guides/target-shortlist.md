@@ -1,23 +1,19 @@
 # Target shortlist
 
-Builds the list of rulers worth striking, from the public ladder. It removes everyone who cannot be attacked or would be a bad trade, so that scouts and turns are spent only on real candidates.
+Builds the list of rulers worth striking from the public ladder, so that scouts and turns go only on real candidates.
 
 ## When
-- Before the bot takes a new victim, and before any bombardment or experience hunt.
-- At the start of a clan war, restricted to the enemy clan's members.
-- It is wasted while the bot keeps its shield or has four revenges open against it.
+- When the saved list is older than about 12 hours. It feeds new victims, bombardments and experience hunts.
+- Never under the era peace. Not while the bot keeps its own shield, unless its clan is at war.
 
 ## How
-1. Start from `ladder` in the briefing. Drop the bot itself, clanmates, allies' members, anyone its clan has a truce with, and any bot with the same `spokenFor` as its own.
-2. Drop rulers with `shielded` or `onVacation` true. Drop everyone while the era peace runs.
-3. Keep the rulers 1 to 20 ranks below the bot. Rank is the measure of strength.
-4. Drop anyone whose `lastAttackedTick` is within the last 20 turns: they are looted already.
-5. Drop anyone whose `troops` label is two bands above the bot's own (None, Weak, Moderate, Strong, Heavy), and any realm under a quarter of the bot's population.
-6. If nobody below is left, look 1 to 5 ranks above. Above 1.75 times the bot's score the captains refuse.
-7. Add those the bot has cause against wherever they rank: its victims, enemy members in a war, rulers it holds a revenge on (`iHoldRevenge`), and grudges.
-8. Prefer the weaker army label, then the larger population.
+1. Start from `ladder`. Drop the bot itself, clanmates, allies' members, anyone under a truce with its clan, any bot with the same `spokenFor`, and rulers `shielded` or `onVacation`.
+2. Drop anyone at 1.75 times the bot's score or more: the captains refuse. A ruler it holds a revenge on (`iHoldRevenge`) stays, wherever they rank.
+3. Keep only rulers the bot has cause against, plus new candidates. Cause is: an enemy member in a clan war, a held revenge, a victim it already lives off, or a grudge past its help mark (10 attacks for a neutral bot).
+4. New candidates come from 1 to 20 ranks below. Skip its victims, a victim it dropped, anyone struck in the last 20 turns, any army label two bands above its own, and any realm under a quarter of its population. Only if nobody below is left, look 1 to 5 ranks above. Among candidates, the weaker label comes first, then the larger population.
+5. Rank the list. An enemy member weighs most, then a held revenge, then a grudge past the retaliation mark, then a victim, then a lesser grudge. A weaker army label and a better candidate place add a little.
+6. Keep the best 6.
 
 ## What goes wrong
 - The ladder shows a rank and a label, no numbers. Scout before the first blow.
 - A victim the bot dropped stays off the list until its revenge has lapsed.
-

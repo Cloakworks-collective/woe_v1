@@ -1,22 +1,22 @@
 # Garrison standing orders
 
-Sets, ahead of time, how the garrison fights when attacked: whether it sallies, what a sally goes for, where the Tower Catapults aim and which parapet jobs are manned first. Orders apply to every battle until changed, and they are set from what attackers have been bringing.
+Sets, ahead of time, how the garrison fights when attacked: whether it sallies, what a sally goes for, where the Tower Catapults aim and which parapet jobs come first. Orders stand until changed, and are set from the attacks since the last login.
 
 ## When
-- After reading battle reports that show what besiegers bring. A castle lost with the wall unhurt came over the top.
-- When the bot's own posture changes: hiding, or standing to fight.
-- Before logging out in a war. Nobody can change orders while the blow lands.
+- With a wall, whenever the orders below differ from those standing. Wanted more once the peace is over, most within 5 days of a siege.
 
 ## How
-1. The sortie: `setSortie {enabled: true | false}`. The garrison rides out only if its footmen and cavalry outweigh the attacker's by 1.5 to 1, stamina is 70 or more, and hired foot and horse are at 70% of their cap. Turn it off when hiding or when regulars must not be risked.
-2. The sally's target: `setSallyOrder {order: "both" | "engines" | "archers"}`. Use `engines` against a bombardment.
-3. The Tower Catapults: `setCatapultOrder {order: "duel" | "troops" | "wall"}`. These lean the fire 70% onto trebuchets, ballistae or siege towers in turn. `duel` against bombardment, `troops` against ballistae, `wall` against towers.
-4. Fire Pots: `setFirePotOrder {order: "siege_towers,rams"}` or the reverse; `setFirePotsHeld {held: true}` throws none.
-5. The parapet: `setParapetOrder {order: "fire_pots,boiling_oil,forkpoles,rocks"}`. Against an escalade: `"forkpoles,rocks,fire_pots,boiling_oil"`.
+1. Sortie: `setSortie {enabled}`. Off while the army is staying tired. Otherwise on if a ruler who bombarded the bot has a thin guard (ladder label None or Weak), or cavalry are 25% of the regulars or more; else off.
+2. After a bombardment: `setSallyOrder {order: "engines"}` and `setCatapultOrder {order: "duel"}`.
+3. Else, after an assault that killed regulars: `setCatapultOrder {order: "troops"}`.
+4. An assault that hurt the wall brought rams: `setFirePotOrder {order: "rams,siege_towers"}`.
+5. Else, a castle attack won without touching the wall came over the top: `setParapetOrder {order: "forkpoles,rocks,fire_pots,boiling_oil"}`.
+6. A plan may set any of these, or `setFirePotsHeld {held}`, instead.
+7. Know the gates: the garrison rides out only if its foot and horse outweigh the attacker's 1.5 to 1, stamina is 70 or more, and hired foot and horse are at 70% of their cap. `duel`, `troops` and `wall` lean catapult fire 70% onto trebuchets, ballistae or siege towers.
 
 ## What goes wrong
 - A list must name every entry, comma-separated. Anything else restores the default.
 - A sally fights the cavalry and footmen steps again, and both sides bleed. Its blows land at double, and regulars die in it.
 - A revenge is never met with a sortie, whatever the order says.
+- The battle report does not say which engines came, only what the attack cost. Read it for that.
 - An enemy scout's Map Standing Orders mission reads all of this.
-

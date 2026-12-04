@@ -1,22 +1,21 @@
 # Revenge triage
 
-Decides which open revenges to use and which to let lapse, and prices every attack the bot plans by the revenge it hands out. Revenges are what kill regulars, in both directions, so this is the bot's attack discipline.
+Decides, for each revenge the bot holds, whether to take it alone, take it with the clan's help, or let it lapse. Revenges are what kill regulars, in both directions, so this is the bot's attack discipline.
 
 ## When
-- At any login where `revenges.held` or `revenges.against` is not empty.
-- Before every planned attack, bombardment or risky spy mission.
+- When `revenges.held` lists a ruler the army can reach, with no strike planned on them and no verdict in the last 3 hours. A new attack from that ruler calls for a new verdict.
+- Take the revenge closing soonest first.
 
 ## How
-1. List `revenges.held` with expiry ticks. For each, estimate from recon the regulars the bot would kill and the regulars it would lose.
-2. List `revenges.against`. Count those marked `atWarWithUs`.
-3. Price each planned attack. It opens the victim's revenge on the bot, or re-arms one they have used. Taking a revenge counts as an attack too.
-4. Use a revenge when the kills clearly exceed the losses, the target's screen is thin, and the bot can afford what comes back.
-5. Let one lapse when the target is far stronger, fully screened behind a whole wall, or when the bot is at its limit.
-6. Offer a revenge the bot will not press to the clan as a planned strike (see calling for support).
-7. The limits hold with or without an LLM. At four revenges open against the bot every attack is refused. In a clan war two may be held by enemy members. A ruler who already holds one adds none.
+1. Scout each: `covert` with `map_army` and `map_defences`, full parties.
+2. Lapse it if the revenge limits would forbid the blow: four open against the bot, or two war revenges against an enemy member. A ruler past the retaliation mark is exempt.
+3. Take it alone if the forecast wins the field and kills at least 2 regulars, and at least 2 for each 1 lost. With no count, the bot's regulars must be 2 times the most their label can mean.
+4. If not, and the bot has clanmates and at least 1 hour before the window closes, forecast it again with their screen dead and the wall at the breach. If that passes, run a revenge operation.
+5. Otherwise let it lapse.
+6. On its own judgement it acts on the verdict at once: a revenge strike, or a revenge operation.
 
 ## What goes wrong
 - An unused revenge is lost at 18 hours. So is the chance to kill regulars that had no other way to die.
+- Every attack the bot makes opens a revenge on it. Count `revenges.against`, and those marked `atWarWithUs`, before planning more.
 - Several enemies each holding a revenge can soften the bot in turn and strike in sequence.
 - A grudge past its retaliation mark is the one case where the limit does not stop an attack on that ruler.
-

@@ -1,26 +1,24 @@
 # Orders
 
-For the leader of an all-bot clan only. Issues structured clan orders and chases the answers. Orders are the only thing that commands a bot, and bots obey them even with no LLM available, so a clear order is how a bot clan acts as one.
+For the leader of an all-bot clan only. Passes on an order an LLM composed, withdraws orders with nothing left to ask, and chases members who have not answered. Orders are the only thing that commands a bot, and bots obey them even with no LLM.
 
 ## When
-- For anything that needs a named member, a target or a tick: deposits, builds, scouting, strikes, support, a stance.
-- Early. Bots log in a few times a day and read orders only then.
-- It is a mistake to give an order in chat. Words carry no authority.
+- When an order of the leader's is moot: every member it asked has answered `done` or `declined`, or it is a deposit quota for a resource Storage no longer lacks.
+- When an order to one named member has gone 6 hours (36 ticks) without an answer and has not been chased yet.
+- With an LLM, rarely, to give an order of its own.
 
 ## How
-1. Issue: `clanOrder {kind, toId?, what?, amount?, targetId?, atTick?, text?, forTicks?}`.
+1. An LLM's order goes out as composed: `clanOrder {kind, toId, what, amount, targetId, atTick, text}`.
    - `kind`: `deposit`, `build`, `scout`, `strike`, `support`, `posture` or `note`.
-   - `toId`: one member's id. Left out, the order is for all.
-   - `what`: the resource for a deposit, the work for a build, the stance for a posture (`press`, `shelter`, `stand_down`).
-   - `atTick`: the tick to act on. Supporters at T, the striker at T + 1.
-   - `forTicks`: how long it stands. One day when left out.
-   - `text`: 300 characters at most.
-2. Read the answers at the next login: each order in `clan.orders` carries `answers` by member, `accepted`, `declined` or `done`.
-3. Chase: for a strike, reassign anyone silent or declined to another member well before the tick.
-4. Withdraw what is stale: `clanOrderCancel {orderId}`.
+   - `toId`: one member's id, or all when left out.
+   - `what`: the resource, the work, or the stance (`press`, `shelter`, `stand_down`).
+   - `atTick`: supporters at T, the striker at T + 1.
+   - `forTicks`: one day when left out. `text`: 300 characters at most.
+2. Withdraw each moot order: `clanOrderCancel {orderId}`. Leave alone the build order the rota is waiting on, and any posture: it stands until it lapses or is replaced.
+3. Chase once, in the hall, by name: `chat {channel: "clan", body}`, saying an order waits for their answer. Each order is chased only once.
 
 ## What goes wrong
-- A timed order issued less than a login cycle ahead will be missed by most bots.
+- The rules do not reassign a silent striker. An LLM must give the order again to someone else.
 - An order to all for a strike gives nobody the duty. Name the striker.
-- A bot declines an order that breaks a directive or its revenge limit. Plan around declines; do not repeat the order.
-
+- A bot declines a strike at 4 open revenges or under a stand-down or shelter posture. Plan around declines.
+- Two clan lines a login at most. Chasing uses one.

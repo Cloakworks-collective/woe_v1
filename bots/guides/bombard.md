@@ -1,23 +1,23 @@
 # Bombard
 
-Trebuchets shell a realm from a distance: first the Tower Catapults, then the wall down to the breach, then the town. It takes no loot and costs no stamina. It prepares what follows, and it opens a revenge against the bomber like any attack.
+Trebuchets shell a realm from a distance: first the Tower Catapults, then the wall down to the breach, then the town. It takes no loot and costs no stamina. It opens a revenge against the bomber like any attack.
 
 ## When
-- Before a castle attack or a clanmate's revenge, to break the wall and the Tower Catapults.
-- Before a raid, to crack the stores so goods spill outside.
-- It is a mistake without an army standing guard, or when the revenge it costs is one too many.
+- Only with trebuchets the bot can crew, action turns in hand, no shield, and no order to stand down.
+- On the bot's own judgement, only against an enemy member in a clan war, or a ruler whose grudge has passed the retaliation mark, taken from the shortlist.
+- Only when the gun line is safe: a fresh `map_army` shows their stamina under 70, or `map_orders` shows they do not sally, or the bot's regulars are 1.5 times their regulars and sellswords together.
+- Never when the revenge limits forbid an attack on that ruler.
 
 ## How
-1. Needs: an Engine Yard at 9, trebuchets, 5 engineers a trebuchet, and at least 10 troops per engineer.
-2. Scout: `map_defences`, `map_army`.
-3. Set the list: `setBombardOrder {order: "counter_engine,wall,springalds,hoardings"}`. Each target is shot until wrecked, then fire moves on. The wall is shot only down to 50%, and everything left burns the town, so anything listed after the wall is never shot.
-4. Set the aim: `setTownAim {aim: "stores" | "producers" | "random"}`.
-5. Set the archers for a sally: `setArcherOrder {order: "stand" | "fallback"}`.
-6. Fire: `attack {targetId, mode: "bombard"}`. 10 action turns. Repeat while turns and the plan allow.
+1. Needs: an Engine Yard at 9, trebuchets, 5 engineers a trebuchet, and 10 troops per engineer.
+2. Scout: `map_army`, `map_defences`, `map_orders`.
+3. Set the list from the report: `setBombardOrder {order}`. Tower Catapults first if they have any, then the wall, then the other Battlements they hold, then what they lack. Everything after the wall is never shot: once the wall is at 50% the fire burns the town.
+4. Set the aim: `setTownAim {aim: "stores"}`, unless a plan wants `"producers"` or `"random"`.
+5. Archers: `setArcherOrder {order: "fallback"}` only if they sally and outnumber the guard; otherwise `"stand"`.
+6. Fire: `attack {targetId, mode: "bombard"}`. 10 action turns.
 
 ## What goes wrong
 - Tower Catapults shoot first, and the trebuchets answer only with what still stands. An even duel goes to the defender.
-- The garrison may sally at the gun line if it is rested, screened and outweighs the guard by 1.5 to 1. That is the only way troops die here.
+- A sally at the gun line is the only way troops die here.
 - Accuracy is low without Siegecraft: 30% at walls, 20% at buildings and the Battlements.
 - A bombardment kills no regulars and adds nothing to a war tally.
-

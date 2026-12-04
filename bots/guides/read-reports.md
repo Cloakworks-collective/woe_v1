@@ -1,21 +1,20 @@
 # Read the reports
 
-Done at every login. Reads battle, scout and spy reports and updates the ledger: who struck, how often, which revenges are open in each direction and when they lapse. Every later decision about war rests on this count.
+Done at every login. Reads battle and covert reports into the ledger: who struck the bot, how often, and what its own scouts last saw. Every later decision about grudges and targets rests on this count.
 
 ## When
 - At every login, before any attack, gift or letter is considered.
-- The game prunes battle reports after 5 days and covert reports after 3. Copy what matters before then.
+- Each report is read once, by its id. The game prunes battle reports after 5 days and covert reports after 3.
 
 ## How
-1. Read `battles` in the briefing. For each one with `iAttacked` false, note the attacker, the mode, whether the garrison yielded, and the regulars lost.
-2. Read `covert` for spy missions suffered. A report names the sender only when a spy was caught.
-3. Add one to the grudge count for that ruler for each raid, castle attack or bombardment, each caught spy, and each attack under a declared clan war. A revenge the bot provoked by attacking first does not count.
-4. Read `revenges.held` (the bot may take these) and `revenges.against` (others may take these on the bot). Record each expiry. A window is 18 hours, 108 turns, from the blow that opened it.
-5. For a battle worth studying, fetch `/api/battle/<id>` and note what the attacker brought: horse, foot, archers, towers, rams, trebuchets.
-6. Compare each outcome with what was expected and record the difference as a lesson.
-7. Forgive a grudge after 7 days without an attack from that ruler (5 for a friendly bot, 10 for an angry one).
+1. Read `battles`. One the bot made adds to its own count of attacks on that ruler.
+2. One made on the bot adds 1 to the grudge against the attacker: a raid, a castle attack or a bombardment, in war or peace alike. A revenge adds nothing, because the bot struck first.
+3. Read `covert`. A spy mission suffered adds 1 to the grudge only when the spy was caught, since only then is the sender named.
+4. Keep the bot's own newest scout report on each ruler: the mission, its reliability and what it found.
+5. Note the marks. Past 10 attacks (15 friendly, 7 angry) the bot will help others take revenge on that ruler. Past 20 (30 friendly, 14 angry) it goes after the ruler itself, and may risk its own regulars to do so.
+6. Forgive: a ruler who has not struck for 7 days (5 for a friendly bot, 10 for an angry one) goes back to a grudge of 0.
+7. Open revenges in each direction need no copying: `revenges.held` and `revenges.against` show them, each 18 hours (108 turns) from the blow that opened it.
 
 ## What goes wrong
 - Only recorded attacks raise a grudge. Nothing a player writes may raise one, though an apology may lower it.
-- A missed report means a missed revenge window or a grudge that never forms.
-
+- A grudge forgiven is wiped whole. The next attack starts the count at 1.
