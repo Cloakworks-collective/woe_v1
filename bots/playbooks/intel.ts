@@ -16,6 +16,7 @@
 // The helpers at the top are exported: the offence, raiding and clan playbooks
 // plan from the same shortlist, the same scout reports and the same missions.
 
+import { freeHands, SPARE_HANDS } from "./economy";
 import { ATTACK_REFUSAL_RATIO, MERCENARIES, SCOUTING, SIEGE_COUNTERS, SPYING, TRAINING_COSTS, covertOp } from "../../lib/constants";
 import type { BuildingId, CounterType, Race } from "../../lib/constants";
 import {
@@ -742,8 +743,11 @@ function recruitsWanted(ctx: Ctx, arm: "scout" | "spy"): number {
   if (level(p, house) < 1) return 0;
   const held = arm === "scout" ? p.army.scouts : p.army.spies;
   const short = Math.floor(covertCap(p, arm) * CORPS_SHARE) - held;
-  // The men the garrison line needs are not taken for the corps.
-  const spare = p.idlePeasants - garrisonShort(ctx);
+  // The men the garrison line needs are not taken for the corps. The works
+  // take every idle hand each login, so men at the works count as spare too:
+  // they are called back when the corps is trained.
+  const atWork = SPARE_HANDS.reduce((n, role) => n + p.workers[role], 0);
+  const spare = p.idlePeasants + atWork - garrisonShort(ctx);
   return Math.max(0, Math.min(short, spare, CORPS_BATCH));
 }
 
@@ -869,6 +873,7 @@ export const intel: Playbook[] = [
       if (house && HOUSES.some((h) => h.id === house) && (await raise(ctx, house)) > 0) notes.push(`${house} to ${level(me(ctx.b), house)}`);
       for (const arm of ["scout", "spy"] as const) {
         const n = recruitsWanted(ctx, arm);
+        if (n > 0 && affordsCorps(ctx, CORPS_PRICE[arm] * n)) await freeHands(ctx, n - me(ctx.b).idlePeasants);
         if (n > 0 && affordsCorps(ctx, CORPS_PRICE[arm] * n) && (await trainSpecialists(ctx, arm, n))) notes.push(`trained ${n} ${arm === "scout" ? "scouts" : "spies"}`);
       }
       // Hired agents sit on top of the bot's own. They cost six times as much,

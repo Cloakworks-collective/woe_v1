@@ -402,10 +402,10 @@ export function garrisonGap(ctx: Ctx): number {
 }
 
 /** Trades hands are taken from for the garrison, least missed first. Never the farms. */
-const SPARE_HANDS = ["researchers", "lumberjacks", "quarrymen", "miners"] as const;
+export const SPARE_HANDS = ["researchers", "lumberjacks", "quarrymen", "miners"] as const;
 
 /** Call up to `n` workers back from the works, so they can be trained. Returns how many came. */
-async function freeHands(ctx: Ctx, n: number): Promise<number> {
+export async function freeHands(ctx: Ctx, n: number): Promise<number> {
   let left = Math.floor(n);
   let freed = 0;
   // Scholars first, then whichever trade has the most hands.
