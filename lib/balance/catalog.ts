@@ -513,8 +513,8 @@ export const SCALARS: ScalarMeta[] = rebuiltOnRules(() => ([
   // Victory
   { key: "CUMULATIVE_HOURS", label: "Crown hold — cumulative", unit: "hours", group: "Victory", value: C.HOLD_CLOCKS.CUMULATIVE_HOURS, min: 1, step: 1, desc: "Total hours at #1 (need not be consecutive) required to win the age as Grand Overlord." },
   { key: "STREAK_HOURS", label: "Crown hold — unbroken streak", unit: "hours", group: "Victory", value: C.HOLD_CLOCKS.STREAK_HOURS, min: 1, step: 1, desc: "Consecutive hours you must hold #1 without being knocked off — the harder half of the crown condition." },
-  { key: "FLOOR_OVERLORD", label: "Overlord army floor", unit: "regulars", group: "Victory", value: C.ARMY_FLOORS.INDIVIDUAL, min: 0, step: 100, desc: "Regular footmen, archers and cavalry needed before a lone empire's victory clock will tick. Regulars only — no mercenaries (gold should not buy a throne) and no engineers. The individual clock also requires having NEVER joined a clan this age." },
-  { key: "FLOOR_CLAN", label: "Clan army floor", unit: "regulars", group: "Victory", value: C.ARMY_FLOORS.CLAN, min: 0, step: 1000, desc: "Regulars summed across every member before a clan's victory clock will tick." },
+  { key: "FLOOR_OVERLORD", label: "Overlord population floor", unit: "people", group: "Victory", value: C.ARMY_FLOORS.INDIVIDUAL, min: 0, step: 100, desc: "People needed before a lone empire's victory clock will tick: everyone of its own — peasants, workers, troops, engineers, spies and scouts. Hired mercenaries never count (gold should not buy a throne). The individual clock also requires having NEVER joined a clan this age." },
+  { key: "FLOOR_CLAN", label: "Clan population floor", unit: "people", group: "Victory", value: C.ARMY_FLOORS.CLAN, min: 0, step: 1000, desc: "People summed across every member (hired mercenaries never count) before a clan's victory clock will tick." },
 ]));
 
 // ── Read-only reference tables (shown on both pages; not inline-editable v1) ──

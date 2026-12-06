@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { ARMY_FLOORS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "../constants";
-import { newClan, newEmpire } from "../engine";
+import { newClan, newEmpire, victoryHeadcount } from "../engine";
 import { seedWorld, updateCrown } from "./world";
 import type { World } from "./store";
 
-// The clan clock has TWO gates. The army floor proves the banner can fight;
-// the Wonder proves it can build — and it is the most expensive thing in the
-// game, gated behind Clan Storage 10, so it cannot be rushed in an afternoon.
-function worldWithClan(regulars: number, wonderLevel: number): World {
+// The clan clock has TWO gates. The population floor (everyone of its own,
+// hired hands left out) proves the banner holds a realm; the Wonder proves it
+// can build — the most expensive thing in the game, gated behind Clan Storage
+// 10, so it cannot be rushed in an afternoon.
+function worldWithClan(people: number, wonderLevel: number): World {
   const w = seedWorld();
   const leader = newEmpire({ id: "L", name: "Leader", race: "human" });
-  leader.army.footmen = { light: regulars, medium: 0, heavy: 0 };
-  leader.idlePeasants = 50_000; // top the ladder outright
+  leader.army.footmen = { light: 0, medium: 0, heavy: 0 };
+  leader.idlePeasants = 0;
+  leader.idlePeasants = Math.max(0, people - victoryHeadcount(leader));
   const clan = newClan("c1", "The Banner", leader);
   clan.buildings.wonderLevel = wonderLevel;
   leader.clanId = clan.id;
@@ -57,8 +59,17 @@ describe("the clan victory clock", () => {
     expect(w.meta.clanClocksMs.c1).toBe(2_000);
   });
 
-  it("still needs the army — a Wonder alone is not enough", () => {
-    const w = worldWithClan(10, WONDER_MAX_LEVEL);
+  it("still needs the people — a Wonder alone is not enough", () => {
+    const w = worldWithClan(ARMY_FLOORS.CLAN - 1, WONDER_MAX_LEVEL);
     expect(accruing(w)).toBeNull();
+  });
+
+  it("counts every one of its own, but not hired hands", () => {
+    const w = worldWithClan(ARMY_FLOORS.CLAN - 100, WONDER_MAX_LEVEL);
+    w.players.L.army.mercenaries.footmen = { light: 5_000, medium: 0, heavy: 0 }; // sellswords: not its people
+    expect(accruing(w)).toBeNull();
+    w.players.L.army.spies += 50; // its own spies and scouts count
+    w.players.L.army.scouts += 50;
+    expect(accruing(w)).toBe("c1");
   });
 });

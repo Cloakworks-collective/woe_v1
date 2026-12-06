@@ -211,7 +211,7 @@ export const RULE_NOTES: Record<string, string> = {
   "AID_SCORE_BAND": "DIRECT AID between clanmates — the two rules that stop it being a funnel. The abuse both exist to kill is the same one: a second account founded for no reason but to feed a first. Each closes a different half of it.",
   "AID_SEED_ALLOWANCE": "The seed the two-way cap needs to be usable at all.",
   "ARCHER_ORDERS": "The BESIEGER's answer to a sally: what the archers do when riders break through to the engines. Standing, they share the blow with the engineers and so shield them.",
-  "ARMY_FLOORS": "ARMY FLOORS to be eligible for a victory clock — REGULARS ONLY. Regulars, not population and not mercenaries.",
+  "ARMY_FLOORS": "The floors to be eligible for a victory clock, counted in PEOPLE: everyone of your own (civilians, troops, engineers, spies, scouts). Hired mercenaries never count. INDIVIDUAL is one empire's; CLAN is summed across its members.",
   "ATTACK_REFUSAL_RATIO": "Attacking is refused outright above this score ratio — it is what stops small accounts harassing large ones. Applies to bombard too (engineers count toward ranking, so a siege specialist is not locked out of their own strategy).",
   "BATTLE_REPORT_DAYS": "How many game days the FULL report of a battle can be opened for. After that only its one-line entry in the chronicles remains.",
   "BOMBARDABLE": "Once the walls are breached, stray bombard fire lands on a random building, weighted — storages take the most, because that is where the loot is, and cracking them spills goods out for a follow-up raid.",

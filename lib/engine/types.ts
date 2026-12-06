@@ -1239,17 +1239,8 @@ export function military(p: Player): number {
   );
 }
 
-/**
- * The battle line: regular footmen, archers and cavalry. No mercenaries, no
- * engineers, no specialists.
- *
- * This is the victory floor's measure (ARMY_FLOORS). Mercenaries are excluded
- * because gold should not buy a throne — sellswords are hired in an afternoon
- * and disband the moment the regulars commanding them die. Engineers are
- * excluded because a siege park is a different achievement from an army, and
- * the crown is meant to ask for the one thing that is genuinely expensive to
- * build and genuinely painful to lose.
- */
+/** The battle line: regular footmen, archers and cavalry. No mercenaries, no
+ *  engineers, no specialists. (Not the victory measure: see victoryHeadcount.) */
 export function regularTroops(p: Player): number {
   return troopTotal(p.army.footmen) + troopTotal(p.army.archers) + troopTotal(p.army.cavalry);
 }
@@ -1258,6 +1249,16 @@ export function regularTroops(p: Player): number {
  *  they are not your people, they are on your payroll. */
 export function totalPopulation(p: Player): number {
   return civilians(p) + military(p);
+}
+
+/**
+ * What the victory floors (ARMY_FLOORS) count: EVERYONE who is your own
+ * people — idle peasants, every worker, your own footmen, archers, cavalry,
+ * siege engineers, spies and scouts. Only HIRED hands are left out (mercenary
+ * troops, engineers, spies and scouts): gold should not buy a throne.
+ */
+export function victoryHeadcount(p: Player): number {
+  return totalPopulation(p);
 }
 
 /** Everyone under arms who makes a farmer feel safe — regulars AND sellswords.

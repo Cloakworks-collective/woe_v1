@@ -457,8 +457,8 @@ export function digest(ctx: Ctx, h: Handles): string {
   const held = (c: { holderName: string | null; hoursHeld: number; streakHours: number; mine: boolean }) =>
     c.holderName ? `${c.mine ? "YOURS" : name(c.holderName)}, ${num(c.hoursHeld)}h of ${k.hoursNeeded}h held (streak ${num(c.streakHours)}h)` : "nobody holds it";
   out.push(
-    `CLOCK lone crown: ${held(k.overlord)}; needs ${num(k.overlord.regularsNeeded)} regulars. ` +
-      `Clan crown: ${held(k.clan)}; needs ${num(k.clan.regularsNeeded)} regulars across the clan${b.clan ? ` and a Wonder (${k.clan.wonderReady ? "ready" : "not ready"})` : ""}.`,
+    `CLOCK lone crown: ${held(k.overlord)}; needs ${num(k.overlord.headcountNeeded)} people (hired hands do not count). ` +
+      `Clan crown: ${held(k.clan)}; needs ${num(k.clan.headcountNeeded)} people across the clan${b.clan ? ` and a Wonder (${k.clan.wonderReady ? "ready" : "not ready"})` : ""}.`,
   );
 
   out.push(...ladderLines(b, h));

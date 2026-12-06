@@ -6,8 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { buildBriefing } from "../../lib/server/briefing";
 import { applyOneCommand } from "../../lib/server/pipeline";
-import { activeWorldId, type World } from "../../lib/server/store";
-import { drainOutboxToMemory, resetMemoryLogs, useMemoryLogs } from "../../lib/server/logs";
+import { activeWorldId, logWindows, type World } from "../../lib/server/store";
+import { TICKS_PER_HOUR } from "../../lib/constants";
+import { drainOutboxToMemory, pruneMemoryLogs, resetMemoryLogs, useMemoryLogs } from "../../lib/server/logs";
 import { runOneTick, seedWorld, updateCrown } from "../../lib/server/world";
 import type { Briefing } from "../types";
 import { GameDown, type BotPlan, type CommandReply, type FoundReply, type GameClient, type OperatorView } from "./client";
@@ -43,6 +44,10 @@ export class SandboxGame implements GameClient {
     this.world.meta.lastTickAt = new Date(nowMs).toISOString();
     updateCrown(this.world, nowMs);
     this.settle();
+    // Entries past their windows go, as the live game's writes sweep them.
+    if (this.world.meta.tickNumber % TICKS_PER_HOUR === 0) {
+      pruneMemoryLogs(activeWorldId(), this.world.meta.tickNumber, logWindows());
+    }
   }
 
   private player(token: string) {

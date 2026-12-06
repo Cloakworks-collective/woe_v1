@@ -5,7 +5,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
 import { ACTION_INFO, ACTION_TURNS, ARMY_FLOORS, BUILDING_INTEGRITY_FLOOR, CLAN_FOUNDING_GOLD, HOLD_CLOCKS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "@/lib/constants";
-import { areAllied, memberCap, regularTroops, wonderHoldsClock } from "@/lib/engine";
+import { areAllied, memberCap, victoryHeadcount, wonderHoldsClock } from "@/lib/engine";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
 import { MS_PER_HOUR, clanHold, clanScore } from "@/lib/server/world";
@@ -32,10 +32,10 @@ export default async function ClanRanksPage({
     .map((c) => ({
       c,
       score: clanScore(world, c),
-      // Regulars, not population: the clan victory clock keys off the army now
-      // (ARMY_FLOORS.CLAN), so the ladder shows the number that actually gates it.
+      // People, hired hands left out: what the clan victory floor (ARMY_FLOORS.CLAN)
+      // counts, so the ladder shows the number that actually gates it.
       regulars: c.members.reduce(
-        (sum, id) => sum + (world.players[id] ? regularTroops(world.players[id]) : 0),
+        (sum, id) => sum + (world.players[id] ? victoryHeadcount(world.players[id]) : 0),
         0,
       ),
     }))
@@ -79,7 +79,7 @@ export default async function ClanRanksPage({
                   <th className="num">Rank</th>
                   <th>Clan</th>
                   <th className="num">Members</th>
-                  <th className="num">Regulars</th>
+                  <th className="num">People</th>
                   <th>War record</th>
                   <th className="num">Score</th>
                 </tr>
@@ -131,7 +131,7 @@ export default async function ClanRanksPage({
                 {HOLD_CLOCKS.CUMULATIVE_HOURS}h cumulative, {(streak / MS_PER_HOUR).toFixed(1)}h
                 of the {HOLD_CLOCKS.STREAK_HOURS}h streak
                 {top.regulars < ARMY_FLOORS.CLAN
-                  ? ` (below the ${fmt(ARMY_FLOORS.CLAN)} regular floor — clocks frozen)`
+                  ? ` (below the ${fmt(ARMY_FLOORS.CLAN)}-people floor — clocks frozen)`
                   : (top.c.buildings.wonderLevel ?? 0) < WONDER_MAX_LEVEL
                     ? ` (Wonder ${top.c.buildings.wonderLevel ?? 0}/${WONDER_MAX_LEVEL} — clocks frozen until it is finished)`
                     : !wonderHoldsClock(top.c)

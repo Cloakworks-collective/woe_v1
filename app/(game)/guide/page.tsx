@@ -324,8 +324,9 @@ export default function GuidePage() {
             (this streak resets every time you&apos;re knocked off #1).
           </li>
           <li>
-            The clocks only tick while you field <b>{fmt(ARMY_FLOORS.INDIVIDUAL)}+ regular
-            troops</b> (footmen, archers, cavalry — mercenaries and engineers never count),{" "}
+            The clocks only tick while your realm holds <b>{fmt(ARMY_FLOORS.INDIVIDUAL)}+ people</b>{" "}
+            (everyone of your own — peasants, workers, troops, engineers, spies and scouts; hired
+            mercenaries never count),{" "}
             <b>and only if you have never joined a clan this age</b>. Gold cannot buy the solo
             crown, and neither can a clan&apos;s vault.
           </li>
@@ -338,7 +339,7 @@ export default function GuidePage() {
         <p>
           The same two clocks, but for the <b>#1 clan</b> — its score is the sum of every member&apos;s
           score plus clan-building points. The clan must stay above{" "}
-          <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members and have a{" "}
+          <b>{fmt(ARMY_FLOORS.CLAN)}</b> people across its members (hired hands do not count) and have a{" "}
           <b>completed Clan Wonder</b> standing at {Math.round(WONDER_CLOCK_MIN_HEALTH * 100)}% health
           or better. Losing a clan war freezes the clocks for {WAR.NO_REDECLARE_HOURS} hours, and
           cracking the Wonder stops them, so both are direct plays against the leading clan&apos;s win.
@@ -1809,7 +1810,7 @@ export default function GuidePage() {
         <h4>2 · Cross the population floor</h4>
         <p>
           The clocks only tick while you sit at <b>#1</b> <i>and</i> hold above{" "}
-          <b>{fmt(ARMY_FLOORS.INDIVIDUAL)}</b> regulars (footmen, archers, cavalry — mercs
+          <b>{fmt(ARMY_FLOORS.INDIVIDUAL)}</b> people (everyone of your own — hired mercenaries
           never count). Below the floor the clocks <b>freeze</b> even at #1 (the ladder footer tells
           you when a leader is frozen).
         </p>
@@ -1825,14 +1826,14 @@ export default function GuidePage() {
           </li>
           <li>
             So the game isn&apos;t <i>reaching</i> #1 — it&apos;s <b>defending</b> it. Expect rivals
-            to bombard your walls, revenge-kill your regulars, and scatter your peasants to break
+            to bombard your walls, kill your soldiers, and scatter your peasants to break
             your streak and drop you below the floor.
           </li>
         </ul>
         <h4>The clan clock</h4>
         <p>
           A clan wins on the same two clocks for the <b>#1 clan</b> (score = every member&apos;s
-          score + clan buildings), held with <b>{fmt(ARMY_FLOORS.CLAN)}</b> regulars across its members and a{" "}
+          score + clan buildings), held with <b>{fmt(ARMY_FLOORS.CLAN)}</b> people across its members and a{" "}
           <b>completed Clan Wonder</b> standing at {Math.round(WONDER_CLOCK_MIN_HEALTH * 100)}% health or
           better. Beating the leading clan in a <b>clan war freezes their clocks for{" "}
           {WAR.NO_REDECLARE_HOURS}h</b>, and bombarding their Wonder below that line <b>stops them

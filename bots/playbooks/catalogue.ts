@@ -110,10 +110,10 @@ export const CATALOGUE: CatalogueEntry[] = [
   c(73, "issue-orders", "Orders", "clan-leader", "Issues clan orders and chases the answers.", "chosen", true),
 
   c(74, "ranking-push", "Ranking push", "endgame", "Buys the cheapest score per cost: civilians, regulars, a garrisoned wall, ranked research, manned wall engines."),
-  c(75, "hold-the-crown", "Hold the crown", "endgame", "At first place: stays above the regulars floor and protects the streak with a mended wall and a full garrison."),
-  c(76, "clan-crown", "Clan crown", "endgame", "Works toward the clan's gates: the regulars floor across members and a healthy level 3 Wonder."),
+  c(75, "hold-the-crown", "Hold the crown", "endgame", "At first place: protects the streak with a mended wall and a full garrison."),
+  c(76, "clan-crown", "Clan crown", "endgame", "Works toward the clan's gates: the population floor across members and a healthy level 3 Wonder."),
   c(77, "clock-mode", "Clock mode", "endgame", "While the victory clock runs: buys score, keeps the wall mended and the garrison full, avoids inviting attack."),
-  c(78, "break-the-clock", "Break the leader's clock", "endgame", "Bombards the leader's wall, kills regulars by revenge to push them under the floor, or beats the leading clan in war."),
+  c(78, "break-the-clock", "Break the leader's clock", "endgame", "Bombards the leader's wall and scatters their people to push them under the floor, or beats the leading clan in war."),
   c(79, "era-end", "Era end", "endgame", "Archives the era and clears the plan and ledger for the next one."),
 
   c(80, "raiding-round", "Raiding round", "raiding", "The bot's living: picks up to three victims a few ranks below, scouts them, raids for goods, storms the castle when they yield, and re-hires its sellswords after every blow."),

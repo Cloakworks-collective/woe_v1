@@ -1415,17 +1415,17 @@ export const HOLD_CLOCKS = {
 };
 
 /**
- * ARMY FLOORS to be eligible for a victory clock — REGULARS ONLY.
+ * The FLOORS to be eligible for a victory clock — counted in PEOPLE.
  *
- * Regulars, not population and not mercenaries. You cannot buy the throne: a
- * war chest hires sellswords in an afternoon, but regulars are barracks, beds,
- * training time and food, and losing them is the one thing that genuinely
- * costs. Tying the crown to them means the empire that wins is the one that
- * actually built an army and kept it alive.
+ * Every one of your own people counts (victoryHeadcount): civilians of every
+ * kind and your own troops, engineers, spies and scouts. Only HIRED hands —
+ * mercenary troops, engineers, spies and scouts — are left out: a war chest
+ * hires sellswords in an afternoon, and gold should not buy a throne.
+ * (The name is kept: ages store their frozen rules under it.)
  */
 export const ARMY_FLOORS = {
-  INDIVIDUAL: 2400, // regulars, for a lone empire's clock
-  CLAN: 25000, // regulars summed across the clan's members
+  INDIVIDUAL: 2400, // people, for a lone empire's clock
+  CLAN: 25000, // people summed across the clan's members
 };
 
 /**

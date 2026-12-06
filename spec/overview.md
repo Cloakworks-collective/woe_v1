@@ -84,10 +84,11 @@ and **the next era is named after the winner**. Two ways to win.
 
 **Two gates, both absolute.**
 
-- **Army floor: 2,400 regulars** (`ARMY_FLOORS.INDIVIDUAL`) — footmen, archers
-  and cavalry only. Mercenaries never count, so gold cannot buy a throne;
-  engineers never count, so a siege park is not mistaken for an army. #1 held
-  below the floor accrues nothing.
+- **Population floor: 2,400 people** (`ARMY_FLOORS.INDIVIDUAL`, counted by
+  `victoryHeadcount`) — everyone of your own: idle peasants, every worker,
+  your own footmen, archers, cavalry, siege engineers, spies and scouts. Only
+  **hired** hands never count (mercenary troops, engineers, spies and scouts),
+  so gold cannot buy a throne. #1 held below the floor accrues nothing.
 - **Never clanned.** The solo crown is for someone who did it alone, so it asks
   that they *always* were. One day of membership disqualifies for the whole age
   (`everJoinedClan`, cleared only by `eraReset`). Without this the dominant play
@@ -113,13 +114,14 @@ Same structure, clan-scale: the clan's score is the **sum of member scores
 plus clan building points**, and it must hold **#1 clan** for 72 hours
 cumulative + 12 consecutive, behind **two** gates:
 
-- **25,000 regulars** summed across its members (`ARMY_FLOORS.CLAN`), and
+- **25,000 people** summed across its members (`ARMY_FLOORS.CLAN`; hired
+  hands never count), and
 - a **completed Clan Wonder** (level 3).
 
-The army proves the banner can fight; the Wonder proves it can build. The Wonder
+The people prove the banner can hold a realm; the Wonder proves it can build. The Wonder
 is the most expensive thing in the game and is itself gated behind Clan Storage
 10, so it cannot be rushed by one rich member in an afternoon — without it a
-clan could take the age purely by mustering troops, and the whole clan economy
+clan could take the age purely by headcount, and the whole clan economy
 (the pool, the 3× rule, the deep Storage the Wonder needs) would be optional
 decoration.
 
@@ -151,11 +153,11 @@ it with `adminCloseAge`, which does not route through the command pipeline.
 Integrity scaling means **bombarding a rival clan's buildings directly cuts
 their clan score** — at the cost of clan-wide revenge exposure (`clans.md`).
 
-**Army floor: 25,000 regulars summed across the clan** (`ARMY_FLOORS.CLAN`;
-footmen, archers and cavalry — no mercenaries, no engineers). Below it, the
-clan's clocks freeze. A full 20-member clan needs to average 1,250 regulars per
-member — clan victory requires a broad, genuinely armed roster, not one whale
-and nineteen passengers.
+**Population floor: 25,000 people summed across the clan** (`ARMY_FLOORS.CLAN`;
+everyone of their own — hired mercenaries never count). Below it, the clan's
+clocks freeze. A full 16-member clan needs to average about 1,560 people per
+member — clan victory requires a broad, well-grown roster, not one whale and
+fifteen passengers.
 
 **War defeat freezes the clocks too:** a clan that loses a clan war accrues
 no victory time during the 48-hour post-war truce (`clans.md`). Beating the

@@ -112,19 +112,63 @@ interface Backend {
 }
 
 const g = globalThis as unknown as {
-  __woeLogMemory?: Map<string, Map<string, LogRow>>;
+  __woeLogMemory?: Map<string, MemoryLogs>;
   __woeLogMode?: "memory";
   __woeLogFlushed?: Set<string>;
   __woeLogPrunedAt?: number;
   __woeLogPreloaded?: LogRow[];
 };
 
-/** In memory: tests and the sandbox. */
-const memory = (): Map<string, Map<string, LogRow>> => (g.__woeLogMemory ??= new Map());
-const memoryWorld = (worldId: string) => {
+/**
+ * In memory: tests and the sandbox. Indexed by kind and by kind+key, the way
+ * the table's indexes serve the live game, so a lookup touches only the rows
+ * it could match — a 90-day sandbox run files hundreds of thousands.
+ */
+class MemoryLogs {
+  private byId = new Map<string, LogRow>();
+  private byKind = new Map<string, Map<string, LogRow>>();
+  private byKey = new Map<string, Map<string, LogRow>>();
+
+  private bucket(map: Map<string, Map<string, LogRow>>, k: string) {
+    let b = map.get(k);
+    if (!b) map.set(k, (b = new Map()));
+    return b;
+  }
+
+  add(r: LogRow): void {
+    if (this.byId.has(r.id)) return;
+    this.byId.set(r.id, r);
+    this.bucket(this.byKind, r.kind).set(r.id, r);
+    for (const k of r.keys) this.bucket(this.byKey, `${r.kind}|${k}`).set(r.id, r);
+  }
+
+  private remove(r: LogRow): void {
+    this.byId.delete(r.id);
+    this.byKind.get(r.kind)?.delete(r.id);
+    for (const k of r.keys) this.byKey.get(`${r.kind}|${k}`)?.delete(r.id);
+  }
+
+  /** The rows a query could match: one key's bucket, or the whole kind. */
+  candidates(q: LogQuery): Iterable<LogRow> {
+    if (q.ids) return q.ids.map((i) => this.byId.get(rowId(q.kind, i))).filter((r): r is LogRow => Boolean(r));
+    if (q.key !== undefined) return this.byKey.get(`${q.kind}|${q.key}`)?.values() ?? [];
+    return this.byKind.get(q.kind)?.values() ?? [];
+  }
+
+  prune(kind: LogKind, beforeTick: number): void {
+    for (const r of [...(this.byKind.get(kind)?.values() ?? [])]) if (r.tick < beforeTick) this.remove(r);
+  }
+
+  get size(): number {
+    return this.byId.size;
+  }
+}
+
+const memory = (): Map<string, MemoryLogs> => (g.__woeLogMemory ??= new Map());
+const memoryWorld = (worldId: string): MemoryLogs => {
   const all = memory();
   let w = all.get(worldId);
-  if (!w) all.set(worldId, (w = new Map()));
+  if (!w) all.set(worldId, (w = new MemoryLogs()));
   return w;
 };
 
@@ -132,14 +176,13 @@ const memoryBackend: Backend = {
   name: "memory",
   async upsert(worldId, rows) {
     const w = memoryWorld(worldId);
-    for (const r of rows) if (!w.has(r.id)) w.set(r.id, r);
+    for (const r of rows) w.add(r);
   },
   async query(worldId, q) {
-    return select(memoryWorld(worldId).values(), q);
+    return select(memoryWorld(worldId).candidates(q), q);
   },
   async prune(worldId, kind, beforeTick) {
-    const w = memoryWorld(worldId);
-    for (const [id, r] of w) if (r.kind === kind && r.tick < beforeTick) w.delete(id);
+    memoryWorld(worldId).prune(kind, beforeTick);
   },
   async dropWorld(worldId) {
     memory().delete(worldId);
@@ -266,7 +309,7 @@ async function queryOrNothing(worldId: string, q: LogQuery): Promise<LogRow[]> {
  * everything in memory.
  */
 export function readLogsNow<T>(world: HasOutbox, worldId: string, q: LogQuery): T[] {
-  const inMemory = backend() === memoryBackend ? [...memoryWorld(worldId).values()] : [];
+  const inMemory = backend() === memoryBackend ? [...memoryWorld(worldId).candidates(q)] : [];
   const pre = g.__woeLogPreloaded ?? [];
   return merge([...inMemory, ...pre], world.outbox ?? [], q).map((r) => r.doc as T);
 }
@@ -353,8 +396,21 @@ export async function flushOutbox(world: HasOutbox, worldId: string): Promise<vo
 export function drainOutboxToMemory(world: HasOutbox, worldId: string): void {
   if (backend() !== memoryBackend || !world.outbox?.length) return;
   const w = memoryWorld(worldId);
-  for (const r of world.outbox) if (!w.has(r.id)) w.set(r.id, r);
+  for (const r of world.outbox) w.add(r);
   world.outbox = [];
+}
+
+/** Memory only (the sandbox): sweep entries past their windows, as the live
+ *  game's writes do. `windows` maps a kind to how many ticks it is kept. */
+export function pruneMemoryLogs(worldId: string, tick: number, windows: Partial<Record<LogKind, number>>): void {
+  if (backend() !== memoryBackend) return;
+  const w = memoryWorld(worldId);
+  for (const [kind, keep] of Object.entries(windows) as [LogKind, number][]) w.prune(kind, tick - keep);
+}
+
+/** Memory only: how many entries are held. */
+export function memoryLogCount(worldId: string): number {
+  return memoryWorld(worldId).size;
 }
 
 // ── Retention ──────────────────────────────────────────────────────────────

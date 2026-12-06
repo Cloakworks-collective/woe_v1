@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Info } from "./Info";
 import { ARMY_FLOORS, HOLD_CLOCKS, WONDER_MAX_LEVEL } from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
-import { regularTroops, type Player } from "@/lib/engine";
+import { victoryHeadcount, type Player } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 import { MS_PER_HOUR, clanHold, clanScore, overlordHold } from "@/lib/server/world";
 import { fmt } from "@/lib/format";
@@ -50,8 +50,8 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   const oh = overlordHold(world);
   const cum = leader.p.id === oh.holderId ? oh.cumMs : (world.meta.overlordClocksMs?.[leader.p.id] ?? 0);
   const streak = leader.p.id === oh.holderId ? oh.streakMs : 0;
-  // The solo crown asks for a real army AND clean hands: never clanned this age.
-  const leaderRegulars = regularTroops(leader.p);
+  // The solo crown asks for a people AND clean hands: never clanned this age.
+  const leaderRegulars = victoryHeadcount(leader.p);
   const leaderClanFree = !leader.p.everJoinedClan && !leader.p.clanId;
   const leaderMeetsFloor = leaderRegulars >= ARMY_FLOORS.INDIVIDUAL && leaderClanFree;
 
@@ -65,14 +65,14 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   const clanStreak = topClan && topClan.c.id === ch.holderId ? ch.streakMs : 0;
   const clanPop = topClan
     ? topClan.c.members.reduce(
-        (s, id) => s + (world.players[id] ? regularTroops(world.players[id]) : 0),
+        (s, id) => s + (world.players[id] ? victoryHeadcount(world.players[id]) : 0),
         0,
       )
     : 0;
   const myClan = me.clanId ? world.clans[me.clanId] : undefined;
 
   // ── Is the race live at all? ────────────────────────────────────────────
-  // Neither crown can be won until somebody fields a real army, so early in an
+  // Neither crown can be won until somebody's realm reaches its floor, so early in an
   // age this whole panel is two zeroed clocks and a frozen banner — noise that
   // reads like something is broken. It opens the moment ANY empire reaches the
   // solo floor or ANY clan reaches the clan floor, and then stays open for the
@@ -82,10 +82,10 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   // holder is above the floor, so a non-zero clock anywhere is proof the floor
   // was cleared at some point. That keeps the latch honest across a leader who
   // later falls below it, with no new field on the world.
-  const soloFloorReached = ladder.some(({ p }) => regularTroops(p) >= ARMY_FLOORS.INDIVIDUAL);
+  const soloFloorReached = ladder.some(({ p }) => victoryHeadcount(p) >= ARMY_FLOORS.INDIVIDUAL);
   const clanFloorReached = clans.some(
     ({ c }) =>
-      c.members.reduce((s, id) => s + (world.players[id] ? regularTroops(world.players[id]) : 0), 0) >=
+      c.members.reduce((s, id) => s + (world.players[id] ? victoryHeadcount(world.players[id]) : 0), 0) >=
       ARMY_FLOORS.CLAN,
   );
   const clocksEverRan =
@@ -96,7 +96,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   // Say it is hidden rather than hiding it. A section that silently vanishes
   // teaches nobody the rule; a dormant one teaches it and sets the target.
   if (!raceOpen) {
-    const myRegulars = regularTroops(me);
+    const myRegulars = victoryHeadcount(me);
     return (
       <section className="panel vt vt-dormant">
         <h3>
@@ -114,8 +114,8 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
               title="What opens the race"
               tip="Either gate opens it, for everyone — you do not have to be the one who does it."
               bullets={[
-                `A lone empire fielding ${fmt(ARMY_FLOORS.INDIVIDUAL)}+ regulars — you have ${fmt(myRegulars)}`,
-                `Any clan fielding ${fmt(ARMY_FLOORS.CLAN)}+ regulars summed across its members`,
+                `A lone empire of ${fmt(ARMY_FLOORS.INDIVIDUAL)}+ people — you have ${fmt(myRegulars)}`,
+                `Any clan of ${fmt(ARMY_FLOORS.CLAN)}+ people summed across its members`,
                 "Regulars only — mercenaries never count toward a floor",
               ]}
               guide="/guide#winning"
@@ -132,7 +132,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   const soloMissing: string[] = [];
   if (leaderRegulars < ARMY_FLOORS.INDIVIDUAL) {
     soloMissing.push(
-      `Regulars ${fmt(leaderRegulars)} / ${fmt(ARMY_FLOORS.INDIVIDUAL)} — ${fmt(ARMY_FLOORS.INDIVIDUAL - leaderRegulars)} short (mercenaries do not count)`,
+      `People ${fmt(leaderRegulars)} / ${fmt(ARMY_FLOORS.INDIVIDUAL)} — ${fmt(ARMY_FLOORS.INDIVIDUAL - leaderRegulars)} short (hired hands do not count)`,
     );
   }
   if (!leaderClanFree) {
@@ -146,7 +146,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   const clanMissing: string[] = [];
   if (topClan && clanRegularsShort > 0) {
     clanMissing.push(
-      `Regulars ${fmt(clanPop)} / ${fmt(ARMY_FLOORS.CLAN)} summed — ${fmt(clanRegularsShort)} short`,
+      `People ${fmt(clanPop)} / ${fmt(ARMY_FLOORS.CLAN)} summed — ${fmt(clanRegularsShort)} short`,
     );
   }
   if (topClan && clanWonderLevel < WONDER_MAX_LEVEL) {
@@ -172,7 +172,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
                 tip={
                   soloMissing.length > 0
                     ? `${leader.p.name}${iAmLeader ? " (you)" : ""} holds #1, but the clocks only tick while every gate below is met. They resume the moment it is fixed — nothing already banked is lost.`
-                    : `Hold #1 on the ladder for ${HOLD_CLOCKS.CUMULATIVE_HOURS}h total and ${HOLD_CLOCKS.STREAK_HOURS}h unbroken, with ${fmt(ARMY_FLOORS.INDIVIDUAL)}+ regulars and having NEVER joined a clan this age. An era ends the moment someone wins — the next era is named after them.`
+                    : `Hold #1 on the ladder for ${HOLD_CLOCKS.CUMULATIVE_HOURS}h total and ${HOLD_CLOCKS.STREAK_HOURS}h unbroken, with ${fmt(ARMY_FLOORS.INDIVIDUAL)}+ people of your own and having NEVER joined a clan this age. An era ends the moment someone wins — the next era is named after them.`
                 }
                 bullets={soloMissing.length > 0 ? soloMissing : undefined}
                 guide="/guide#winning"
@@ -204,7 +204,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
                 tip={
                   clanMissing.length > 0
                     ? `${topClan?.c.name ?? "The leading clan"} leads the clan ladder, but its clocks only tick while both gates are met. The army proves the banner can fight; the Wonder proves it can build.`
-                    : `Same clocks for the #1 clan (sum of member scores). Two gates: ${fmt(ARMY_FLOORS.CLAN)} regulars summed across its members, AND a completed Clan Wonder (level ${WONDER_MAX_LEVEL}). The army proves the banner can fight; the Wonder proves it can build.`
+                    : `Same clocks for the #1 clan (sum of member scores). Two gates: ${fmt(ARMY_FLOORS.CLAN)} people summed across its members (hired hands do not count), AND a completed Clan Wonder (level ${WONDER_MAX_LEVEL}). The people prove the banner can hold a realm; the Wonder proves it can build.`
                 }
                 bullets={clanMissing.length > 0 ? clanMissing : undefined}
                 guide="/guide#winning"
@@ -213,7 +213,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
             {topClan ? (
               <>
                 <div className="vt-leader">
-                  🛡 {topClan.c.name} leads — {fmt(clanPop)} / {fmt(ARMY_FLOORS.CLAN)} regulars
+                  🛡 {topClan.c.name} leads — {fmt(clanPop)} / {fmt(ARMY_FLOORS.CLAN)} people
                   {myClan?.id === topClan.c.id && " (yours!)"}
                   {/* Without this the clock just sits at zero and looks broken. */}
                   {(topClan.c.buildings.wonderLevel ?? 0) < WONDER_MAX_LEVEL && (

@@ -129,7 +129,7 @@ export default function SpectatePage() {
         </div>
         <p style={{ fontSize: 12.5, opacity: 0.7, margin: "8px 0 0" }}>
           Hold #1 for {HOLD_CLOCKS.CUMULATIVE_HOURS}h total and {HOLD_CLOCKS.STREAK_HOURS}h unbroken, above{" "}
-          {fmt(ARMY_FLOORS.INDIVIDUAL)} regulars, to win the age.
+          {fmt(ARMY_FLOORS.INDIVIDUAL)} people (hired hands do not count), to win the age.
         </p>
       </section>
 

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { BATTLE_REPORT_DAYS, COVERT_LOG_DAYS, TURNS_PER_DAY } from "../constants";
-import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogs, type LogRow } from "./logs";
+import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogs, type LogKind, type LogRow } from "./logs";
 
 export { BATTLE_REPORT_DAYS };
 import type { BattleReport, Clan, CovertRecord, EraRecords, GameEvent, MarketOrder, Player } from "../engine";
@@ -435,6 +435,17 @@ export async function saveWorld(world: World): Promise<void> {
   await afterSave(world);
 }
 
+/** How many ticks each kind of log entry is kept. The chronicle is kept for the age. */
+export function logWindows(): Partial<Record<LogKind, number>> {
+  return {
+    covert: COVERT_LOG_DAYS * TURNS_PER_DAY,
+    battle: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
+    battle_full: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
+    inbox: INBOX_DAYS * TURNS_PER_DAY,
+    message: MESSAGE_DAYS * TURNS_PER_DAY,
+  };
+}
+
 /**
  * After a write has landed: copy its log entries to the table, and sweep
  * entries past their window. AFTER, never before — an attempt that loses the
@@ -443,13 +454,7 @@ export async function saveWorld(world: World): Promise<void> {
 export async function afterSave(world: World): Promise<void> {
   const id = activeWorldId();
   await flushOutbox(world, id);
-  await pruneLogs(id, world.meta.tickNumber, {
-    covert: COVERT_LOG_DAYS * TURNS_PER_DAY,
-    battle: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
-    battle_full: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
-    inbox: INBOX_DAYS * TURNS_PER_DAY,
-    message: MESSAGE_DAYS * TURNS_PER_DAY,
-  });
+  await pruneLogs(id, world.meta.tickNumber, logWindows());
   await pruneBattleDocs();
 }
 

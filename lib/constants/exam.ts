@@ -427,13 +427,13 @@ export const EXAM: ExamQuestion[] = rebuiltOnRules(() => ([
     topic: "Ranking",
     prompt: "What must a lone regent hold to win the age as Grand Overlord?",
     options: [
-      `#1 for ${HOLD_CLOCKS.CUMULATIVE_HOURS}h cumulative AND ${HOLD_CLOCKS.STREAK_HOURS}h unbroken, with ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ regulars and never having joined a clan`,
+      `#1 for ${HOLD_CLOCKS.CUMULATIVE_HOURS}h cumulative AND ${HOLD_CLOCKS.STREAK_HOURS}h unbroken, with ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ people of your own and never having joined a clan`,
       "Simply the highest score when the age ends",
       "The largest treasury in the realm",
       "Any clan's victory, shared among its members",
     ],
     answer: 0,
-    why: `Both clocks must run, and they only tick while you field ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ regulars and have never joined a clan this age. Touching #1 is not enough — you have to hold it while everyone tries to knock you off.`,
+    why: `Both clocks must run, and they only tick while your realm holds ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ people (hired hands do not count) and you have never joined a clan this age. Touching #1 is not enough — you have to hold it while everyone tries to knock you off.`,
     guide: "/guide#winning",
   },
 ]));

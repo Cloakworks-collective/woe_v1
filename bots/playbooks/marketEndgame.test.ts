@@ -161,7 +161,7 @@ describe("the clock (75, 77, 78)", () => {
     for (const name of ["attack", "covert", "marketPost", "blackMarketSell", "dischargeTroops"]) expect(sent(ctx, name), name).toHaveLength(0);
   });
 
-  it("at first place a lone ruler trains up to the regulars floor", async () => {
+  it("at first place a lone ruler keeps its wall whole; it does not train toward the floor, which counts people", async () => {
     const w = await setup();
     enrich(w.mine());
     const p = w.mine();
@@ -176,13 +176,12 @@ describe("the clock (75, 77, 78)", () => {
     w.game.tick(1);
     const ctx = await w.open();
     expect(ctx.b.ladder.find((r) => r.you)?.rank).toBe(1);
-    expect(ctx.b.clock.overlord.mine).toBe(false);
+    // 9,000 peasants clear the floor on their own: everyone of its own counts.
+    expect(ctx.b.clock.overlord.mine).toBe(true);
     expect(play("hold-the-crown").want(ctx)).toBe(80);
     const r = await play("hold-the-crown").run(ctx);
     expect(r.did).toBe(true);
     const after = w.mine();
-    const regulars = (["footmen", "archers", "cavalry"] as const).reduce((s, a) => s + after.army[a].light + after.army[a].medium + after.army[a].heavy, 0);
-    expect(regulars).toBeGreaterThan(2000);
     expect(after.wallIntegrity).toBe(1);
   });
 

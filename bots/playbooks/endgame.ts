@@ -33,6 +33,7 @@ import {
   purseRes,
   rankingScore,
   regularTroops,
+  victoryHeadcount,
   repairWalls,
   researchDiscount,
   researchLevel,
@@ -85,12 +86,8 @@ export const CLOCK_BUYS = 20;
 export const PUSH_TOP_SHARE = 0.25;
 /** How much the rules want the ranking push outside the clock: above their floor, below the economy. */
 export const PUSH_WANT = 35;
-/** Regulars kept above the victory floor, as a share of it, so one lost skirmish does not stop the clock. */
+/** People kept above the victory floor, as a share of it, so one bad night does not stop the clock. */
 export const FLOOR_MARGIN = 0.05;
-/** Regulars trained toward a floor in one login. */
-export const FLOOR_TRAIN_PER_LOGIN = 200;
-/** Regulars trained toward the clan's floor in one login, by a member whose clan is not yet on the clock. */
-export const CLAN_TRAIN_PER_LOGIN = 50;
 
 type Bill = Record<Kind, number>;
 
@@ -335,16 +332,18 @@ const atFirst = (ctx: Ctx): boolean => myRow(ctx)?.rank === 1;
 /** A lone ruler who has never joined a clan: the only kind the solo clock runs for. */
 const lone = (ctx: Ctx): boolean => !ctx.b.you.everJoinedClan && !inClan(ctx.b);
 
-/** Regulars the lone bot is short of the solo floor, with the margin. */
+/** People the lone bot is short of the solo floor, with the margin. The
+ *  floor counts everyone of its own (victoryHeadcount), so only growth closes
+ *  it: training turns a peasant into a soldier and leaves the count as it was. */
 export const soloFloorShort = (ctx: Ctx): number =>
-  Math.max(0, Math.ceil(ARMY_FLOORS.INDIVIDUAL * (1 + FLOOR_MARGIN)) - regularTroops(me(ctx.b)));
+  Math.max(0, Math.ceil(ARMY_FLOORS.INDIVIDUAL * (1 + FLOOR_MARGIN)) - victoryHeadcount(me(ctx.b)));
 
-/** Regulars this member is short of an even share of the clan's floor. */
+/** People this member is short of an even share of the clan's floor. */
 export function clanFloorShort(ctx: Ctx): number {
   const clan = ctx.b.clan;
   if (!clan) return 0;
   const share = Math.ceil((ARMY_FLOORS.CLAN * (1 + FLOOR_MARGIN)) / Math.max(1, clan.members.length));
-  return Math.max(0, share - regularTroops(me(ctx.b)));
+  return Math.max(0, share - victoryHeadcount(me(ctx.b)));
 }
 
 /**
@@ -468,18 +467,12 @@ export const endgame = [
       if (over(ctx) || !atFirst(ctx)) return 0;
       const p = me(ctx.b);
       const broken = level(p, "walls") > 0 && p.wallIntegrity < 1;
-      return (lone(ctx) && soloFloorShort(ctx) > 0) || broken || garrisonShort(ctx) > 0 || screenGap(ctx) > 0 ? 80 : 0;
+      return broken || garrisonShort(ctx) > 0 || screenGap(ctx) > 0 ? 80 : 0;
     },
     run: async (ctx) => {
       if (over(ctx) || !atFirst(ctx)) return NO;
       return steps(
         ctx,
-        // The solo clock runs only above the floor. A clan's floor is summed across its members (playbook 76).
-        async (c) => {
-          if (!lone(c)) return null;
-          const n = await trainRegulars(c, soloFloorShort(c), FLOOR_TRAIN_PER_LOGIN);
-          return n > 0 ? `trained ${n} regulars toward the floor of ${ARMY_FLOORS.INDIVIDUAL}` : null;
-        },
         // The streak resets the moment first place is lost: a whole wall and a full garrison keep the score up and raiders out.
         mendStep,
         garrisonStep,
@@ -492,11 +485,10 @@ export const endgame = [
     want: (ctx) => {
       const clan = ctx.b.clan;
       if (over(ctx) || !clan || ctx.b.clock.clan.mine) return 0;
-      const floorMet = clan.regulars >= ARMY_FLOORS.CLAN;
+      const floorMet = clan.headcount >= ARMY_FLOORS.CLAN;
       if (floorMet && ctx.b.clock.clan.wonderReady) return 0;
-      const canTrain = !floorMet && clanFloorShort(ctx) > 0 && me(ctx.b).idlePeasants > 0;
       const canMend = clan.isBotClan && clan.leadership && clan.works.wonder.level > 0 && clan.works.wonder.integrity < 1;
-      return canTrain || canMend || wonderGifts(ctx).length > 0 ? 45 : 0;
+      return canMend || wonderGifts(ctx).length > 0 ? 45 : 0;
     },
     run: async (ctx) => {
       const clan = ctx.b.clan;
@@ -515,11 +507,6 @@ export const endgame = [
       }
       if (ctx.act.stale) await ctx.refresh(); // Clan Storage belongs to the clan
 
-      // The regulars gate: this member's even share of the clan's floor.
-      if ((ctx.b.clan?.regulars ?? 0) < ARMY_FLOORS.CLAN) {
-        const n = await trainRegulars(ctx, clanFloorShort(ctx), CLAN_TRAIN_PER_LOGIN);
-        if (n > 0) notes.push(`trained ${n} regulars toward the clan's floor`);
-      }
       return notes.length ? did(notes.join("; ")) : NO;
     },
   }),
@@ -533,12 +520,6 @@ export const endgame = [
         ctx,
         mendStep,
         garrisonStep,
-        async (c) => {
-          // The clock stops under the floor, whatever the score.
-          if (!c.b.clock.overlord.mine) return null;
-          const n = await trainRegulars(c, soloFloorShort(c), FLOOR_TRAIN_PER_LOGIN);
-          return n > 0 ? `trained ${n} regulars to stay above the floor` : null;
-        },
         (c) => buyScore(c, CLOCK_SPEND_SHARE, CLOCK_BUYS),
         shelterStep,
       );

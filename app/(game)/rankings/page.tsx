@@ -8,7 +8,7 @@ import { ARMY_FLOORS, ATTACK_HISTORY_HOURS, ATTACK_REFUSAL_RATIO, HOLD_CLOCKS, R
 import {
   level,
   settlementTitle,
-  regularTroops,
+  victoryHeadcount,
   totalPopulation,
   troopStrengthLabel,
   mayDeliverClanRevenge,
@@ -202,8 +202,8 @@ export default async function RankingsPage({
             <b>{leader.p.name}</b> holds #1 — {(cum / MS_PER_HOUR).toFixed(1)}h of the{" "}
             {HOLD_CLOCKS.CUMULATIVE_HOURS}h cumulative, {(streak / MS_PER_HOUR).toFixed(1)}h of the{" "}
             {HOLD_CLOCKS.STREAK_HOURS}h streak
-            {regularTroops(leader.p) < ARMY_FLOORS.INDIVIDUAL
-              ? ` (below the ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")} regular floor — clocks frozen)`
+            {victoryHeadcount(leader.p) < ARMY_FLOORS.INDIVIDUAL
+              ? ` (below the ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}-people floor — clocks frozen)`
               : ""}
             .
           </p>

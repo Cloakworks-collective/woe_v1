@@ -33,7 +33,7 @@ import {
   REVENGE_WINDOW_TICKS,
   type Clan,
   type Player,
-  regularTroops,
+  victoryHeadcount,
   type Resource,
 } from "../engine";
 import {
@@ -619,7 +619,7 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   // title is for someone who did it alone, so it asks that they *always* were.
   // One day of membership disqualifies for the age — see `everJoinedClan`.
   const soloEligible =
-    regularTroops(top) >= ARMY_FLOORS.INDIVIDUAL && !top.everJoinedClan && !top.clanId;
+    victoryHeadcount(top) >= ARMY_FLOORS.INDIVIDUAL && !top.everJoinedClan && !top.clanId;
   const overlordEligible = soloEligible ? top.id : undefined;
   // Tell the affected rulers whenever their Grand Overlord clock starts/stops.
   const prevOverlord = world.meta.overlordAccruing?.id;
@@ -651,13 +651,13 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   // over. Once per clan, then compare numbers.
   const clanScores = new Map(clans.map((c) => [c.id, clanScore(world, c, scores)]));
   const topClan = clans.reduce((a, b) => ((clanScores.get(b.id) ?? 0) > (clanScores.get(a.id) ?? 0) ? b : a));
-  const clanRegulars = topClan.members.reduce(
-    (sum, id) => sum + (world.players[id] ? regularTroops(world.players[id]) : 0),
+  const clanPeople = topClan.members.reduce(
+    (sum, id) => sum + (world.players[id] ? victoryHeadcount(world.players[id]) : 0),
     0,
   );
   const frozen = (topClan.clockFrozenUntilTick ?? 0) > world.meta.tickNumber;
-  // A COMPLETED WONDER is the clan's price of entry. The army floor proves the
-  // banner can fight; the Wonder proves it can build — and it is the single
+  // A COMPLETED WONDER is the clan's price of entry. The floor proves the
+  // banner has a people; the Wonder proves it can build — and it is the single
   // most expensive thing in the game, gated behind Clan Storage 10, so it
   // cannot be rushed by one rich member in an afternoon. Without it a clan
   // could take the age purely by mustering troops, and the whole clan economy
@@ -667,7 +667,7 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   // clock, and the clock waits (it does not reset) until it is mended.
   const wonderDone = wonderHoldsClock(topClan);
   const clanEligible =
-    clanRegulars >= ARMY_FLOORS.CLAN && wonderDone && !frozen ? topClan.id : undefined;
+    clanPeople >= ARMY_FLOORS.CLAN && wonderDone && !frozen ? topClan.id : undefined;
   // Tell every member of the affected clan when the Clan Victory clock starts/stops.
   const prevClan = world.meta.clanAccruing?.id;
   if (prevClan !== clanEligible) {

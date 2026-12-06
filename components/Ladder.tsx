@@ -173,7 +173,7 @@ export function Ladder({
               <ReqTip
                 down
                 heading="Population — the victory fuel"
-                body={`Civilians + regular troops (mercenaries never count here). Ranking score also weighs sellswords at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}%, engineers, spies and scouts, manned Battlements, walls and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough REGULARS in the field (mercenaries and engineers do not count).`}
+                body={`Civilians + regular troops (mercenaries never count here). Ranking score also weighs sellswords at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}%, engineers, spies and scouts, manned Battlements, walls and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough PEOPLE of your own — civilians and your own troops, engineers, spies and scouts (hired mercenaries do not count).`}
               >
                 <span className="tip-under">Population</span>
               </ReqTip>

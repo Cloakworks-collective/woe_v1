@@ -25,6 +25,7 @@ import {
   rankingScore,
   receivableNow,
   regularTroops,
+  victoryHeadcount,
   settlementTitle,
   storageCap,
   totalPopulation,
@@ -52,7 +53,7 @@ const WORKS = ["storage", "hall", "wonder", "beacon"] as const;
 /** How far back a briefing looks when the caller names no `since`. */
 const DEFAULT_LOOKBACK = TURNS_PER_DAY;
 
-/** Regulars as the crown counts them: foot, archers and horse. Engineers are not regulars. */
+/** Regulars: foot, archers and horse. Engineers are not regulars. */
 const regulars = (p: Player): number => regularTroops(p);
 
 function per<T extends string, V>(keys: readonly T[], f: (k: T) => V): Record<T, V> {
@@ -107,6 +108,8 @@ function clanPart(world: World, p: Player, clan: Clan, tick: number, since: numb
       receivable: receivableNow(clan, p.id, r),
     })),
     regulars: clan.members.reduce((s, id) => s + (world.players[id] ? regulars(world.players[id]) : 0), 0),
+    /** What the clan's victory floor counts: every member's own people, hired hands left out. */
+    headcount: clan.members.reduce((s, id) => s + (world.players[id] ? victoryHeadcount(world.players[id]) : 0), 0),
     wars: clan.wars.map((w) => {
       const foe = world.clans[w.clanId];
       return {
@@ -180,7 +183,7 @@ function clockPart(world: World, p: Player) {
       hoursHeld: lone.cumMs / MS_PER_HOUR,
       streakHours: lone.streakMs / MS_PER_HOUR,
       mine: lone.holderId === p.id,
-      regularsNeeded: ARMY_FLOORS.INDIVIDUAL,
+      headcountNeeded: ARMY_FLOORS.INDIVIDUAL,
     },
     clan: {
       holderId: clans.holderId ?? null,
@@ -189,7 +192,7 @@ function clockPart(world: World, p: Player) {
       streakHours: clans.streakMs / MS_PER_HOUR,
       // The one that sets the login rhythm: OUR clan's clock is running.
       mine: Boolean(clan && clans.holderId === clan.id),
-      regularsNeeded: ARMY_FLOORS.CLAN,
+      headcountNeeded: ARMY_FLOORS.CLAN,
       wonderReady: clan ? wonderHoldsClock(clan) : false,
     },
   };
@@ -295,6 +298,8 @@ export async function buildBriefing(world: World, p: Player, sinceArg?: number) 
       clanDepartures: p.clanDepartures,
       clanJoinableAtTick: p.clanJoinableAtTick ?? null,
       regulars: regulars(p),
+      /** What the victory floors count: your own people, hired hands left out. */
+      headcount: victoryHeadcount(p),
       military: military(p),
       commandsThisWindow: p.agentWindow?.count ?? 0,
     },
