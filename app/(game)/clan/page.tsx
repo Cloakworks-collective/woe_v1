@@ -14,7 +14,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { ResIcon } from "@/components/ResIcon";
 import { ReparationsOut } from "@/components/ClanWarSpoils";
-import { ACTION_INFO, CHURN, CLAN_FOUNDING_GOLD, TICKS_PER_HOUR, WAR } from "@/lib/constants";
+import { ACTION_INFO, ARMY_FLOORS, CHURN, CLAN_FOUNDING_GOLD, TICKS_PER_HOUR, WAR } from "@/lib/constants";
 import {
   beaconWatch,
   canAdmit,
@@ -73,6 +73,29 @@ export default async function ClanHallPage({
           : c.members.length >= memberCap(c)
             ? "This clan is full."
             : undefined;
+    // Joining any clan, even for a day, gives up the solo crown for the whole
+    // age (spec/overview.md, "Never clanned"). Asked once: after the first
+    // banner there is nothing left to give up.
+    const crownWarning = (what: string, go: string) =>
+      p.everJoinedClan
+        ? undefined
+        : {
+            title: "This gives up the Grand Overlord crown",
+            body: (
+              <>
+                <p className="cdlg-lede">
+                  {what} The <b>Grand Overlord</b> crown is only for a ruler who has <b>never</b> marched
+                  under a banner this age. Once you join a clan — even for a day, even if you leave — you
+                  cannot win it alone until the next age.
+                </p>
+                <p className="cdlg-note">
+                  You can still win the age <b>with your clan</b>: the clan crown, for the #1 clan with{" "}
+                  {fmt(ARMY_FLOORS.CLAN)} people across its members and a finished Wonder.
+                </p>
+              </>
+            ),
+            confirmLabel: go,
+          };
 
     return (
       <>
@@ -106,7 +129,9 @@ export default async function ClanHallPage({
               note="You become its leader, with a Hall that holds 4. Others may petition to join."
               disabledReason={purseGold(p) < CLAN_FOUNDING_GOLD ? `Not enough gold. Founding a clan costs ${fmt(CLAN_FOUNDING_GOLD)}.` : undefined}
             >
-              <Btn className="btn">Found ({fmt(CLAN_FOUNDING_GOLD)} gold)</Btn>
+              <Btn className="btn" confirm={crownWarning("Founding a clan makes you its leader, and its member.", "Found it — I understand")}>
+                Found ({fmt(CLAN_FOUNDING_GOLD)} gold)
+              </Btn>
             </ReqTip>
           </CmdForm>
         </Panel>
@@ -137,7 +162,9 @@ export default async function ClanHallPage({
                           note={`Leaving a clan later forfeits your deposits and starts a ${CHURN.REJOIN_COOLDOWN_HOURS}-hour cooldown.`}
                           disabledReason={joinBlocked(c)}
                         >
-                          <Btn className="btn">Accept</Btn>
+                          <Btn className="btn" confirm={crownWarning(`Accepting puts you under ${c.name}'s banner at once.`, "Join them — I understand")}>
+                            Accept
+                          </Btn>
                         </ReqTip>
                       </CmdForm>
                     </td>
@@ -219,7 +246,9 @@ export default async function ClanHallPage({
                                 note="If they refuse, you can never petition this clan again — only an invitation from their leadership could bring you in."
                                 disabledReason={joinBlocked(c)}
                               >
-                                <Btn className="btn">Petition</Btn>
+                                <Btn className="btn" confirm={crownWarning(`If ${c.name} lets you in, you join at once — you will not be asked again.`, "Petition — I understand")}>
+                                  Petition
+                                </Btn>
                               </ReqTip>
                             </CmdForm>
                           )}

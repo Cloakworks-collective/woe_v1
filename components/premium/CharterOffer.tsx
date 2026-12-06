@@ -97,7 +97,7 @@ function OfferCard({
       </header>
       <p className="acct-offer-blurb">{blurb}</p>
       {owned ? (
-        <p className="acct-owned">✔ {blocked}</p>
+        <p className="acct-owned">✔ {kind === "lifetime" ? "You hold the lifetime Charter." : "You hold the Charter for this age."}</p>
       ) : blocked ? (
         <p className="acct-blocked">{blocked}</p>
       ) : mode === "stripe" ? (

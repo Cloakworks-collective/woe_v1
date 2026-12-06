@@ -45,8 +45,8 @@ export function TopNav({
   const active = (href: string) =>
     href === "/"
       ? pathname === "/"
-      : href === "/steward" || href === "/premium"
-        ? pathname === "/steward" || pathname === "/premium"
+      : href === "/steward" || href === "/account/premium"
+        ? pathname === "/steward" || pathname === "/account/premium"
         : pathname.startsWith(href);
 
   const render = (item: Item, extraClass = "") => (

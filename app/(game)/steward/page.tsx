@@ -4,6 +4,7 @@ import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { Panel } from "@/components/Panel";
+import { StewardOrderForm } from "@/components/StewardOrderForm";
 import {
   CIVILIAN_BUILDINGS,
   MILITARY_BUILDINGS,
@@ -36,24 +37,31 @@ const ALL_BUILDINGS: BuildingMeta[] = [
 const buildingName = (id: string) => ALL_BUILDINGS.find((b) => b.id === id)?.name ?? id;
 const fieldName = (id: string) => RESEARCH_FIELDS.find((f) => f.id === id)?.name ?? id;
 
-function describeCondition(c: OrderCondition): string {
-  switch (c.kind) {
-    case "building": return `once ${buildingName(c.building)} reaches level ${c.level}`;
-    case "research": return `once ${fieldName(c.field)} reaches level ${c.level}`;
-    case "gold": return `when gold reaches ${fmt(c.amount)}`;
-    case "resource": return `when ${c.resource} reaches ${fmt(c.amount)}`;
-  }
+const TROOP_PLURAL: Record<string, string> = { footman: "footmen", archer: "archers", cavalry: "cavalry" };
+
+/** A standing order in the words the form reads it back in. */
+function describeOrder(c: OrderCondition, a: OrderAction): string {
+  const once =
+    c.kind === "gold" ? `your gold reaches ${fmt(c.amount)}`
+    : c.kind === "resource" ? `your ${c.resource} reaches ${fmt(c.amount)}`
+    : c.kind === "building" ? `${buildingName(c.building)} reaches level ${c.level}`
+    : `${fieldName(c.field)} reaches level ${c.level}`;
+  const then =
+    a.kind === "trainTroops" ? `train ${fmt(a.count)} ${a.tier} ${TROOP_PLURAL[a.type] ?? a.type}`
+    : a.kind === "trainSpies" ? `train ${fmt(a.count)} spies`
+    : a.kind === "trainScouts" ? `train ${fmt(a.count)} scouts`
+    : a.kind === "trainEngineers" ? `train ${fmt(a.count)} siege engineers`
+    : a.kind === "build" ? `raise ${buildingName(a.building)} one level`
+    : `set the tax to ${Math.round(a.rate * 100)}%`;
+  const how = a.kind.startsWith("train") ? ", a batch at a time as gold and beds allow, until all are trained" : ", once";
+  return `Once ${once}, the Steward will ${then}${how}.`;
 }
 
-function describeAction(a: OrderAction): string {
-  switch (a.kind) {
-    case "trainTroops": return `train ${fmt(a.count)} ${a.tier} ${a.type} (${fmt(a.remaining)} to go)`;
-    case "trainSpies": return `train ${fmt(a.count)} spies (${fmt(a.remaining)} to go)`;
-    case "trainScouts": return `train ${fmt(a.count)} scouts (${fmt(a.remaining)} to go)`;
-    case "trainEngineers": return `train ${fmt(a.count)} siege engineers (${fmt(a.remaining)} to go)`;
-    case "build": return `raise the ${buildingName(a.building)}`;
-    case "setTax": return `set the tax rate to ${Math.round(a.rate * 100)}%`;
-  }
+/** How far a training order has got. */
+function progress(a: OrderAction): string | null {
+  if (!("remaining" in a)) return null;
+  const done = a.count - a.remaining;
+  return done > 0 ? `${fmt(done)} of ${fmt(a.count)} trained` : null;
 }
 
 function QueueCancel({ name, index, path }: { name: string; index: number; path: string }) {
@@ -167,119 +175,44 @@ export default async function StewardPage({
       <Panel title={`Standing orders — ${orders.length}/${STEWARD_QUEUE_CAP}`}>
         {orders.length === 0 ? (
           <p style={{ fontSize: 14.5, fontStyle: "italic" }}>
-            No standing orders. Give the Steward an “once X, do Y” instruction below.
+            No standing orders yet. An order is “once this happens, do that” — the Steward checks it
+            every turn and acts the moment it comes true. Pick a ready-made one below to start.
           </p>
         ) : (
-          <table className="tbl">
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <b>{describeCondition(o.when)}</b>, {describeAction(o.then)}
-                    {conditionMet(p, o.when) && (
-                      <span style={{ color: "var(--green-dark)", fontSize: 13.5 }}> — condition met, executing…</span>
-                    )}
-                  </td>
-                  <td style={{ width: 40 }}>
-                    <CmdForm name="orderRemove" path="/steward">
-                      <input type="hidden" name="orderId" value={o.id} />
-                      <ReqTip heading="Cancel this standing order" body="The Steward will stop watching for this condition and never fire the action.">
-                        <Btn className="btn" aria-label="Remove standing order">✕</Btn>
-                      </ReqTip>
-                    </CmdForm>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="sof-list">
+            {orders.map((o) => (
+              <li key={o.id} className="sof-item">
+                <div>
+                  <span>📜 {describeOrder(o.when, o.then)}</span>
+                  {(progress(o.then) || conditionMet(p, o.when)) && (
+                    <span className="sof-status">
+                      {[progress(o.then), conditionMet(p, o.when) ? "condition met — under way" : null].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                </div>
+                <CmdForm name="orderRemove" path="/steward">
+                  <input type="hidden" name="orderId" value={o.id} />
+                  <Btn className="btn btn-mini btn-recall" aria-label="Remove this standing order" title="The Steward stops watching for this and never acts on it.">
+                    ✕ Remove
+                  </Btn>
+                </CmdForm>
+              </li>
+            ))}
+          </ul>
         )}
 
-        <h3 style={{ margin: "11.5px 0 4px" }}>New standing order</h3>
-        <CmdForm name="orderAdd" path="/steward" inline={false}>
-          <fieldset style={{ border: "1px solid var(--border-light)", padding: 8, marginBottom: 6 }}>
-            <legend style={{ fontSize: 13.5, fontWeight: 700 }}>Once… (condition)</legend>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 14.5 }}>
-              <select name="whenKind" aria-label="Condition type" defaultValue="building">
-                <option value="building">a building reaches a level</option>
-                <option value="research">a research field reaches a level</option>
-                <option value="gold">gold on hand reaches an amount</option>
-                <option value="resource">a resource reaches an amount</option>
-              </select>
-              <select name="whenBuilding" aria-label="Condition building">
-                {ALL_BUILDINGS.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-              <select name="whenField" aria-label="Condition research field">
-                {RESEARCH_FIELDS.map((f) => (
-                  <option key={f.id} value={f.id}>{f.name}</option>
-                ))}
-              </select>
-              <select name="whenResource" aria-label="Condition resource">
-                <option value="food">food</option>
-                <option value="wood">wood</option>
-                <option value="stone">stone</option>
-                <option value="ore">ore</option>
-              </select>
-              <label style={{ fontSize: 13.5 }}>
-                level <input name="whenLevel" type="number" defaultValue={1} min={1} size={3} aria-label="Condition level" />
-              </label>
-              <label style={{ fontSize: 13.5 }}>
-                amount <input name="whenAmount" type="number" defaultValue={10000} min={1} size={8} aria-label="Condition amount" />
-              </label>
-            </div>
-            <p style={{ fontSize: 12.5, color: "var(--ink-soft)", margin: "4px 0 0" }}>
-              Only the fields matching the chosen condition are read (building+level,
-              field+level, or amount).
-            </p>
-          </fieldset>
-
-          <fieldset style={{ border: "1px solid var(--border-light)", padding: 8, marginBottom: 6 }}>
-            <legend style={{ fontSize: 13.5, fontWeight: 700 }}>…do (action)</legend>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 14.5 }}>
-              <select name="thenKind" aria-label="Action type" defaultValue="trainTroops">
-                <option value="trainTroops">train troops</option>
-                <option value="trainEngineers">train siege engineers</option>
-                <option value="trainSpies">train spies</option>
-                <option value="trainScouts">train scouts</option>
-                <option value="build">raise a building</option>
-                <option value="setTax">set the tax rate</option>
-              </select>
-              <label style={{ fontSize: 13.5 }}>
-                count <input name="thenCount" type="number" defaultValue={100} min={1} size={6} aria-label="Action count" />
-              </label>
-              <select name="thenType" aria-label="Troop type (train troops)">
-                <option value="footman">footmen</option>
-                <option value="archer">archers</option>
-                <option value="cavalry">cavalry</option>
-              </select>
-              <select name="thenTier" aria-label="Troop tier (train troops)">
-                <option value="light">light</option>
-                <option value="medium">medium</option>
-                <option value="heavy">heavy</option>
-              </select>
-              <select name="thenBuilding" aria-label="Building to raise (build)">
-                {ALL_BUILDINGS.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-              <label style={{ fontSize: 13.5 }}>
-                tax % <input name="thenRatePct" type="number" defaultValue={50} min={0} max={100} size={3} aria-label="Tax percent (set tax)" />
-              </label>
-            </div>
-            <p style={{ fontSize: 12.5, color: "var(--ink-soft)", margin: "4px 0 0" }}>
-              Training and equipping fulfill <b>partially</b> as resources and slots allow, until
-              the full count is reached. Build and tax orders fire once.
-            </p>
-          </fieldset>
-          <ReqTip
-            heading="Give the Steward this order"
-            body="File an “once X, do Y” instruction. The Steward checks it every turn and fires the action automatically the moment the condition is met."
-            note="Training orders fulfil partially as resources and slots allow; build and tax orders fire once."
-          >
-            <Btn className="btn">🪶 Give the order</Btn>
-          </ReqTip>
-        </CmdForm>
+        <h3 style={{ margin: "14px 0 6px" }}>New standing order</h3>
+        <StewardOrderForm
+          buildings={ALL_BUILDINGS.map((b) => ({ id: b.id, name: b.name }))}
+          fields={RESEARCH_FIELDS.map((f) => ({ id: f.id, name: f.name }))}
+          full={orders.length >= STEWARD_QUEUE_CAP}
+          examples={[
+            { label: "Rich? Raise an army", draft: { whenKind: "gold", whenAmount: 50_000, thenKind: "trainTroops", thenCount: 100, thenType: "footman", thenTier: "light" } },
+            { label: "Drill Yard up → archers", draft: { whenKind: "building", whenBuilding: "drill_yard", whenLevel: 1, thenKind: "trainTroops", thenCount: 50, thenType: "archer", thenTier: "light" } },
+            { label: "Wood piling up → build", draft: { whenKind: "resource", whenResource: "wood", whenAmount: 20_000, thenKind: "build", thenBuilding: "sawyers_mill" } },
+            { label: "Treasury full → lower tax", draft: { whenKind: "gold", whenAmount: 200_000, thenKind: "setTax", thenRatePct: 30 } },
+          ]}
+        />
       </Panel>
     </>
   );

@@ -66,7 +66,10 @@ export async function offerFor(accountId: string): Promise<Offer> {
   const [age, account, purchases] = await Promise.all([currentOpenAge(), findAccount(accountId), purchasesOf(accountId)]);
   const held = entitlementOf(purchases);
   const open = age ? salesOpen(age) : false;
-  const thisAge = Boolean(age && (held.lifetime || held.ages.includes(age.id)));
+  // A guest cannot hold the Charter, so nothing reads as theirs (a grant
+  // recorded on a guest account waits there, unused).
+  const guest = Boolean(account && !account.verifiedAt);
+  const thisAge = !guest && Boolean(age && (held.lifetime || held.ages.includes(age.id)));
   const common =
     !account ? "Sign in first."
     : !account.verifiedAt ? "Save your kingdom first: a guest cannot hold the Charter."
@@ -75,7 +78,7 @@ export async function offerFor(accountId: string): Promise<Offer> {
   return {
     age,
     salesOpen: open,
-    lifetime: held.lifetime,
+    lifetime: !guest && held.lifetime,
     thisAge,
     purchases,
     blocked: {

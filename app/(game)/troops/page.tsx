@@ -479,7 +479,11 @@ export default async function TroopsPage({
                       name="__cmd"
                       value="dischargeTroops"
                       className="btn btn-recall"
-                      confirmText="Discharge these soldiers? Their gear is lost — retraining costs full price again."
+                      confirm={{
+                        title: "Discharge these soldiers?",
+                        body: <p className="cdlg-lede">They go back to the idle peasants. <b>Their gear is lost</b> — training them again costs the full price.</p>,
+                        confirmLabel: "Discharge them",
+                      }}
                     >
                       Discharge
                     </Btn>
@@ -509,7 +513,11 @@ export default async function TroopsPage({
                             value="dismissMercs"
                             className={held > 0 ? "btn btn-recall" : "btn btn-no"}
                             disabled={held < 1}
-                            confirmText="Tear up their contract? NO REFUND — hiring was a one-time price paid outright."
+                            confirm={{
+                              title: "Tear up their contract?",
+                              body: <p className="cdlg-lede"><b>There is no refund</b> — hiring was a one-time price, paid outright.</p>,
+                              confirmLabel: "Dismiss them",
+                            }}
                           >
                             Dismiss
                           </Btn>
@@ -659,7 +667,11 @@ export default async function TroopsPage({
                   <Btn
                     className="btn btn-recall"
                     disabled={p.army.siegeEngineers < 1}
-                    confirmText="Discharge these engineers? Their training is lost — raising them again costs full price."
+                    confirm={{
+                      title: "Discharge these engineers?",
+                      body: <p className="cdlg-lede"><b>Their training is lost</b> — raising them again costs the full price.</p>,
+                      confirmLabel: "Discharge them",
+                    }}
                   >
                     Discharge
                   </Btn>

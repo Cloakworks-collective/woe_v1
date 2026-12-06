@@ -5,7 +5,9 @@ import { listedPlayers } from "@/lib/server/ladder";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
+import Link from "next/link";
 import { memberCap, type Clan } from "@/lib/engine";
+import { AGENTS_PER_HUMAN_CLAN, agentsIn, isAgent } from "@/lib/server/agentRules";
 import type { World } from "@/lib/server/store";
 
 export function ClanPetitions({ world, clan, path = "/clan" }: { world: World; clan: Clan; path?: string }) {
@@ -14,9 +16,14 @@ export function ClanPetitions({ world, clan, path = "/clan" }: { world: World; c
   const full = clan.members.length >= memberCap(clan);
 
   // Anyone bannerless is invitable — minus those already holding an invitation.
+  // Minus AI rulers sworn to a bot clan: they can never be recruited.
   const invitable = listedPlayers(world)
-    .filter((t) => !t.clanId && !invites.some((i) => i.playerId === t.id))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter((t) => !t.clanId && !invites.some((i) => i.playerId === t.id) && !(isAgent(t) && t.spokenFor))
+    .sort((a, b) => Number(isAgent(b)) - Number(isAgent(a)) || a.name.localeCompare(b.name));
+  // Room for AI rulers: a human clan may hold AGENTS_PER_HUMAN_CLAN of them.
+  const aiHere = agentsIn(world, clan);
+  const aiRoom = clan.botClan ? 0 : Math.max(0, AGENTS_PER_HUMAN_CLAN - aiHere);
+  const aiFree = invitable.filter((t) => isAgent(t)).length;
 
   return (
     <div className="clan-gate">
@@ -67,6 +74,17 @@ export function ClanPetitions({ world, clan, path = "/clan" }: { world: World; c
         </table>
       )}
 
+      {aiRoom > 0 && (
+        <div className="clan-ai-note">
+          <b>🤖 Room for {aiRoom === AGENTS_PER_HUMAN_CLAN ? `${aiRoom} AI rulers` : `${aiRoom} more AI ruler`}.</b>{" "}
+          Your clan may hold {AGENTS_PER_HUMAN_CLAN}. They are obedient members: they follow the orders on
+          your Hall, pay their deposits and never scheme for a seat. Each has a temper of its own, and you
+          will never be told which. Invite one below{aiFree ? ` — ${aiFree} free now, marked 🤖` : ""}; the
+          first clan to invite it gets it, at its next login.{" "}
+          <Link href="/guide#ai-rulers">How AI rulers behave →</Link>
+        </div>
+      )}
+
       <h4 className="clan-gate-head">✉ Invitations ({invites.length} standing)</h4>
       {invites.length > 0 && (
         <p className="panel-lede">
@@ -83,7 +101,7 @@ export function ClanPetitions({ world, clan, path = "/clan" }: { world: World; c
           <select name="targetId" aria-label="Empire to invite" style={{ font: "14.5px Verdana", padding: 3 }}>
             {invitable.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name}
+                {isAgent(t) ? `🤖 ${t.name} — AI ruler` : t.name}
               </option>
             ))}
           </select>

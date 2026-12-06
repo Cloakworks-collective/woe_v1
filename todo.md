@@ -37,10 +37,9 @@ The first public age is a beta. **Decided 2026-12-03:**
 
 Open, for the user:
 
-- [ ] Does every beta ruler get the Steward free, or is the Charter simply
-      switched off?
-- [ ] How the beta ends: a real win, or closed by hand on a date.
-- [ ] How many AI rulers (the plan's default is 100 bots and 2 bot clans).
+- [x] The Charter in the beta: sales closed, the admin grants it to testers (2026-12-06).
+- [x] How the beta ends: a real win (decided 2026-12-06). The admin can still end or delete it from `/admin/ages`.
+- [x] How many AI rulers: 100, two bot clans of 16 (32 sworn), 68 free agents (decided 2026-12-06; the `BOT_PLAN` default).
 - [x] Where testers report bugs — **a Discord server (decided 2026-12-05).**
       The in-house forum and world chat were deleted; the game keeps
       only letters (DMs) and clan chat.
@@ -453,3 +452,11 @@ whenever they become the priority.
 **Rendering verdict (settled):** DOM/CSS sprites first, Canvas2D only for the
 battle theater. Three.js is the wrong tool — 3D fights the pixel-art direction
 and costs more than it returns here.
+
+## Art still to draw (PixelLab)
+
+- [x] `siege/rocks` drawn (PixelLab, 2026-12-06); Tower Catapult and Springald pictures swapped to match what they are.
+- [ ] `siege/ballistae` — the attackers' Ballistae show a wheeled catapult (the picture the Tower Catapult now uses); they want a bolt-thrower of their own.
+- [ ] Clan works damage states: `clan/{storage,hall,wonder,beacon}/{1,2,3}-{hurt,wreck}` (24 images), as the town buildings have.
+
+`npx tsx scripts/artAudit.ts` lists what the game draws and has no file for.

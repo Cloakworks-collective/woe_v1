@@ -57,7 +57,7 @@ import {
   type ClanResource,
   type Player,
 } from "../engine";
-import { agentClanGate, markBotClan } from "./agentRules";
+import { AGENTS_PER_HUMAN_CLAN, agentClanGate, markBotClan } from "./agentRules";
 import { readLogsNow } from "./logs";
 import {
   ACTION_TURNS,
@@ -153,7 +153,7 @@ export function clanCommand(
       player.everJoinedClan = true; // founding counts — see ARMY_FLOORS
       save(c);
       put(player);
-      return { ok: true, message: `${title} is founded.` };
+      return { ok: true, message: `${title} is founded. Up to ${AGENTS_PER_HUMAN_CLAN} AI rulers can join it — obedient members; invite them from the Hall.` };
     }
     case "clanRequestJoin": {
       const c = named();

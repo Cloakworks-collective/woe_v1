@@ -346,6 +346,12 @@ export async function TopBar({
               📜 Save your kingdom
             </a>
           )}
+          <a href="/account" role="menuitem" className="throne-link">
+            ⚔ Your account
+          </a>
+          <a href="/account/premium" role="menuitem" className="throne-link">
+            👑 Royal Charter{player.premium ? " — yours" : ""}
+          </a>
           <form action={leaveSession}>
             <button
               type="submit"

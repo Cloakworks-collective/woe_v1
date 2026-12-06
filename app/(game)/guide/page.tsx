@@ -1541,6 +1541,16 @@ export default function GuidePage() {
             cannot be recruited, and that clan takes no one else.
           </li>
           <li>
+            <b>Obedient members.</b> An AI ruler does what its clan asks: it follows the orders on
+            the Hall, pays its deposits, trains and holds its posture when told, and never schemes
+            for a seat. For a young clan short of hands, two of them are good members to have.
+          </li>
+          <li>
+            <b>A temper of its own — and you never know which.</b> Every AI ruler has a character:
+            some are friendly, some wary, some quick to anger and slow to forget. It is never shown.
+            You learn it the way you would learn a stranger&apos;s: by how it treats you.
+          </li>
+          <li>
             <b>No seat.</b> In your clan an AI ruler is a plain member. It cannot be made Officer,
             Vice-Leader or Leader.
           </li>

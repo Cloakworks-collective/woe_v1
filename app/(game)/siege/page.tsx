@@ -57,19 +57,19 @@ const GEAR_ART: Record<string, string> = {
   rams: "siege/rams",
   ballistae: "siege/ballistae",
   trebuchets: "siege/trebuchets",
-  siege_towers: "siege/siege_tower",
+  siege_towers: "siege/siege_towers",
 };
 
-// The Battlements, each with its art (keyed by counter type). Springalds are a
-// ballista on a wall and borrow its picture until they have one of their own.
+// The Battlements, each with its art (keyed by counter type). The Tower
+// Catapult is the wheeled throwing arm; the Springald is the bolt-thrower.
 const COUNTER_ART: Record<CounterType, string> = {
-  rocks: "siege/bill_hooks",
-  forkpoles: "siege/fork_poles",
+  rocks: "siege/rocks",
+  forkpoles: "siege/forkpoles",
   boiling_oil: "siege/boiling_oil",
   hoardings: "siege/hoardings",
   fire_pots: "siege/fire_pots",
-  counter_engine: "siege/counter_engine",
-  springalds: "siege/ballistae",
+  counter_engine: "siege/ballistae",
+  springalds: "siege/counter_engine",
 };
 
 // The three kinds of thing on a wall, in the order a ruler should read them.
@@ -161,6 +161,22 @@ const STOCK_LOW = 0.5;
 
 /** Pieces nothing can damage — they are never worn, so never mended. */
 const NEVER_WORN = new Set(["ropes", "ladders", "forkpoles", "fire_pots", "boiling_oil", "rocks"]);
+
+/** A build price, one resource a line: four costs side by side overflowed the card. */
+function CostList({ costs }: { costs: [ResKind, number][] }) {
+  return (
+    <ul className="bcard-costs bcard-costs-stack">
+      {costs
+        .filter(([, n]) => n > 0)
+        .map(([kind, n]) => (
+          <li key={kind}>
+            <ResIcon kind={kind} size={18} />
+            <span>{n.toLocaleString("en-US")}</span>
+          </li>
+        ))}
+    </ul>
+  );
+}
 
 function Fielded({ owned, crewed }: { owned: number; crewed: number }) {
   const pct = owned > 0 ? Math.round((crewed / owned) * 100) : 0;
@@ -446,17 +462,7 @@ export default async function SiegePage({
                     <div className="bcard-body">
                       <CrewCost crew={g.crew} race={p.race} />
                       <Fielded owned={p.army.siegeGear[t]} crewed={crewed[t]} />
-                      <ul className="bcard-costs" style={{ marginTop: 8 }}>
-                        <li>
-                          {costs
-                            .filter(([, n]) => n > 0)
-                            .map(([kind, n], i) => (
-                              <span key={kind} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: i < costs.length - 1 ? 8 : 0 }}>
-                                <ResIcon kind={kind} size={18} /> {n}
-                              </span>
-                            ))}
-                        </li>
-                      </ul>
+                      <CostList costs={costs} />
                     </div>
                   </div>
                 </div>
@@ -575,17 +581,7 @@ export default async function SiegePage({
                               <Fielded owned={owned} crewed={counterCrewed[ct]} />
                             </>
                           )}
-                          <ul className="bcard-costs" style={{ marginTop: 8 }}>
-                            <li>
-                              {costs
-                                .filter(([, n]) => n > 0)
-                                .map(([kind, n], i) => (
-                                  <span key={kind} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginRight: i < costs.length - 1 ? 8 : 0 }}>
-                                    <ResIcon kind={kind} size={18} /> {n.toLocaleString("en-US")}
-                                  </span>
-                                ))}
-                            </li>
-                          </ul>
+                          <CostList costs={costs} />
                         </div>
                       </div>
                     </div>

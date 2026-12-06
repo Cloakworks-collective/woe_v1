@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
+import { Modal } from "@/components/Modal";
 
 /**
  * A briefing that has to be read before an irreversible order fires.
@@ -54,20 +55,8 @@ export function ConfirmDialog({
   settledKey: string | number | boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
   const openedWith = useRef(settledKey);
-
-  // Escape closes, and focus lands inside so the dialog is reachable by
-  // keyboard alone. The scrim closes on click for the same reason.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    panelRef.current?.focus();
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
 
   // Close when the order lands — see the note at the top of this file.
   useEffect(() => {
@@ -90,22 +79,12 @@ export function ConfirmDialog({
       </button>
 
       {open && (
-        <div className="cdlg-scrim" onClick={() => setOpen(false)} role="presentation">
-          <div
-            className="cdlg"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cdlg-title"
-            tabIndex={-1}
-            ref={panelRef}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="cdlg-title" className="cdlg-title">
-              {title}
-            </h3>
-            {children}
-            <div className="cdlg-actions">
-              <button type="button" className="btn btn-no" onClick={() => setOpen(false)}>
+        <Modal
+          title={title}
+          onClose={close}
+          actions={
+            <>
+              <button type="button" className="btn btn-no" onClick={close}>
                 {cancelLabel}
               </button>
               <CmdForm name={cmd.name} path={cmd.path}>
@@ -114,9 +93,11 @@ export function ConfirmDialog({
                 ))}
                 <Btn className={confirmClassName}>{confirmLabel}</Btn>
               </CmdForm>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          {children}
+        </Modal>
       )}
     </>
   );

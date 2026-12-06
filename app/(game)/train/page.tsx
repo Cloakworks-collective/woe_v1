@@ -337,7 +337,11 @@ export default async function TrainPage({
                       <Btn
                         className="btn btn-recall"
                         title={`Send your own ${unit}s back to the idle-peasant pool. Raising them again costs full price.`}
-                        confirmText={`Discharge these ${unit}s? Raising them again costs full price.`}
+                        confirm={{
+                          title: `Discharge these ${unit}s?`,
+                          body: <p className="cdlg-lede">They go back to the idle peasants. Raising them again costs the full price.</p>,
+                          confirmLabel: "Discharge them",
+                        }}
                       >
                         Discharge
                       </Btn>
