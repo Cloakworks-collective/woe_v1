@@ -32,8 +32,8 @@ function sit(p: Player, score: number): Player {
 }
 
 describe("the question bank", () => {
-  it("is 25 questions, each with a real answer and somewhere to read more", () => {
-    expect(EXAM).toHaveLength(25);
+  it("is 12 questions, each with a real answer and somewhere to read more", () => {
+    expect(EXAM).toHaveLength(12);
     for (const q of EXAM) {
       expect(q.options.length).toBeGreaterThanOrEqual(3);
       expect(q.answer).toBeGreaterThanOrEqual(0);
@@ -86,7 +86,7 @@ describe("sitting the paper", () => {
   it("counts what you got right", () => {
     expect(examState(sit(fresh(), EXAM.length)).correct).toBe(EXAM.length);
     expect(examState(sit(fresh(), 0)).correct).toBe(0);
-    expect(examState(sit(fresh(), 17)).correct).toBe(17);
+    expect(examState(sit(fresh(), 7)).correct).toBe(7);
   });
 
   it("refuses to skip ahead", () => {

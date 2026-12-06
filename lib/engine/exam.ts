@@ -42,7 +42,7 @@ export function sittingFinished(p: Player): boolean {
 /** Reached the mark on the sitting just finished. */
 export function examPassed(p: Player): boolean {
   const s = examState(p);
-  return s.answered >= EXAM.length && s.correct >= EXAM_PASS_MARK;
+  return s.answered >= EXAM.length && s.correct >= Math.min(EXAM_PASS_MARK, EXAM.length);
 }
 
 /**

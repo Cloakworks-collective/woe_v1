@@ -1675,7 +1675,7 @@ export const CLAN_ORDERS = {
 /** The Field Manual exam (lib/constants/exam.ts): the score that passes, out
  *  of its fixed number of questions, and the endowment for passing — paid once
  *  per age, never twice. */
-export let EXAM_PASS_MARK = 15;
+export let EXAM_PASS_MARK = 6;
 export const EXAM_REWARD = {
   gold: 100_000,
   /** Per resource — food, wood, stone and ore each. */

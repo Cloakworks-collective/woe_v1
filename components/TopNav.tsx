@@ -112,7 +112,7 @@ export function TopNav({
               {exam && (
                 <Link href="/exam" onClick={closeMenu}>
                   <Emblem name="medal" sm /> The Examination{" "}
-                  <span className="topnav-menu-sub">25 questions — pass it, and the Collegium pays</span>
+                  <span className="topnav-menu-sub">12 questions — pass it, and the Collegium pays</span>
                 </Link>
               )}
             </div>
