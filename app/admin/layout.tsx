@@ -17,6 +17,7 @@ const ROOMS: { href: string; label: string; hint: string }[] = [
   { href: "/admin/bots", label: "AI rulers", hint: "Each bot's character, kind and last session" },
   { href: "/admin/heartbeat", label: "Heartbeat", hint: "Tick history and health" },
   { href: "/admin/balance", label: "Balance", hint: "Every curve and constant" },
+  { href: "/admin/art", label: "Art", hint: "Every unit, building and advisor picture, by race and damage" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
