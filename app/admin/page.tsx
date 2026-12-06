@@ -95,7 +95,7 @@ export default async function AdminOverview({
   const premium = players.filter((p) => p.premium).length;
   const worldGold = players.reduce((s, p) => s + p.gold + p.bankedGold, 0);
   const winner = world.meta.winner;
-  const forumMode = await accountStoreMode();
+  const accountMode = await accountStoreMode();
 
   return (
     <>
@@ -129,10 +129,10 @@ export default async function AdminOverview({
             tone={storeMode() === "supabase" ? "good" : "warn"}
           />
           <Vital
-            label="Forum store"
-            value={forumMode === "supabase" ? "Supabase" : "local file"}
-            sub={forumMode === "supabase" ? "outlives eras" : "data/forum.json — dev only"}
-            tone={forumMode === "supabase" ? "good" : "warn"}
+            label="Account store"
+            value={accountMode === "supabase" ? "Supabase" : "local file"}
+            sub={accountMode === "supabase" ? "outlives eras" : "data/forum.json — dev only"}
+            tone={accountMode === "supabase" ? "good" : "warn"}
           />
           <Vital
             label={winner ? "Age decided" : "Crown"}
@@ -180,8 +180,8 @@ export default async function AdminOverview({
         <h3>Close the age</h3>
         <p className="flat-sub">
           Seals this age&apos;s Annals for good and opens the next era, named for the current winner.
-          <b> This wipes the world</b> — empires, ladder and in-game chat all reset. The Annals, and
-          the forum, persist.
+          <b> This wipes the world</b> — empires, ladder and in-game chat all reset. The Annals and
+          every account persist.
         </p>
         <form action={adminCloseAge}>
           <button className="flat-btn is-danger" type="submit">Close the age</button>

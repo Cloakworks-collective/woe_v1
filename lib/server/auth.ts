@@ -9,7 +9,6 @@
 // them, and it is what makes "one empire per account per age" a rule that can
 // exist at all. What the account HAS is layered on top and is not identity:
 //
-//   • a forum handle — claimed once, kept forever (lib/server/accounts.ts)
 //   • an empire      — one per age, named and raced afresh each time
 
 import type { NextRequest } from "next/server";
@@ -28,7 +27,7 @@ export async function currentAccountId(): Promise<string | null> {
 
 /**
  * The signed-in account, or null. Never redirects — a stranger is a normal
- * state on the forum, and the game's own pages decide what to do about it.
+ * state on the public pages, and the game's own pages decide what to do about it.
  *
  * Creates the account row on first sight: Supabase owns sign-in, so a valid
  * session is the first this side ever hears of a new person.

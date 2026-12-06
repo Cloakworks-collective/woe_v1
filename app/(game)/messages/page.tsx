@@ -5,7 +5,6 @@ import { ticksAgo } from "@/lib/engine";
 import { BlockLetters } from "@/components/BlockLetters";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
-import { CommsTabs } from "@/components/CommsTabs";
 import { Correspondents, type Correspondent } from "@/components/Correspondents";
 import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
@@ -19,8 +18,8 @@ export const metadata = { title: "Letters" };
 
 export const dynamic = "force-dynamic";
 
-// LETTERS ONLY. World chat lives on its own page and clan talk has always lived
-// in the clan, so this room does one thing: private, permanent threads with
+// LETTERS ONLY. There is no public room, and clan talk has always lived in the
+// clan, so this room does one thing: private, permanent threads with
 // other rulers, one thread per pair.
 //
 // The room is a mailbox, not a form. It opens on the list of conversations you
@@ -84,9 +83,8 @@ export default async function LettersPage({
 
   return (
     <>
-      <LearnLink href="/guide#heralds">Letters, halls &amp; the forum</LearnLink>
+      <LearnLink href="/guide#heralds">Letters &amp; halls</LearnLink>
       <Flash err={err} ok={ok} />
-      <CommsTabs />
       <Panel
         title="Letters"
         info="Private — a letter is between the two of you. Letters are cleared when the age ends."

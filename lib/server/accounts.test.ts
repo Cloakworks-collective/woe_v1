@@ -60,36 +60,6 @@ describe("an account", () => {
   });
 });
 
-describe("the forum name", () => {
-  it("is absent until claimed — an account that only plays has no handle", async () => {
-    const accounts = await import("./accounts");
-    const a = await accounts.createAccount({});
-    expect(a.handle).toBeUndefined();
-
-    expect(await accounts.claimHandle(a.id, "Tokenwright")).toBe(true);
-    expect((await accounts.findAccount(a.id))!.handle).toBe("Tokenwright");
-  });
-
-  it("is claimed once and never renamed", async () => {
-    const accounts = await import("./accounts");
-    const a = await accounts.createAccount({});
-    await accounts.claimHandle(a.id, "First");
-    // A second claim is refused rather than silently overwriting — a poster who
-    // can be renamed has no reputation to build.
-    expect(await accounts.claimHandle(a.id, "Second")).toBe(false);
-    expect((await accounts.findAccount(a.id))!.handle).toBe("First");
-  });
-
-  it("is unique, case-insensitively", async () => {
-    const accounts = await import("./accounts");
-    const a = await accounts.createAccount({});
-    const b = await accounts.createAccount({});
-    expect(await accounts.claimHandle(a.id, "Warlord")).toBe(true);
-    expect(await accounts.claimHandle(b.id, "WARLORD")).toBe(false);
-    expect(await accounts.findAccountByHandle("warlord")).toMatchObject({ id: a.id });
-  });
-});
-
 describe("one empire per account per age", () => {
   const world = (players: Record<string, { id: string; accountId?: string; name: string }>) =>
     ({ players }) as unknown as World;

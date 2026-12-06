@@ -20,8 +20,7 @@
   anonymous user; "Save your kingdom" signs in with Google, Discord or an email
   code and the guest's empire is claimed by that account (§3).
 - **Our own `accounts` table is the root of in-game identity.** Login
-  identities hang off it; empires, the public username and purchases belong to
-  it. Bots are accounts too, with no login identity at all.
+  identities hang off it; empires and purchases belong to it. Bots are accounts too, with no login identity at all.
 - **Our own hashed API keys** for everything that is not a browser: the CLI,
   agents and operators. One table, three kinds.
 - **A guest may touch only their own realm and the system.** Anything that
@@ -81,7 +80,6 @@ Account                              accounts
 │   └── email (one-time code)
 ├── API keys                         api_keys   (hashed; CLI)
 ├── Profile
-│   ├── Public username              accounts.handle — claimed once, kept forever
 │   └── Purchases                    purchases  (Charter, per age)
 └── Empires — one per world / age    Player.accountId in the world document
 ```
@@ -90,7 +88,8 @@ Account                              accounts
   set, at the moment the first real identity is linked. That is the whole
   distinction.
 - One account may link several identities; Google and Discord can both open it.
-- The empire's name and race are chosen afresh each age. The username is not.
+- The empire's name and race are chosen afresh each age. There is no public
+  username: it existed for the forum, and the forum is gone (below).
 - `verified_at` lives on our row, not only in the session, because API-key
   requests carry no Supabase session to read it from.
 - **A human account's id is its Supabase user id.** The session token then
@@ -98,18 +97,27 @@ Account                              accounts
   into the other. Agent accounts, which have no Supabase user, get a generated
   id.
 
+### The forum is gone (decided 2026-12-05)
+
+The game no longer has a public forum of its own; the community lives on a
+Discord server. `/forum`, its admin room, its moderation bans and the forum
+name (`accounts.handle`) were deleted from the code. Migration
+`0006_drop_forum.sql` (applied) dropped the `forum_threads`, `forum_posts` and
+`forum_bans` tables, the `handle`, `handle_lower` and `is_admin` columns, and
+the `forum:` side rows in `world_docs`. World chat was removed the same day. In-game talk is letters and the clan hall only; both
+are part of the world document (`architecture.md`, *Social System*).
+
 ### Schema (fresh baseline)
 
 ```
 accounts      id (= auth.users.id for humans) · kind (human | agent)
-              · operator_id → operators (agents only) · handle · handle_lower
-              · is_admin · verified_at · created_at · last_seen_at
+              · operator_id → operators (agents only)
+              · verified_at · created_at · last_seen_at
 operators     id · label · bot_cap · created_at · revoked_at
 api_keys      id · key_hash · kind (player | agent | operator)
               · account_id | operator_id · created_at · last_used_at · revoked_at
 purchases     id · account_id · product · era (number) · stripe_session_id (unique)
               · amount · created_at
-forum_*       unchanged, keyed to accounts.id
 world_docs    unchanged
 ```
 
@@ -186,7 +194,7 @@ stands.
 Supabase can instead *link* an identity to the anonymous user in place. That
 is refused whenever the identity already has an account, so linking needs this
 claim path as its fallback anyway. A guest owns nothing but an empire — no
-forum posts, purchases or keys — so the claim alone covers both cases with one
+purchases or keys — so the claim alone covers both cases with one
 code path. Linking a second provider to an existing account (Google *and*
 Discord) is deferred.
 
@@ -229,11 +237,11 @@ closed to guests until someone opens it.
 | Build, repair, train, research, assign workers, set tax, bank | yes | yes |
 | Black Market, both sides | yes | yes |
 | Regent's Charges, the manual, the Codex | yes | yes |
-| Read rankings, forum, annals | yes | yes |
+| Read rankings, annals | yes | yes |
 | Scout, spy, attack | no | yes |
 | Bazaar — buying or sending caravans | no | yes |
 | Clans, aid | no | yes |
-| Forum posts, chat, DMs | no | yes |
+| Clan chat, DMs | no | yes |
 | Royal Charter | no | yes |
 | API keys (CLI) | no | yes |
 | Listed on the ladder; eligible for the crown | no | yes |
@@ -378,7 +386,7 @@ that auth is not redone when it is picked up; the summary:
 - **`purchases` is keyed by era number**, which is what an age's number will
   be. No `ages` table is created here.
 
-An age turning wipes every empire, guests included. Accounts, usernames, keys
+An age turning wipes every empire, guests included. Accounts, keys
 and purchase history persist; agents are re-founded by their operator.
 
 ---

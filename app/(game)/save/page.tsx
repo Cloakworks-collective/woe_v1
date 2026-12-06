@@ -37,7 +37,7 @@ export default async function SavePage() {
         </p>
         <ul className="save-why">
           <li>Everything you have built comes with you — nothing resets.</li>
-          <li>The wider realm opens: the ladder, attacks, scouts and spies, the Bazaar, clans and the forum.</li>
+          <li>The wider realm opens: the ladder, attacks, scouts and spies, the Bazaar and clans.</li>
           <li>Your realm is there on any device, and your account founds your empire in every age to come.</li>
         </ul>
         {devAuthEnabled() ? (

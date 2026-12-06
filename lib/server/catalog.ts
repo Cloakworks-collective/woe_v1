@@ -77,7 +77,7 @@ export const CATALOG: CatalogEntry[] = [
   e("market", "blackMarketBuy", { resource: RES, amount: "int" }),
   e("market", "blackMarketSell", { resource: RES, amount: "int" }),
 
-  e("talk", "chat", { channel: "era|clan|dm:<empireId>", body: "text, 800 characters at most" }),
+  e("talk", "chat", { channel: "clan|dm:<empireId>", body: "text, 800 characters at most" }),
   e("talk", "blockRuler", { targetId: "empire id" }),
   e("talk", "unblockRuler", { targetId: "empire id" }),
 

@@ -27,18 +27,31 @@ describe("clan chat retention", () => {
 
   it("trims each clan independently and leaves other channels alone", () => {
     const w = world();
-    say(w, "era", "hello");
+    say(w, "dm:a:b", "hello");
     for (let i = 0; i < CHAT.CLAN_HISTORY + 10; i++) say(w, "clan:c1", `a${i}`);
     for (let i = 0; i < 5; i++) say(w, "clan:c2", `b${i}`);
 
     expect(inChannel(w, "clan:c1")).toHaveLength(CHAT.CLAN_HISTORY);
     expect(inChannel(w, "clan:c2")).toHaveLength(5); // untouched by c1's overflow
-    expect(inChannel(w, "era")).toHaveLength(1); // era chat is not clan-capped
+    expect(inChannel(w, "dm:a:b")).toHaveLength(1); // letters are not clan-capped
   });
 
   it("caps the whole board across channels", () => {
     const w = world();
-    for (let i = 0; i < CHAT.TOTAL_HISTORY + 100; i++) say(w, "era", `e${i}`);
+    for (let i = 0; i < CHAT.TOTAL_HISTORY + 100; i++) say(w, "dm:a:b", `e${i}`);
     expect(w.messages).toHaveLength(CHAT.TOTAL_HISTORY);
+  });
+});
+
+describe("there is no public room", () => {
+  it("refuses any channel that is not a letter or the clan hall", async () => {
+    const { applyOneCommand } = await import("./pipeline");
+    const { seedWorld } = await import("./world");
+    const w = seedWorld();
+    const id = Object.keys(w.players)[0];
+    const r = applyOneCommand(w, id, "chat", { channel: "era", body: "Hear me, everyone!" }).result;
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/no public chat/i);
+    expect(w.messages).toHaveLength(0);
   });
 });

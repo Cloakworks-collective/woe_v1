@@ -9,7 +9,10 @@ import type { World } from "./store";
 
 function wonWorld(): World {
   const w = seedWorld();
-  w.players = { A: newEmpire({ id: "A", name: "Alpha", race: "human" }) };
+  w.players = {
+    A: newEmpire({ id: "A", name: "Alpha", race: "human" }),
+    B: newEmpire({ id: "B", name: "Beta", race: "human" }),
+  };
   w.clans = {};
   w.meta.winner = { kind: "overlord", id: "A", name: "Alpha", atTick: w.meta.tickNumber };
   return w;
@@ -34,7 +37,7 @@ describe("a won age is frozen", () => {
     // would lock players out of even LOOKING at the finished age.
     expect(run(w, "syncPlayer").ok).toBe(true);
     expect(run(w, "grantCharter").ok).toBe(true);
-    expect(run(w, "chat", { channel: "era", body: "well played" }).ok).toBe(true);
+    expect(run(w, "chat", { channel: "dm:B", body: "well played" }).ok).toBe(true);
   });
 
   it("blocks by default — a new command is frozen unless allowlisted", () => {

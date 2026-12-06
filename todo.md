@@ -41,7 +41,11 @@ Open, for the user:
       switched off?
 - [ ] How the beta ends: a real win, or closed by hand on a date.
 - [ ] How many AI rulers (the plan's default is 100 bots and 2 bot clans).
-- [ ] Where testers report bugs.
+- [x] Where testers report bugs — **a Discord server (decided 2026-12-05).**
+      The in-house forum and world chat were deleted; the game keeps
+      only letters (DMs) and clan chat.
+- [ ] **USER: create the Discord server** and hand over the invite link; then
+      add a "Discord / report a bug" link to the top bar and the login page.
 
 To build (after auth and the bots):
 

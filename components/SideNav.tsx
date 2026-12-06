@@ -9,7 +9,7 @@ type Item = { href: string; label: string; icon: string; desc: string; exact?: b
 // war — plus THE WIDER WORLD: the ladder and the age's battles. Those two moved
 // down from the header, which had run out of room once it also carried the
 // realm's name and the throne; and the ladder is visited far too often to live
-// behind a dropdown. What stays up top is the meta: annals, messages, forum,
+// behind a dropdown. What stays up top is the meta: annals, messages,
 // guides, tools, premium.
 //
 // `icon` names an emblem in /art/ui/icons, cut from the PixelLab sheet by

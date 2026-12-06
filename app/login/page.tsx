@@ -258,8 +258,8 @@ export default async function LoginPage({
           <>
             <SignInButtons />
             <p className="gate-note">
-              Played before? The same buttons bring you back to your realm. One account for the
-              game and the <a href="/forum">forum</a>, kept across every age.
+              Played before? The same buttons bring you back to your realm. One account,
+              kept across every age.
             </p>
           </>
         )}

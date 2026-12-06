@@ -874,7 +874,7 @@ function dispatch(
       };
     }
 
-    // ── Forum ─────────────────────────────────────────────────────────
+    // ── Chat ──────────────────────────────────────────────────────────
     case "chat": {
       const body = str(args.body).trim().slice(0, 800);
       if (!body) throw new EngineError("body", "Say something");
@@ -895,7 +895,8 @@ function dispatch(
         const refused = letterProblem(world, player, to, tick, channel);
         if (refused) throw new EngineError("dm", refused);
       } else {
-        channel = "era";
+        // There is no public room: the wider conversation lives on Discord.
+        throw new EngineError("channel", "There is no public chat. Write a letter, or speak in your clan hall.");
       }
       // Letters are exempt: a private thread with one other ruler is not a room
       // anyone can be shouted out of.

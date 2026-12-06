@@ -233,7 +233,7 @@ and reports of attacks suffered, cannot be shared.
 
 ## Chat and notices
 
-Every clan has a channel in the Forum (`clan:<id>`), members only, keeping its
+Every clan has a hall of its own (`/clan/chat`, channel `clan:<id>`), members only, keeping its
 last 200 messages. The Leader or Vice may pin up to 2 messages (`clanPin`); a
 pin is a copy, so it outlives the message, and a third pin takes down the oldest.
 

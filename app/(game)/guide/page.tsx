@@ -187,7 +187,7 @@ export default function GuidePage() {
           <Link href="#clans">🛡️ Clans</Link>
           <Link href="#ai-rulers">🤖 AI Rulers</Link>
           <Link href="#defense">🏰 Defending the Realm</Link>
-          <Link href="#heralds">✉️ Letters, Halls &amp; the Forum</Link>
+          <Link href="#heralds">✉️ Letters &amp; Halls</Link>
           <Link href="#charter">👑 The Royal Charter</Link>
           <Link href="#strategy">🎯 Strategy &amp; First Days</Link>
         </div>
@@ -216,15 +216,10 @@ export default function GuidePage() {
           reset or recovered, because nothing was ever collected that could prove the account is
           yours.
         </p>
-        <h4>One key, three doors</h4>
+        <h4>One key, two doors</h4>
         <ul>
           <li>
             <b>This empire</b>, in a browser.
-          </li>
-          <li>
-            <b>The <Link href="/forum">forum</Link></b>, which outlives every age. The first time
-            you post there you choose a <b>forum name</b> — that one you keep forever, unlike your
-            empire&apos;s. Reading needs no account at all.
           </li>
           <li>
             <b>The terminal client</b>: <code>node cli/woe.mjs link &lt;key&gt;</code>.
@@ -235,7 +230,7 @@ export default function GuidePage() {
           An account may hold <b>exactly one empire in each age</b>. When an age is sealed every
           empire in it is gone — the ladder, the clans, the armies — and your account founds a{" "}
           <b>new</b> one in the age that follows, with a different name and a different race if you
-          like. Your forum name, your posts and your history carry over; the empire does not.
+          like. Your account and your letters carry over; the empire does not.
         </p>
         <p className="guide-tip">
           💡 That rule is why alts cannot stuff a clan or feed a rank: the empire is bound to the
@@ -1619,9 +1614,9 @@ export default function GuidePage() {
         </p>
       </Panel>
 
-      <Guide id="heralds" title="✉️ The Heralds — letters, halls & the forum" illo="buildings/collegium">
+      <Guide id="heralds" title="✉️ The Heralds — letters & halls" illo="buildings/collegium">
         <p>
-          Three places to speak, and they do not outlive each other.
+          Two places to speak inside the game. Everything public lives on the Discord server.
         </p>
         <ul>
           <li>
@@ -1629,16 +1624,8 @@ export default function GuidePage() {
             one thread per pair. Kept: letters outlive the age.
           </li>
           <li>
-            <b><Link href="/messages/chat">World Chat</Link></b> — one public room for everyone
-            playing this age. Also wiped with it.
-          </li>
-          <li>
             <b><Link href="/clan/chat">The clan hall</Link></b> — your banner only. It keeps its
             last words and no more, apart from the {CLAN_PINS} notices its Leader or Vice may pin.
-          </li>
-          <li>
-            <b><Link href="/forum">The Forum</Link></b> — the permanent one. It outlives every age,
-            needs no empire to read, and is where anything worth keeping should go.
           </li>
         </ul>
         <h4>Limits, and why they exist</h4>

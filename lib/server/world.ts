@@ -245,16 +245,7 @@ export function seedWorld(now = new Date()): World {
         text: "🌅 A new age dawns. The five days of peace lift — let the race for the crown begin.",
       },
     ],
-    messages: [
-      {
-        id: "seed-m1",
-        channel: "era",
-        authorId: "bot-eldervale",
-        authorName: "Eldervale",
-        body: "The era peace has lifted. May your walls hold and your granaries overflow.",
-        tick: ERA_PEACE_TICKS,
-      },
-    ],
+    messages: [],
     inbox: {},
   };
 }

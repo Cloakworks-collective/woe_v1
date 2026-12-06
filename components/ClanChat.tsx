@@ -1,5 +1,4 @@
-// The clan's own hall talk, sitting where the clan actually is. The Forum keeps
-// its tab too — this is the same channel, not a second one.
+// The clan's own hall talk, sitting where the clan actually is.
 
 import Link from "next/link";
 import { Btn } from "@/components/Btn";

@@ -201,7 +201,7 @@ per request. What would still have to be built:
 - an age picker after sign-in;
 - the tick and the cron looping over every open age;
 - the in-memory world cache keyed by age;
-- clan chat channels keyed by age (the public forum stays shared).
+- clan chat channels keyed by age.
 
 None of it is in this plan's phases. Until it is built, "the open age" is
 unambiguous and no request needs to name one.

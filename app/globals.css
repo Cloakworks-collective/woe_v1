@@ -633,7 +633,7 @@ h3 {
   align-items: flex-start;
 }
 
-/* Link-tabs (buildings, forum) */
+/* Link-tabs (buildings) */
 .tabs {
   display: flex;
   gap: 4px;
@@ -4847,44 +4847,6 @@ a.repair-hint:hover {
   color: var(--heading);
 }
 
-/* ── Rendered Markdown in forum posts ─────────────────────────────────────
-   Scoped to .md so a post can never restyle the page around it. */
-.md > :first-child { margin-top: 0; }
-.md > :last-child { margin-bottom: 0; }
-.md p { margin: 0 0 10px; line-height: 1.6; overflow-wrap: anywhere; }
-.md h4 {
-  margin: 16px 0 6px;
-  font: 700 15.5px var(--font-heading, Georgia), Georgia, serif;
-  color: var(--coin);
-}
-.md ul, .md ol { margin: 0 0 10px; padding-left: 22px; }
-.md li { margin: 3px 0; line-height: 1.55; }
-.md blockquote {
-  margin: 0 0 10px;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--flat-line);
-  color: var(--ink-soft);
-}
-.md code {
-  font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: rgba(0, 0, 0, 0.16);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-.md pre {
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.2);
-  overflow-x: auto;
-}
-.md pre code { background: none; padding: 0; }
-/* A wide table must scroll inside the post, never widen the page. */
-.md table { border-collapse: collapse; margin: 0 0 10px; display: block; overflow-x: auto; }
-.md th, .md td { border: 1px solid var(--flat-line); padding: 4px 9px; text-align: left; }
-.md th { background: rgba(0, 0, 0, 0.14); }
-.md hr { border: 0; border-top: 1px solid var(--flat-line); margin: 14px 0; }
-
 /* The Collegium's standing offer, under the Charges on the Command View. */
 .collegium-lede {
   font-size: 14px;
@@ -8026,10 +7988,10 @@ body {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   FLAT — the plain surfaces: the forum and the admin console.
+   FLAT — the plain surface: the admin console.
    ═══════════════════════════════════════════════════════════════════════════
-   Same palette, none of the carpentry. Both of these are places you go to WORK:
-   read a long thread, ban an account, tune fifty numbers. The wood-and-rivet
+   Same palette, none of the carpentry. This is a place you go to WORK: ban an
+   account, tune fifty numbers. The wood-and-rivet
    chrome that makes the game feel like a game makes those jobs harder — it eats
    vertical space, fights dense tables, and turns every input into a texture.
    So: flat panels, one hairline border, real form controls, generous hit areas.
@@ -8977,148 +8939,6 @@ tr:target > td {
 .wc-commit { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .wc-review { animation: none; }
-}
-
-/* ── The forum's rich-text editor (Quill "snow", repainted) ────────────────
-   Quill's own stylesheet is imported by the editor component, because it
-   carries structure worth keeping — icon sizing, dropdown positioning, the
-   editor's scroll behaviour — and reimplementing that by hand would be a lot
-   of fragile CSS to own.
-
-   What it does NOT carry is any notion of a theme: it hard-codes #fff, #ccc
-   and #444, which reads as a Google text box pasted onto a parchment board and
-   is unreadable outright in dark mode. So everything below is COLOUR only,
-   written in the flat theme's tokens, layered on top.
-
-   Scoped under .flat so nothing here can reach the medieval game shell. */
-.flat .editor-shell {
-  border: 1px solid var(--flat-line-strong);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--parchment);
-}
-:root[data-theme="dark"] .flat .editor-shell {
-  background: #1c1409;
-  color: #ecdcb8;
-}
-/* Focus reads the same as every other field on the board. */
-.flat .editor-shell:focus-within {
-  outline: 2px solid var(--coin);
-  outline-offset: 1px;
-}
-
-/* Toolbar */
-.flat .ql-toolbar {
-  border: 0;
-  border-bottom: 1px solid var(--flat-line-strong);
-  padding: 6px 8px;
-  background: color-mix(in srgb, var(--flat-line) 22%, transparent);
-  font-family: Verdana, sans-serif;
-}
-.flat .ql-toolbar button,
-.flat .ql-toolbar .ql-picker-label {
-  border-radius: 4px;
-}
-.flat .ql-toolbar button:hover,
-.flat .ql-toolbar .ql-picker-label:hover {
-  background: color-mix(in srgb, var(--coin) 16%, transparent);
-}
-/* Quill draws its icons as inline SVG strokes; recolour them rather than
-   shipping an icon set. */
-.flat .ql-snow .ql-stroke {
-  stroke: var(--ink-soft);
-}
-.flat .ql-snow .ql-fill {
-  fill: var(--ink-soft);
-}
-.flat .ql-snow .ql-picker {
-  color: var(--ink-soft);
-}
-.flat .ql-toolbar button:hover .ql-stroke,
-.flat .ql-toolbar button.ql-active .ql-stroke {
-  stroke: var(--coin);
-}
-.flat .ql-toolbar button:hover .ql-fill,
-.flat .ql-toolbar button.ql-active .ql-fill {
-  fill: var(--coin);
-}
-.flat .ql-toolbar button.ql-active,
-.flat .ql-toolbar .ql-picker-label.ql-active {
-  color: var(--coin);
-}
-/* The header dropdown */
-.flat .ql-snow .ql-picker-options {
-  background: var(--flat-card);
-  border: 1px solid var(--flat-line);
-  border-radius: 5px;
-  padding: 4px;
-}
-.flat .ql-snow .ql-picker-item:hover {
-  color: var(--coin);
-}
-
-/* The writing surface */
-.flat .ql-container {
-  border: 0;
-  font: 14.5px/1.6 Verdana, sans-serif;
-  color: var(--ink);
-}
-.flat .ql-editor {
-  padding: 12px 14px;
-}
-.flat .ql-editor.ql-blank::before {
-  color: var(--ink-soft);
-  opacity: 0.75;
-  font-style: normal;
-  left: 14px;
-  right: 14px;
-}
-.flat .ql-editor blockquote {
-  border-left: 3px solid var(--flat-line);
-  padding-left: 12px;
-  color: var(--ink-soft);
-  margin: 0 0 10px;
-}
-.flat .ql-editor pre.ql-syntax {
-  background: rgba(0, 0, 0, 0.2);
-  color: inherit;
-  border-radius: 5px;
-  padding: 10px 12px;
-}
-.flat .ql-editor a {
-  color: var(--coin);
-}
-
-/* The link tooltip Quill pops when you click "link" */
-.flat .ql-snow .ql-tooltip {
-  background: var(--flat-card);
-  border: 1px solid var(--flat-line);
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-  color: var(--ink);
-}
-.flat .ql-snow .ql-tooltip input[type="text"] {
-  background: var(--parchment);
-  border: 1px solid var(--flat-line);
-  border-radius: 4px;
-  color: var(--ink);
-  padding: 4px 7px;
-}
-.flat .ql-snow .ql-tooltip a.ql-action,
-.flat .ql-snow .ql-tooltip a.ql-remove {
-  color: var(--coin);
-}
-
-/* The textarea Quill replaces. Kept in the DOM (it is the field that submits)
-   but taken out of the layout once the editor is driving it. */
-.editor-fallback.is-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* ── Vacation: the confirm dialog ─────────────────────────
@@ -10143,136 +9963,6 @@ html.dark .br-verdict {
   white-space: nowrap;
   font-size: 0.72em;
 }
-
-/* ── Forum: the furniture of an inhabited board ────────────────────────────
-   Reactions, quote links, the identity hover card, unread markers, the emoji
-   strip and the bell. All of it rides the flat-* theme variables so dark mode
-   comes for free. */
-
-.freact-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--flat-line);
-}
-.freact {
-  border: 1px solid var(--flat-line);
-  background: transparent;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 14px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.freact:disabled { cursor: default; opacity: 0.6; }
-.freact.is-on {
-  border-color: var(--flat-accent, #8a6d3b);
-  background: color-mix(in srgb, var(--flat-accent, #8a6d3b) 14%, transparent);
-}
-.freact-n { margin-left: 4px; font-size: 12px; font-weight: 700; }
-.freact-quote { margin-left: auto; text-decoration: none; }
-
-/* The poster's life in the game, on hover or focus. */
-.fpop-wrap { position: relative; cursor: help; }
-.fpop-wrap:focus { outline: none; }
-.fpop {
-  display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 40;
-  min-width: 200px;
-  padding: 8px 10px;
-  border: 1px solid var(--flat-line);
-  border-radius: 6px;
-  background: var(--flat-card);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-  font-size: 13px;
-  font-weight: 400;
-}
-.fpop-wrap:hover .fpop,
-.fpop-wrap:focus-within .fpop,
-.fpop-wrap:focus .fpop { display: block; }
-.fpop b { display: block; margin-bottom: 2px; }
-.fpop-line { display: block; opacity: 0.85; }
-
-/* Unread: the bold row, the dot, and the "new since" rule on the post. */
-.frow-unread td:first-child { position: relative; }
-.fnew-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: var(--flat-accent, #8a6d3b);
-  vertical-align: middle;
-}
-.fnew-line {
-  margin: 0 0 8px;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--flat-accent, #8a6d3b);
-  border-left: 3px solid var(--flat-accent, #8a6d3b);
-}
-
-/* The emoji strip under the editor. */
-.femoji-row { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
-.femoji {
-  border: none;
-  background: transparent;
-  font-size: 17px;
-  line-height: 1.4;
-  padding: 2px 4px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.femoji:hover { background: color-mix(in srgb, var(--flat-accent, #8a6d3b) 16%, transparent); }
-
-/* The bell — a no-JS <details> dropdown. */
-.fbell { position: relative; }
-.fbell summary {
-  list-style: none;
-  cursor: pointer;
-  font-size: 17px;
-  user-select: none;
-}
-.fbell summary::-webkit-details-marker { display: none; }
-.fbell-n {
-  font-size: 11px;
-  font-weight: 800;
-  background: var(--flat-accent, #8a6d3b);
-  color: #fff;
-  border-radius: 999px;
-  padding: 0 5px;
-  margin-left: 2px;
-  vertical-align: super;
-}
-.fbell-pop {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 50;
-  width: min(320px, 84vw);
-  padding: 10px 12px;
-  border: 1px solid var(--flat-line);
-  border-radius: 6px;
-  background: var(--flat-card);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
-  font-size: 13.5px;
-}
-.fbell-pop a {
-  display: block;
-  padding: 5px 0;
-  border-bottom: 1px dashed var(--flat-line);
-  text-decoration: none;
-}
-.fbell-pop a:last-child { border-bottom: none; }
 
 /* ── "AI" badge — an empire played by an AI agent (spec/ai_bots.md). */
 .ai-badge {

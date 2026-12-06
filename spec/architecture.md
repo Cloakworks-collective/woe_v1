@@ -66,17 +66,18 @@ recency). The ladder is the world; the XP bands (`combat.md`) make your
 
 
 
-### Social System (forum-style)
+### Social System
 
-Three channels, different lifetimes:
+Two channels inside the game, and no public room (decided 2026-12-05):
 
 | Channel       | Scope                | Lifetime                          |
 |---------------|----------------------|-----------------------------------|
-| **Era chat**  | Global, everyone     | Wiped when the era ends           |
 | **Clan chat** | Clan members         | Wiped when the era ends           |
 | **DMs**       | Player ↔ player      | **Permanent** — persists across eras |
 
-Forum-style threads (not just a scrolling feed): posts, replies, timestamps.
+Everything public — announcements, bug reports, strategy talk, the world's
+arguments — lives on a Discord server. The game has no forum and no world
+chat; `cmd:chat` refuses any channel that is not a letter or the clan hall.
 Permanent things that survive era resets: DMs, player accounts/titles, clan
 war records, era history (winners' names). Everything in-world (chat, state,
 ladder) resets with the era.
@@ -503,7 +504,7 @@ Every read runs due wall-clock ticks first, like every page and command.
 | `cmd:clanDeposit`    | Deposit gold/resources into clan storage     |
 | `cmd:clanWithdraw`   | Withdraw from clan storage (≤ 3× lifetime deposits) |
 | `cmd:clanManage`     | Leadership: build, appoint, invite/kick, declare war, set diplomacy |
-| `cmd:chat`           | Post to world chat, clan chat, or DM (forum-style) |
+| `cmd:chat`           | Post to clan chat or a DM (no public channel) |
 | `cmd:queueBuild` / `cmd:queueBuildCancel` | Premium: manage the Steward's build queue (`clans.md`) |
 | `cmd:queueResearch` / `cmd:queueResearchCancel` | Premium: manage the research queue |
 | `cmd:orderAdd` / `cmd:orderRemove` | Premium: standing orders ("once X, do Y") |
@@ -638,7 +639,7 @@ it, timing-safe check). Crown decrees bypass the game pipeline:
   server — serverless can't hold sockets. API routes and the tick write
   events to an `events` table / broadcast channels; clients subscribe to
   their own channel (private events), their clan channel, and public
-  channels (ladder, world chat, market prices).
+  channels (ladder, market prices).
 - **Tick:** **Vercel Cron** hits `/api/tick` every 10 minutes (secured by
   `CRON_SECRET`); a designated tick runs the daily reset + scattering.
   Ticks are numbered and idempotent — the handler processes all ticks since

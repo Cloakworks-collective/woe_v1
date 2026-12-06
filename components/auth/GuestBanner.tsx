@@ -20,7 +20,7 @@ export function GuestBanner({ player, tick }: { player: Player; tick: number }) 
         </div>
         <div className="alert-body">
           You rule as a guest: your own realm is yours to build, but the ladder, attacks, the
-          Bazaar, clans and the forum open only once the kingdom is saved.
+          Bazaar and clans open only once the kingdom is saved.
         </div>
         <div className="alert-actions">
           <Link className="alert-cta" href="/save">

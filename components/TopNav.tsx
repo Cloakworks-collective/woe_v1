@@ -13,8 +13,7 @@ function Emblem({ name, sm }: { name: string; sm?: boolean }) {
 }
 
 /**
- * The desktop top bar for META links — the annals, the Heralds (letters, the
- * world chat and the public forum),
+ * The desktop top bar for META links — the annals, letters,
  * guides, the sandboxes and the Charter. Everything you MANAGE lives in the
  * left SideNav, and so now does the wider world: the ladder and the age's
  * battles moved down there, because the header also carries the realm's name
@@ -65,7 +64,7 @@ export function TopNav({
   const guidesActive =
     pathname.startsWith("/guide") || pathname.startsWith("/almanac") || pathname.startsWith("/exam");
   const toolsActive = pathname.startsWith("/tools");
-  const commsActive = pathname.startsWith("/messages") || pathname.startsWith("/forum");
+  const commsActive = pathname.startsWith("/messages");
   const closeMenu = (e: MouseEvent<HTMLAnchorElement>) =>
     e.currentTarget.closest("details")?.removeAttribute("open");
 
@@ -90,26 +89,13 @@ export function TopNav({
             </div>
           </details>
 
-          <details className="topnav-dd">
-            <summary className={commsActive ? "active" : ""} title="Where the realm's words travel — letters, world chat, and the public forum">
-              <Emblem name="letter" /> Heralds
-            </summary>
-            <div className="topnav-menu" role="menu">
-              <Link href="/messages" onClick={closeMenu}>
-                <Emblem name="letter" sm /> Letters{" "}
-                <span className="topnav-menu-sub">private & permanent, one ruler at a time</span>
-              </Link>
-              <Link href="/messages/chat" onClick={closeMenu}>
-                <Emblem name="forum" sm /> World Chat{" "}
-                <span className="topnav-menu-sub">one public room for this age — wiped when it ends</span>
-              </Link>
-              <div className="topnav-menu-head">Beyond the age</div>
-              <Link href="/forum" onClick={closeMenu}>
-                <Emblem name="chronicle" sm /> The Forum{" "}
-                <span className="topnav-menu-sub">its own login — outlives every era</span>
-              </Link>
-            </div>
-          </details>
+          <Link
+            href="/messages"
+            className={commsActive ? "active" : ""}
+            title="Letters — private and permanent, one ruler at a time"
+          >
+            <Emblem name="letter" /> Letters
+          </Link>
 
 
           <details className="topnav-dd">

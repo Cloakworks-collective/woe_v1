@@ -16,7 +16,7 @@ import { worldServiceEnabled } from "./worldClient";
 
 export interface ForumMessage {
   id: string;
-  channel: string; // "era" | `clan:${clanId}` | `dm:${idA}:${idB}` (sorted ids)
+  channel: string; // `clan:${clanId}` | `dm:${idA}:${idB}` (sorted ids)
   authorId: string;
   authorName: string;
   body: string;

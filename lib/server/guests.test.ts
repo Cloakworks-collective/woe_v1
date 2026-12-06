@@ -127,7 +127,7 @@ describe("saving a kingdom", () => {
     expect(w.players.G.accountId).toBe("acc-new");
     expect(w.players.G.guest).toBe(false);
     // No longer refused at the guest gate.
-    expect(run(w, "G", "chat", { channel: "era", body: "hello" }).guestBlocked).toBeUndefined();
+    expect(run(w, "G", "chat", { channel: "dm:S", body: "hello" }).guestBlocked).toBeUndefined();
     expect(listedPlayers(w).some((p) => p.id === "G")).toBe(true);
   });
 

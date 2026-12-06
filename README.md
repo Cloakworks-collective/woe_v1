@@ -153,13 +153,9 @@ Anything heavy or append-only lives in **prefixed rows of the same
   kilobytes each). The doc keeps a 300-entry metadata index; only the report
   page pays for the detail. Rows are pruned after 45 days — beyond anything
   the index or the chronicle can still link to.
-- **`forum:t:<id>` / `forum:read:<account>`** — the forum's reactions, edit
-  stamps, reply links, tags and per-reader progress. The forum's own tables
-  are fixed columns; this is where a forum feature lands without DDL.
 
-Both kinds are written outside the single-writer discipline on purpose:
-battle docs are immutable once filed, and forum rows are compare-and-swapped
-per thread.
+They are written outside the single-writer discipline on purpose: battle docs
+are immutable once filed.
 
 ### The wire — the world travels as change, not as the book
 
@@ -204,12 +200,12 @@ Unset the env var and you're back on the in-process store — one variable,
 fully reversible. In production the same process runs on any always-on box
 (the repo ships a Dockerfile + fly.toml for Fly). **Durability note:** in
 service mode the world's source of truth is the service's disk snapshot —
-back up *that* volume; Supabase holds accounts, the forum, battle reports
+back up *that* volume; Supabase holds accounts, battle reports
 and the spectator snapshots.
 
 **Supabase sizing** (measured + extrapolated): at 500 players the service
-keeps the world off Supabase entirely; what remains is accounts + forum
-(tens of MB), battle docs (~360MB/month, pruned at 45 days), snapshots.
+keeps the world off Supabase entirely; what remains is accounts
+(a few MB), battle docs (~360MB/month, pruned at 45 days), snapshots.
 **Free tier dies on battle docs; Pro is ample.** Without the service,
 direct-to-Supabase mode caps near ~50 truly active players — every command
 rewrites the whole doc, and no tier fixes an architecture bill.
