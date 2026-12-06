@@ -10471,21 +10471,26 @@ html.dark .br-verdict {
 .dismissible { position: relative; }
 .dismissible > .alert { padding-right: 40px; }
 .dismiss-x {
+  /* A quiet glyph inside the ribbon, centred on the row — not a white disc
+     hanging off its edge. It brightens and gains a soft plate on hover. */
   position: absolute;
-  top: 16px;
+  top: 50%;
   right: 34px;
-  width: 26px;
-  height: 26px;
+  transform: translateY(-50%);
+  margin-top: -1px; /* the ribbon's bottom margin, so it centres on the bar itself */
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
-  font: 700 13px/1 Verdana, sans-serif;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255, 240, 210, 0.6);
+  font: 400 20px/1 Georgia, serif;
   cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
 }
-.dismiss-x:hover { background: rgba(0, 0, 0, 0.45); }
+.dismiss-x:hover { color: #fff6e2; background: rgba(0, 0, 0, 0.28); }
 .dismiss-x:focus-visible { outline: 2px solid #f2d796; outline-offset: 2px; }
 
 /* The census: workers on the left, the forces table (own | hired) wider. */
@@ -10547,7 +10552,7 @@ html.dark .br-verdict {
 .alarm-counsel .alarm-head { display: block; font-size: 15.5px; margin-bottom: 4px; }
 .alarm-counsel p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; }
 .alarm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.dismissible .alert.alert-brief { padding-right: 34px; }
+.dismissible .alert.alert-brief { padding-right: 30px; }
 .alarm-actions .btn { text-decoration: none; }
 .alert-brief .alert-icon-glyph { font-size: 22px; line-height: 1; padding: 6px; }
 

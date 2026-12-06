@@ -14,7 +14,7 @@ export function Dismissible({ children, label = "Close this notice" }: { childre
     <div className="dismissible">
       {children}
       <button type="button" className="dismiss-x" aria-label={label} title={label} onClick={() => setOpen(false)}>
-        ✕
+        ×
       </button>
     </div>
   );
