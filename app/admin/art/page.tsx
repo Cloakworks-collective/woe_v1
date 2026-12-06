@@ -47,7 +47,7 @@ const list = (rel: string) => {
 };
 const title = (id: string) => id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-function Pic({ rel, label, size = 192 }: { rel: string; label?: string; size?: number }) {
+function Pic({ rel, label, size = 240 }: { rel: string; label?: string; size?: number }) {
   const ok = exists(rel);
   return (
     <figure className="ag-pic" title={rel}>
@@ -179,7 +179,7 @@ function Advisors() {
             <tr key={r}>
               <th>{RACE_NAMES[r]}</th>
               {ADVISORS.map((a) => (
-                <td key={a.key}><Pic rel={`advisors/${r}/${a.key}.png`} label={ADVISOR_NAMES[r][a.key]} size={240} /></td>
+                <td key={a.key}><Pic rel={`advisors/${r}/${a.key}.png`} label={ADVISOR_NAMES[r][a.key]} size={300} /></td>
               ))}
             </tr>
           ))}
@@ -229,7 +229,7 @@ function Other() {
           </h3>
           <div className="ag-flow">
             {files.map((f) => (
-              <Pic key={f} rel={f} label={f.slice(d.name.length + 1).replace(/\.png$/, "")} size={d.name === "ui" ? 128 : 176} />
+              <Pic key={f} rel={f} label={f.slice(d.name.length + 1).replace(/\.png$/, "")} size={d.name === "ui" ? 160 : 220} />
             ))}
           </div>
         </section>

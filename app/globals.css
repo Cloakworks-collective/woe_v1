@@ -10628,12 +10628,12 @@ html.dark .br-verdict {
 .ag-na { color: var(--ink-soft); }
 .ag-pic { margin: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
 .ag-pic img { image-rendering: pixelated; object-fit: contain; background: color-mix(in srgb, var(--ink) 5%, transparent); border-radius: 4px; }
-.ag-pic figcaption { font-size: 12px; color: var(--ink-soft); max-width: 240px; overflow-wrap: anywhere; }
+.ag-pic figcaption { font-size: 12px; color: var(--ink-soft); max-width: 300px; overflow-wrap: anywhere; }
 .ag-missing { display: inline-flex; align-items: center; justify-content: center; border: 2px dashed #b3382a; color: #b3382a; font-size: 11px; border-radius: 4px; }
 .ag-bld { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .ag-flow { display: flex; flex-wrap: wrap; gap: 10px; }
 .flat-card { overflow-x: auto; }
-.ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(940px, 1fr)); gap: 14px; }
+.ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(1160px, 1fr)); gap: 14px; }
 .ag-cards > .flat-card { margin: 0; }
 .ag-note { font: 500 12px Verdana, sans-serif; color: var(--ink-soft); margin-left: 8px; text-transform: none; letter-spacing: 0; }
 .ag-tabs .flat-btn.is-on { box-shadow: inset 0 0 0 2px #f2d796; text-decoration: none; }
