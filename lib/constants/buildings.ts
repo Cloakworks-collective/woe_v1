@@ -30,28 +30,49 @@ export type BuildingId =
   | "armoury"
   | "walls";
 
-import { STORAGE_COST } from "./balance";
+import {
+  CARAVAN_CAPACITY_PER_MARKET_LEVEL,
+  COST_BAND_TOP_LEVELS,
+  MAX_BUILDING_LEVEL,
+  MAX_TIERED_LEVEL,
+  POP_GROWTH,
+  STORAGE_COST,
+  TROOPS_PER_MUSTER_HALL,
+  WARWORKS_BONUS_PER_LEVEL,
+} from "./balance";
+import { caravanDeliveryTurnsAt, researchOutputAtLevel, shelterAtLevel, workerOutputAtLevel } from "./derived";
 
 export interface BuildingMeta {
   id: BuildingId;
   name: string;
-  desc: string;
+  readonly desc: string;
 }
 
+// Descriptions are computed (`get desc()`), so they state the numbers in force —
+// including an age's own ruleset — rather than the ones they were written with.
+const fmtN = (n: number) => Math.round(n).toLocaleString("en-US");
+const outputs = (f: (l: number) => number) => `${fmtN(f(1))}→${fmtN(f(MAX_BUILDING_LEVEL))}/turn`;
+const shelterGrowth = () => {
+  const r = shelterAtLevel("granary", 2) / Math.max(1, shelterAtLevel("granary", 1));
+  return `${Math.round(r * 10) / 10}×`;
+};
+const shelters = (what: string) =>
+  `Shelters ${what} — capacity grows ${shelterGrowth()} per level, to level ${STORAGE_COST.MAX_LEVEL}`;
+
 export const CIVILIAN_BUILDINGS: BuildingMeta[] = [
-  { id: "grange", name: "The Grange", desc: "Each level lifts every farmer's food output (10/turn at L1 → 100 at L10). Farmers are unlimited." },
-  { id: "masons_quarry", name: "Mason's Quarry", desc: "Each level lifts every quarryman's stone output (10→100/turn). Quarrymen are unlimited." },
-  { id: "deepvein_mine", name: "Deepvein Mine", desc: "Each level lifts every miner's ore output (10→100/turn). Miners are unlimited." },
-  { id: "sawyers_mill", name: "Sawyer's Mill", desc: "Each level lifts every lumberjack's wood output (10→100/turn). Lumberjacks are unlimited." },
-  { id: "granary", name: "Granary", desc: "Shelters food from raiders — capacity grows 1.9× per level, to level 12" },
-  { id: "timberyard", name: "Timberyard", desc: "Shelters wood from raiders — capacity grows 1.9× per level, to level 12" },
-  { id: "masons_yard", name: "Mason's Yard", desc: "Shelters stone from raiders — capacity grows 1.9× per level, to level 12" },
-  { id: "ironhold", name: "Ironhold", desc: "Shelters ore from raiders — capacity grows 1.9× per level, to level 12" },
-  { id: "counting_house", name: "Counting House", desc: "Bank — shelters gold from a castle assault; capacity grows 1.9× per level, to level 12" },
-  { id: "market_square", name: "Market Square", desc: "Merchants are unlimited; each level adds 10,000 to what every caravan carries AND shortens the road to the Bazaar (L1: 60 turns → L10: 6)" },
-  { id: "collegium", name: "The Collegium", desc: "Researchers are unlimited; each level lifts every scholar's research (10→100/turn)" },
-  { id: "shadow_guild", name: "Shadow Guild", desc: "Each level unlocks one spy mission, from Torch the Stores at level 1 up to Steal the Learning at level 10, and makes every spy do more. Your own spies are capped at a share of your people; hired ones sit on top" },
-  { id: "rangers_lodge", name: "Ranger's Lodge", desc: "Each level unlocks one scouting mission, from Survey Resources at level 1 up to Map Standing Orders at level 10, and each cuts the scouts a mission needs. Every level also makes your realm harder to scout and to spy on. Your own scouts are capped at a share of your people; hired ones sit on top" },
+  { id: "grange", name: "The Grange", get desc() { return `Each level lifts every farmer's food output (${outputs(workerOutputAtLevel)}). Farmers are unlimited.`; } },
+  { id: "masons_quarry", name: "Mason's Quarry", get desc() { return `Each level lifts every quarryman's stone output (${outputs(workerOutputAtLevel)}). Quarrymen are unlimited.`; } },
+  { id: "deepvein_mine", name: "Deepvein Mine", get desc() { return `Each level lifts every miner's ore output (${outputs(workerOutputAtLevel)}). Miners are unlimited.`; } },
+  { id: "sawyers_mill", name: "Sawyer's Mill", get desc() { return `Each level lifts every lumberjack's wood output (${outputs(workerOutputAtLevel)}). Lumberjacks are unlimited.`; } },
+  { id: "granary", name: "Granary", get desc() { return shelters("food from raiders"); } },
+  { id: "timberyard", name: "Timberyard", get desc() { return shelters("wood from raiders"); } },
+  { id: "masons_yard", name: "Mason's Yard", get desc() { return shelters("stone from raiders"); } },
+  { id: "ironhold", name: "Ironhold", get desc() { return shelters("ore from raiders"); } },
+  { id: "counting_house", name: "Counting House", get desc() { return `Bank — shelters gold from a castle assault; capacity grows ${shelterGrowth()} per level, to level ${STORAGE_COST.MAX_LEVEL}`; } },
+  { id: "market_square", name: "Market Square", get desc() { return `Merchants are unlimited; each level adds ${fmtN(CARAVAN_CAPACITY_PER_MARKET_LEVEL)} to what every caravan carries AND shortens the road to the Bazaar (L1: ${caravanDeliveryTurnsAt(1)} turns → L${MAX_BUILDING_LEVEL}: ${caravanDeliveryTurnsAt(MAX_BUILDING_LEVEL)})`; } },
+  { id: "collegium", name: "The Collegium", get desc() { return `Researchers are unlimited; each level lifts every scholar's research (${outputs(researchOutputAtLevel)})`; } },
+  { id: "shadow_guild", name: "Shadow Guild", get desc() { return `Each level unlocks one spy mission, from Torch the Stores at level 1 up to Steal the Learning at level ${MAX_BUILDING_LEVEL}, and makes every spy do more. Your own spies are capped at a share of your people; hired ones sit on top`; } },
+  { id: "rangers_lodge", name: "Ranger's Lodge", get desc() { return `Each level unlocks one scouting mission, from Survey Resources at level 1 up to Map Standing Orders at level ${MAX_BUILDING_LEVEL}, and each cuts the scouts a mission needs. Every level also makes your realm harder to scout and to spy on. Your own scouts are capped at a share of your people; hired ones sit on top`; } },
 ];
 
 export const CIVILIAN_LEVELLED_IDS = CIVILIAN_BUILDINGS.map((b) => b.id);
@@ -67,14 +88,14 @@ export const RESOURCE_BUILDING_IDS = [
 ] as const satisfies readonly BuildingId[];
 
 export const MILITARY_BUILDINGS: BuildingMeta[] = [
-  { id: "muster_hall", name: "Muster Hall", desc: "Barracks — houses 10 troops each (counted)" },
-  { id: "drill_yard", name: "Drill Yard", desc: "Footmen: light → medium → heavy (levels 1–3)" },
-  { id: "fletchers_range", name: "Fletcher's Range", desc: "Archers: light → medium → heavy (levels 1–3)" },
-  { id: "knights_stables", name: "Knights' Stables", desc: "Cavalry: light → medium → heavy (levels 1–3)" },
-  { id: "forge", name: "The Forge", desc: "Better weapons: +5% attack per level for every regular you field (levels 1–10)" },
-  { id: "armoury", name: "The Armoury", desc: "Better mail: +5% defence per level for every regular you field (levels 1–10)" },
-  { id: "war_foundry", name: "The Engine Yard", desc: "Siege engineering ladder (levels 1–10)" },
-  { id: "walls", name: "The Walls", desc: "Defence (levels 1–10); damaged walls cut pop growth up to 50%" },
+  { id: "muster_hall", name: "Muster Hall", get desc() { return `Barracks — houses ${TROOPS_PER_MUSTER_HALL} troops each (counted)`; } },
+  { id: "drill_yard", name: "Drill Yard", get desc() { return `Footmen: light → medium → heavy (levels 1–${MAX_TIERED_LEVEL})`; } },
+  { id: "fletchers_range", name: "Fletcher's Range", get desc() { return `Archers: light → medium → heavy (levels 1–${MAX_TIERED_LEVEL})`; } },
+  { id: "knights_stables", name: "Knights' Stables", get desc() { return `Cavalry: light → medium → heavy (levels 1–${MAX_TIERED_LEVEL})`; } },
+  { id: "forge", name: "The Forge", get desc() { return `Better weapons: +${Math.round(WARWORKS_BONUS_PER_LEVEL * 100)}% attack per level for every regular you field (levels 1–${MAX_BUILDING_LEVEL})`; } },
+  { id: "armoury", name: "The Armoury", get desc() { return `Better mail: +${Math.round(WARWORKS_BONUS_PER_LEVEL * 100)}% defence per level for every regular you field (levels 1–${MAX_BUILDING_LEVEL})`; } },
+  { id: "war_foundry", name: "The Engine Yard", get desc() { return `Siege engineering ladder (levels 1–${MAX_BUILDING_LEVEL})`; } },
+  { id: "walls", name: "The Walls", get desc() { return `Defence (levels 1–${MAX_BUILDING_LEVEL}); draws up to ${POP_GROWTH.WALLS_PER_LEVEL} settlers a day per level, while whole and manned`; } },
 ];
 
 /** Tiered trainers: 3 levels mapping 1:1 to light/medium/heavy. */
@@ -137,10 +158,8 @@ export {
 
 /** Cost-band index by target level: 1–3 / 4–6 / 7–8 / 9–10. */
 export function bandIndex(level: number): number {
-  if (level <= 3) return 0;
-  if (level <= 6) return 1;
-  if (level <= 8) return 2;
-  return 3;
+  const band = COST_BAND_TOP_LEVELS.findIndex((top) => level <= top);
+  return band === -1 ? COST_BAND_TOP_LEVELS.length : band;
 }
 
 // ── Engine Yard ladder (levels 1–10, offense/counter pairs) ────────────────
@@ -219,11 +238,11 @@ export function isCounted(id: BuildingId): boolean {
 
 export function maxLevel(id: BuildingId): number {
   if (isCounted(id)) return Infinity;
-  if (TIERED_BUILDING_IDS.includes(id)) return 3;
+  if (TIERED_BUILDING_IDS.includes(id)) return MAX_TIERED_LEVEL;
   // Storehouses climb two rungs further than anything else — what you can
   // protect has to keep pace with what the late game asks you to save up.
   if (STORAGE_BUILDING_IDS.includes(id)) return STORAGE_COST.MAX_LEVEL;
-  return 10; // includes the war-works, which are ten-level ladders
+  return MAX_BUILDING_LEVEL; // includes the war-works, which are ten-level ladders
 }
 
 /** Which of the three art stages a structure wears at a given level, so the

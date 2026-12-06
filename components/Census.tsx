@@ -1,3 +1,4 @@
+import { STAMINA } from "@/lib/constants";
 import { bareTiers, civilians, mercTotal, military, totalPopulation, troopTotal, type Player } from "@/lib/engine";
 import { Art } from "./Art";
 import { TiredArt, tiredLabel } from "./TiredArt";
@@ -99,7 +100,7 @@ export function Census({ player: p }: { player: Player }) {
           <span className="census-col-total">{fmt(military(p))}</span>
         </div>
         <div className="census-stamina">
-          Stamina <b>{p.army.stamina}</b>/100 — the host looks <b>{tiredLabel(p.army.stamina)}</b>.
+          Stamina <b>{p.army.stamina}</b>/{STAMINA.MAX} — the host looks <b>{tiredLabel(p.army.stamina)}</b>.
           Rest them and the kit comes back with them.
         </div>
         {col(armyRows)}

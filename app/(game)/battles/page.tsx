@@ -4,6 +4,7 @@ import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
 import { ToneGlyph } from "@/components/ToneGlyph";
 import { timeAgo } from "@/components/timeAgo";
+import { BATTLE_REPORT_DAYS } from "@/lib/constants";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
 import { battleReportOnFile } from "@/lib/server/store";
@@ -66,7 +67,7 @@ export default async function WorldNewsPage({
       <LearnLink href="/guide#battle">How battles &amp; wars are fought</LearnLink>
       <Panel
         title={`📜 The Grand Chronicle — ${world.meta.eraName}`}
-        info="The whole realm's story as it happens — crowns won and lost, wars declared, castles sacked. When the age ends this chronicle is sealed into the Annals for good. A battle that made the news links to its report for five days. What each army had left afterwards stays with the two commanders: send scouts and spies if you would know more, and ride to your own Chronicle for your story."
+        info={`The whole realm's story as it happens — crowns won and lost, wars declared, castles sacked. When the age ends this chronicle is sealed into the Annals for good. A battle that made the news links to its report for ${BATTLE_REPORT_DAYS} days. What each army had left afterwards stays with the two commanders: send scouts and spies if you would know more, and ride to your own Chronicle for your story.`}
       >
         <p style={{ fontSize: 13.5, marginBottom: 8 }}>
           <Link href="/rankings/records">⚔ War Records of this age</Link> ·{" "}

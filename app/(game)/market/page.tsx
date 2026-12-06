@@ -7,7 +7,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { PriceChart } from "@/components/PriceChart";
 import { ResIcon } from "@/components/ResIcon";
-import { BLACK_MARKET, MARKET_FEE, MARKET_PRICE_MAX, MARKET_PRICE_MIN, MARKET_RECALL_LOSS } from "@/lib/constants";
+import { BLACK_MARKET, MARKET_FEE, MARKET_PRICE_MAX, MARKET_PRICE_MIN, MARKET_RECALL_LOSS, caravanDeliveryTurnsAt, maxLevel } from "@/lib/constants";
 import { caravanArrived, caravanCapacity, caravanDeliveryTurnsFor, freeMerchants, level, marketPrice, recallReturn, type Resource } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 import { fmt } from "@/lib/format";
@@ -141,17 +141,17 @@ export default async function MarketPage({
 
       <Panel
         title={`Your Caravans — ${merchantsFree} merchant${merchantsFree === 1 ? "" : "s"} free · each carries up to ${fmt(capacity)}`}
-        info={`Send a caravan to sell loose goods at the Bazaar: set an amount and your ask in gold per unit, then dispatch it. One merchant rides per caravan (raise the Market Square for more), and each carries up to ${fmt(capacity)} goods. The caravan must TRAVEL to the Bazaar before its goods go on sale — ${deliveryTurns} turns at your Market Square level ${marketLevel} (a bigger market means faster roads: 100 turns at L1 down to 10 at L10). Gold arrives as it sells; recalling returns the goods and frees the merchant.`}
+        info={`Send a caravan to sell loose goods at the Bazaar: set an amount and your ask in gold per unit, then dispatch it. One merchant rides per caravan (raise the Market Square for more), and each carries up to ${fmt(capacity)} goods. The caravan must TRAVEL to the Bazaar before its goods go on sale — ${deliveryTurns} turns at your Market Square level ${marketLevel} (a bigger market means faster roads: ${caravanDeliveryTurnsAt(1)} turns at L1 down to ${caravanDeliveryTurnsAt(maxLevel("market_square"))} at L${maxLevel("market_square")}). Gold arrives as it sells; recalling returns the goods and frees the merchant.`}
       >
         <div className="delivery-note">
           <span className="delivery-note-cart cart-flip" aria-hidden="true">🐫</span>
           <span>
             At <b>Market Square L{marketLevel}</b>, a new caravan reaches the Bazaar in{" "}
             <b>{deliveryTurns} turns</b> <span className="delivery-note-time">(~{turnsToTime(deliveryTurns)})</span>
-            {marketLevel < 10 && (
+            {marketLevel < maxLevel("market_square") && (
               <>
                 {" "}
-                — <a href="/buildings">raise the Market Square</a> to shorten the road (10 turns at L10).
+                — <a href="/buildings">raise the Market Square</a> to shorten the road ({caravanDeliveryTurnsAt(maxLevel("market_square"))} turns at L{maxLevel("market_square")}).
               </>
             )}
           </span>

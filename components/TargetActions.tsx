@@ -2,7 +2,7 @@ import { Btn } from "./Btn";
 import Link from "next/link";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { ATTACK_MODE_INFO, SCOUT_OPS, SPY_OPS } from "@/lib/constants";
+import { ACTION_TURNS, ATTACK_MODE_INFO, SCOUT_OPS, SPY_OPS, SPYING } from "@/lib/constants";
 import {
   allModesBlocked,
   covertBlocked,
@@ -134,13 +134,13 @@ export function TargetActions({
                   <ReqTip
                     down
                     heading={`Strike ${target.name}`}
-                    body="March your army in the kind of attack picked above — raid for goods, castle attack for gold, bombard to breach the wall and burn the town, or take a revenge blow. Costs 10 action turns."
+                    body={`March your army in the kind of attack picked above — raid for goods, castle attack for gold, bombard to breach the wall and burn the town, or take a revenge blow. Costs ${ACTION_TURNS.ATTACK_COST} action turns.`}
                   >
                     <Btn
                       className={marchStop ? "btn btn-no act-go" : "btn act-go"}
                       disabled={Boolean(marchStop)}
                     >
-                      {t.truceWith && !marchStop ? "Break the truce and strike" : "Strike — 10 turns"}
+                      {t.truceWith && !marchStop ? "Break the truce and strike" : `Strike — ${ACTION_TURNS.ATTACK_COST} turns`}
                     </Btn>
                   </ReqTip>
                 </CmdForm>
@@ -294,7 +294,7 @@ export function TargetActions({
                   <ReqTip
                     down
                     heading={`Send spies against ${target.name}`}
-                    body="Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over half refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at three times the least, nobody is caught. One caught spy names you and opens their revenge."
+                    body={`Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over ${Math.round(SPYING.DEATHS.REFUSE_ABOVE * 100)}% refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at ${SPYING.PATIENCE.MAX_MULTIPLE}× the least, nobody is caught. One caught spy names you and opens their revenge.`}
                   >
                     <Btn className={spyStop ? "btn btn-no act-go" : "btn act-go"} disabled={Boolean(spyStop)}>
                       Send spies

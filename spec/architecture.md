@@ -609,7 +609,7 @@ it, timing-safe check). Crown decrees bypass the game pipeline:
   (scout and spy alike) is blocked against a player on vacation — see combat.md.
   Beaten-down (stamina < 25) and heavily outmatched defenders yield instead of
   being blocked.
-- Protection checks: era peace (first 5 days), the 72h newcomer shield, and the
+- Protection checks: the 72h newcomer shield (there is no era peace), and the
   1h shield granted on returning from a 6h+ vacation all block attacks AND covert work.
 - Action-turn balance checked before any attack (10 per attack).
 - Rate limiting on attacks (prevent abuse / excessive targeting).

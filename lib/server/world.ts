@@ -3,7 +3,8 @@
 
 import {
   CLAN_BUILDING_POINTS,
-  ERA_PEACE_DAYS,
+  NEWCOMER_SHIELD_HOURS,
+  MARKET_PRICE_MAX,
   EXPERIENCE,
   HOLD_CLOCKS,
   ARMY_FLOORS,
@@ -29,12 +30,14 @@ import {
   processSteward,
   processTurnTick,
   rankingScore,
+  REVENGE_WINDOW_TICKS,
   type Clan,
   type Player,
   regularTroops,
   type Resource,
 } from "../engine";
 import {
+  ageFrozen,
   cloneWorld,
   invalidateWorldCache,
   loadWorld,
@@ -47,11 +50,12 @@ import {
   type World,
 } from "./store";
 import { fetchServiceWorld, worldServiceEnabled } from "./worldClient";
+import { ageInPlay } from "./ages";
 import { buildEraTables } from "./eraTables";
+import { clanScore } from "./clanScore";
 import { collectReparations, heldByReparations, reparationRoll, settleClanPolitics } from "./clanWorld";
 
-export const ERA_PEACE_TICKS = ERA_PEACE_DAYS * TURNS_PER_DAY;
-export const REVENGE_WINDOW_TICKS = 18 * TICKS_PER_HOUR;
+export { REVENGE_WINDOW_TICKS };
 
 // ── Presence & public empire numbers (ladder display) ───────────────────────
 
@@ -102,119 +106,15 @@ export function empireNumbers(world: World): Map<string, number> {
 
 // ── Seeding ─────────────────────────────────────────────────────────────────
 
-/** A bot empire at a given target population, safe from starving/scattering. */
-/** A plausible bot empire at a given population. Exported so the admin
- *  war-seeder can top the roster up with the same shape `seedWorld` uses —
- *  two different ideas of "a bot" would drift apart immediately. */
-export function seedBot(id: string, name: string, race: Race, pop: number): Player {
-  const p = newEmpire({ id, name, race, joinedAtTick: 0, isBot: true });
-  const civ = Math.round(pop * 0.7);
-  const mil = pop - civ;
-  const L = Math.max(1, Math.min(10, Math.round(pop / 150)));
-
-  p.buildings = {
-    grange: L,
-    masons_quarry: L,
-    deepvein_mine: L,
-    sawyers_mill: L,
-    granary: Math.max(1, L - 1),
-    timberyard: Math.max(1, L - 1),
-    masons_yard: Math.max(1, L - 1),
-    ironhold: Math.max(1, L - 1),
-    counting_house: Math.max(1, L - 1),
-    market_square: Math.max(1, L - 2),
-    collegium: Math.max(1, L - 1),
-    shadow_guild: Math.max(1, L - 2),
-    rangers_lodge: Math.max(1, L - 2),
-    hearthstead: Math.ceil(civ / 10) + 4,
-    muster_hall: Math.ceil(mil / 10) + 2,
-    drill_yard: Math.min(3, Math.ceil(L / 3)),
-    fletchers_range: Math.min(3, Math.ceil(L / 4)),
-    knights_stables: Math.min(3, Math.ceil(L / 4)),
-    forge: Math.min(3, Math.ceil(L / 3)),
-    war_foundry: Math.min(10, L),
-    walls: Math.min(10, L),
-  };
-
-  const slots = 20 * L;
-  const farmers = Math.min(slots, Math.ceil(pop * 0.05));
-  const each = Math.min(slots, Math.ceil(pop * 0.035));
-  const researchers = Math.min(20 * (p.buildings.collegium ?? 0), Math.ceil(pop * 0.02));
-  p.workers = {
-    farmers,
-    quarrymen: each,
-    miners: each,
-    lumberjacks: each,
-    merchants: Math.min(20 * (p.buildings.market_square ?? 0), 3),
-    researchers,
-  };
-  const spies = Math.min(20 * (p.buildings.shadow_guild ?? 0), Math.round(pop * 0.01));
-  const scouts = Math.min(20 * (p.buildings.rangers_lodge ?? 0), Math.round(pop * 0.015));
-  p.army.spies = spies;
-  p.army.scouts = scouts;
-  p.idlePeasants = Math.max(0, civ - farmers - each * 3 - p.workers.merchants - researchers - spies - scouts);
-
-  const arch = Math.round(mil * 0.2);
-  const cav = Math.round(mil * 0.12);
-  const eng = Math.round(mil * 0.05);
-  const foot = Math.max(0, mil - arch - cav - eng); // the balance are footmen
-  const tiered = (n: number) =>
-    L >= 6
-      ? { light: Math.round(n * 0.4), medium: Math.round(n * 0.45), heavy: Math.round(n * 0.15) }
-      : L >= 3
-        ? { light: Math.round(n * 0.6), medium: Math.round(n * 0.4), heavy: 0 }
-        : { light: n, medium: 0, heavy: 0 };
-  p.army.footmen = tiered(foot);
-  p.army.archers = tiered(arch);
-  p.army.cavalry = tiered(cav);
-  p.army.siegeEngineers = eng;
-  p.army.siegeGear = {
-    siege_towers: L >= 7 ? 2 : 0,
-    ropes: L >= 1 ? 4 : 0,
-    ladders: L >= 3 ? 3 : 0,
-    rams: L >= 5 ? 2 : 0,
-    ballistae: L >= 7 ? 2 : 0,
-    trebuchets: L >= 9 ? 2 : 0,
-  };
-  // Bots seeded straight onto the ledger: level 10 lands at +50%.
-  p.army.experiencePoints = Math.min(60, L * 5) * (EXPERIENCE.POINTS_FOR_DOUBLE / 100);
-
-  p.gold = pop * 5;
-  p.bankedGold = Math.min(pop * 2, 20000 * (p.buildings.counting_house ?? 0));
-  p.resources = { food: pop * 25, wood: pop * 18, stone: pop * 15, ore: pop * 12 };
-  if (L >= 3) p.research.levels = { crop_rotation: 1, masonry: 1, art_of_war: L >= 6 ? 2 : 1 };
-  return p;
-}
-
+/**
+ * A new, empty world: turn 0, no empires, no clans, an empty Bazaar. Every
+ * empire in it is founded by someone — a player, a guest, or an AI ruler's
+ * operator — through the same command. There are no hand-made ones.
+ */
 export function seedWorld(now = new Date()): World {
-  const players: Record<string, Player> = {};
-  const add = (p: Player) => (players[p.id] = p);
-
-  add(seedBot("bot-freeholt", "Freeholt", "human", 260));
-  add(seedBot("bot-sylvangrove", "Sylvangrove", "elf", 380));
-  add(seedBot("bot-bloodfang", "Bloodfang Horde", "orc", 520));
-  add(seedBot("bot-nightpaw", "Nightpaw Dens", "gnoll", 640));
-  add(seedBot("bot-eldervale", "Eldervale", "elf", 900));
-  add(seedBot("bot-grimhold", "Grimhold", "dwarf", 1150));
-  add(seedBot("bot-stonewatch", "Stonewatch", "troll", 1500));
-  add(seedBot("bot-karakdun", "Karak Dûn", "dwarf", 2100));
-
-  // A seeded clan so clan mechanics are testable from day one.
-  const clans: Record<string, Clan> = {};
-  const ironPact = newClan("clan-ironpact", "The Iron Pact", players["bot-grimhold"]);
-  ironPact.members.push("bot-karakdun");
-  for (const id of ["bot-grimhold", "bot-karakdun"]) {
-    players[id].clanId = ironPact.id;
-    players[id].everJoinedClan = true; // bars the solo crown, same as any player
-  }
-  ironPact.buildings.storageLevel = 2;
-  ironPact.storage = { gold: 220000, food: 40000, wood: 90000, stone: 90000, ore: 90000 };
-  clans[ironPact.id] = ironPact;
-
   return {
     meta: {
-      // The world begins five days in: the era peace has just lifted.
-      tickNumber: ERA_PEACE_TICKS,
+      tickNumber: 0,
       eraNumber: 1,
       eraName: "The First Dawn",
       eraStartedAtTick: 0,
@@ -224,30 +124,37 @@ export function seedWorld(now = new Date()): World {
       clanClocksMs: {},
       clanAccruing: null,
     },
-    players,
-    clans,
-    orders: [
-      // Opening asks so the Bazaar isn't a ghost town. Prices are whole gold
-      // per unit, bounded to the MARKET_PRICE_MIN..MAX band (2–50); food is the
-      // cheapest staple, ore the dearest war-metal.
-      { id: "seed-1", sellerId: "bot-eldervale", resource: "wood", remaining: 4000, pricePerUnit: 8, createdTick: 700 },
-      { id: "seed-2", sellerId: "bot-stonewatch", resource: "stone", remaining: 3000, pricePerUnit: 12, createdTick: 705 },
-      { id: "seed-3", sellerId: "bot-karakdun", resource: "ore", remaining: 2500, pricePerUnit: 20, createdTick: 710 },
-      { id: "seed-4", sellerId: "bot-nightpaw", resource: "food", remaining: 5000, pricePerUnit: 5, createdTick: 715 },
-    ],
+    players: {},
+    clans: {},
+    orders: [],
     battles: [],
     priceHistory: { food: [], wood: [], stone: [], ore: [] },
     chronicle: [
       {
-        tick: ERA_PEACE_TICKS,
+        tick: 0,
         at: now.toISOString(),
         tone: "crown",
-        text: "🌅 A new age dawns. The five days of peace lift — let the race for the crown begin.",
+        text: `🌅 A new age dawns. Every ruler founds under a ${NEWCOMER_SHIELD_HOURS}-hour shield — let the race for the crown begin.`,
       },
     ],
     messages: [],
     inbox: {},
   };
+}
+
+/** The stand-in served while no age is open: empty, closed, never saved.
+ *  Every command is refused; the pages say the next age has not opened. */
+const g = globalThis as unknown as { __woeBetween?: World };
+export function betweenAges(): World {
+  if (!g.__woeBetween) {
+    const w = seedWorld();
+    w.meta.betweenAges = true;
+    w.meta.eraName = "Between ages";
+    w.meta.eraNumber = 0;
+    w.chronicle = [];
+    g.__woeBetween = w;
+  }
+  return g.__woeBetween;
 }
 
 export async function getWorld(opts: { forceReload?: boolean } = {}): Promise<World> {
@@ -267,9 +174,20 @@ export async function getWorld(opts: { forceReload?: boolean } = {}): Promise<Wo
     return world;
   }
 
+  // Which age is in play: point the store at its world row and put its rules
+  // in force before anything reads the world (spec/ages.md).
+  const age = await ageInPlay(() => loadWorld({ forceReload: true }));
+  if (age === undefined) return betweenAges();
+
   let world = await loadWorld(opts);
   if (!world) {
     world = seedWorld();
+    if (age !== "legacy") {
+      world.meta.ageId = age.id;
+      world.meta.eraNumber = age.number;
+      world.meta.eraName = age.name;
+      if (age.beta) world.meta.beta = true;
+    }
     try {
       await saveWorld(world);
     } catch (e) {
@@ -539,7 +457,7 @@ function recordTickRun(world: World, entry: TickRun): void {
  *  fresh `lastTickAt`, so nothing accumulates while the age sits sealed and the
  *  next era does not open owing a backlog. */
 export function ticksDue(world: World, now = new Date()): number {
-  if (world.meta.winner) return 0;
+  if (ageFrozen(world)) return 0;
   const last = new Date(world.meta.lastTickAt).getTime();
   return Math.floor((now.getTime() - last) / (TURN_MINUTES * 60 * 1000));
 }
@@ -550,9 +468,11 @@ export function ticksDue(world: World, now = new Date()): number {
  *  request lands first after downtime should not stand behind a replay of the
  *  whole gap while their page hangs. */
 export const REQUEST_CATCH_UP_CAP = 6;
+/** The most ticks one catch-up will ever run: two weeks of turns. */
+const CATCH_UP_CAP = 2016;
 
 export function runDueTicks(world: World, now = new Date(), cap?: number): number {
-  if (world.meta.winner) return 0; // the age is over — the world does not move
+  if (ageFrozen(world)) return 0; // the age is over — the world does not move
   const last = new Date(world.meta.lastTickAt).getTime();
   const step = TURN_MINUTES * 60 * 1000;
   const due = ticksDue(world, now);
@@ -560,7 +480,6 @@ export function runDueTicks(world: World, now = new Date(), cap?: number): numbe
   // excess is DISCARDED, not deferred — lastTickAt jumps to the end of what we
   // actually ran, so the lost time never comes back. It is recorded loudly
   // below rather than swallowed.
-  const CATCH_UP_CAP = 2016;
   const capped = Math.min(due, cap ?? CATCH_UP_CAP);
   if (capped <= 0) return 0; // nothing due — not worth a log line
 
@@ -598,20 +517,7 @@ export function runDueTicks(world: World, now = new Date(), cap?: number): numbe
 
 // ── Victory clocks (spec/overview.md) ────────────────────────────────────────
 
-/** A clan's score: its members' plus its works'. Pass `scores` when the
- *  members have already been scored, so nobody is scored twice. */
-export function clanScore(world: World, clan: Clan, scores?: Map<string, number>): number {
-  let s = clan.members.reduce(
-    (sum, id) => sum + (world.players[id] ? (scores?.get(id) ?? rankingScore(world.players[id])) : 0),
-    0,
-  );
-  const b = clan.buildings;
-  s += CLAN_BUILDING_POINTS.storage * b.storageLevel * b.integrity.storage;
-  s += CLAN_BUILDING_POINTS.hall * b.hallLevel * b.integrity.hall;
-  s += CLAN_BUILDING_POINTS.beacon * (b.beaconLevel ?? 0) * (b.integrity.beacon ?? 1);
-  s += CLAN_BUILDING_POINTS.wonder * b.wonderLevel * b.integrity.wonder;
-  return Math.round(s);
-}
+export { clanScore };
 
 /** Milliseconds a completed cumulative hour is worth, and a tick's worth (for
  *  migrating legacy tick-counted clocks). */
@@ -669,7 +575,7 @@ function advanceAccrual(
  * tick and each holder is credited precisely for the moment they held it.
  */
 export function updateCrown(world: World, nowMs = Date.now()): void {
-  if (world.meta.winner) return;
+  if (ageFrozen(world)) return;
   // Guests are unlisted, so they are never #1 and never hold a clock.
   const players = Object.values(world.players).filter((p) => !p.guest);
   if (players.length === 0) return;
@@ -805,19 +711,16 @@ export function normalizeMeta(meta: World["meta"]): void {
 
 // ── Era transition (spec/overview.md) ────────────────────────────────────────
 
-/** Close the era: fresh world named for the winner. DMs/accounts are the
- *  store's concern (Supabase keeps them; the dev file store starts clean). */
-export function eraReset(world: World): World {
+/** Seal an age: its page in the Annals — chronicle, final ladder, war records
+ *  and the frozen leaderboards. Pure; the caller stores it with the age. */
+export function sealAge(world: World): ArchivedAge {
   const winner = world.meta.winner;
-  const winnerName = winner?.name ?? "an Unnamed Victor";
-
-  // Seal this age's annals for good — the history books of the realm.
   const finalLadder = Object.values(world.players)
     .filter((p) => !p.guest) // unlisted in life, unlisted in the history books
     .map((p) => ({ name: p.name, score: rankingScore(p) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
-  const sealed: ArchivedAge = {
+  return {
     eraNumber: world.meta.eraNumber,
     eraName: world.meta.eraName,
     winnerName: winner?.name,
@@ -827,11 +730,18 @@ export function eraReset(world: World): World {
     finalLadder,
     records: world.eraRecords,
     // Freeze the full leaderboard set now — the ladders, Lords & Ladies and
-    // civil feats read the live empires, which the reset below wipes away.
+    // civil feats read the live empires, which are gone once the age is.
     // No clan links: the banners are gone once the age is sealed.
     sealedTables: buildEraTables(world, { link: false }),
   };
+}
 
+/** Seal the age and build the next world in one go, named for the winner.
+ *  The admin console now ends an age and opens the next as separate steps
+ *  (lib/server/ageLifecycle.ts); this stays for the engine's own tests. */
+export function eraReset(world: World): World {
+  const winnerName = world.meta.winner?.name ?? "an Unnamed Victor";
+  const sealed = sealAge(world);
   const fresh = seedWorld();
   fresh.meta.eraNumber = world.meta.eraNumber + 1;
   fresh.meta.eraName = `The Era of ${winnerName}`;
@@ -841,7 +751,7 @@ export function eraReset(world: World): World {
   pushChronicle(
     fresh,
     "crown",
-    `📜 ${fresh.meta.eraName} begins, in the shadow of ${winnerName}'s triumph. The five days of peace hold.`,
+    `📜 ${fresh.meta.eraName} begins, in the shadow of ${winnerName}'s triumph. Every ruler founds under a ${NEWCOMER_SHIELD_HOURS}-hour shield.`,
   );
   return fresh;
 }
@@ -886,6 +796,6 @@ export function tickHealth(world: World, now = new Date()): TickHealth {
     tick: world.meta.tickNumber,
     lastRunOk: lastRun ? lastRun.ok : true,
     lastRunError: lastRun && !lastRun.ok ? lastRun.error : undefined,
-    losingTime: !eraOver && behind > 2016,
+    losingTime: !eraOver && behind > CATCH_UP_CAP,
   };
 }

@@ -7,7 +7,7 @@
 // same `botId` founds a fresh empire in each new era with the same key.
 
 import { randomUUID } from "node:crypto";
-import { RACES } from "@/lib/constants";
+import { BOT_PLAN, RACES } from "@/lib/constants";
 import type { Race } from "@/lib/constants/races";
 import { createAccount, findAccount, listAccounts } from "./accounts";
 import { findKey, listKeysForAccount, mintKey, revokeKey } from "./apiKeys";
@@ -16,7 +16,7 @@ import { runCommand } from "./pipeline";
 import type { World } from "./store";
 
 /** How many AI rulers and bot clans an age opens with, unless the admin says otherwise. */
-export const DEFAULT_BOT_PLAN = { bots: 100, botClans: 2, botClanSize: 16 };
+export const DEFAULT_BOT_PLAN = BOT_PLAN;
 
 export interface BotPlan {
   bots: number;

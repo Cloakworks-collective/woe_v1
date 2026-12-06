@@ -6,6 +6,7 @@ import { Art } from "@/components/Art";
 import { ReqTip } from "@/components/CostTip";
 import { TargetActions } from "@/components/TargetActions";
 import type { TargetState } from "@/lib/constants/attackGating";
+import { SCORE } from "@/lib/constants/balance";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
 import { fmt } from "@/lib/format";
 
@@ -172,7 +173,7 @@ export function Ladder({
               <ReqTip
                 down
                 heading="Population — the victory fuel"
-                body={`Civilians + regular troops (mercenaries never count here). Ranking score also weighs sellswords at half, engineers, spies and scouts, manned Battlements, walls and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough REGULARS in the field (mercenaries and engineers do not count).`}
+                body={`Civilians + regular troops (mercenaries never count here). Ranking score also weighs sellswords at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}%, engineers, spies and scouts, manned Battlements, walls and ${RANKED_FIELD_COUNT} of the ${RESEARCH_FIELDS.length} research fields — veterancy has no line of its own, it just makes the troop line worth more. The victory clocks only tick with enough REGULARS in the field (mercenaries and engineers do not count).`}
               >
                 <span className="tip-under">Population</span>
               </ReqTip>

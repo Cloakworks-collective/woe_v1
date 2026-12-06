@@ -9,21 +9,26 @@ import { CmdForm } from "@/components/CmdForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ReqTip } from "@/components/CostTip";
 import {
+  ACTION_TURNS,
+  BUILDING_INTEGRITY_FLOOR,
   CLAN_BUILDING_HEALTH_MULTIPLE,
   CLAN_REVENGES_PER_BOMBARD,
   CLAN_WORKS,
   REVENGE_WINDOW_HOURS,
   TICKS_PER_HOUR,
+  TRUST,
+  WONDER_CLOCK_MIN_HEALTH,
   type ClanWork,
 } from "@/lib/constants";
 import { truceStage, warHotAtTick, warIsHot, worksLevel, type Clan } from "@/lib/engine";
+import { rebuiltOnRules } from "../lib/constants/rules";
 
-const WORKS: Record<ClanWork, { label: string; note: string }> = {
+const WORKS: Record<ClanWork, { label: string; note: string }> = rebuiltOnRules(() => ({
   storage: { label: "Clan Storage", note: "holds less; nothing more can be put in" },
   hall: { label: "Clan Hall", note: "shelters less tax for every member" },
-  wonder: { label: "Clan Wonder", note: "every discount shrinks; under 70% it holds no victory clock" },
+  wonder: { label: "Clan Wonder", note: `every discount shrinks; under ${Math.round(WONDER_CLOCK_MIN_HEALTH * 100)}% it holds no victory clock` },
   beacon: { label: "Clan Beacon", note: "less grace next war, and a narrower watch" },
-};
+}));
 
 export function ClanBombardTargets({
   mine,
@@ -59,8 +64,8 @@ export function ClanBombardTargets({
               ? "A truce is agreed and waits on the last revenges. Their works are not to be touched."
               : stage !== "soft" && !warIsHot(mine, enemy, tick)
                 ? `Their Beacon still burns. Their works cannot be bombarded for another ${Math.max(1, Math.ceil(((hotAt ?? tick) - tick) / TICKS_PER_HOUR))}h.`
-                : turnsAvailable < 10
-                  ? "Not enough action turns. A bombardment costs 10."
+                : turnsAvailable < ACTION_TURNS.CLAN_BOMBARD_COST
+                  ? `Not enough action turns. A bombardment costs ${ACTION_TURNS.CLAN_BOMBARD_COST}.`
                   : undefined;
 
         return (
@@ -110,7 +115,7 @@ export function ClanBombardTargets({
                           </p>
                           <div className="cdlg-note cdlg-note-bad">
                             The war resumes at once. Your clan is marked untrustworthy and loses its Beacon
-                            grace, and you are marked twice over. Every mark is 1% more lost on whatever you
+                            grace, and you are marked {TRUST.MEMBER_POINTS_PER_BREAK} times over. Every mark is {Math.round(TRUST.TAX_PER_POINT * 100)}% more lost on whatever you
                             are sent, for the rest of the era.
                           </div>
                         </ConfirmDialog>
@@ -120,13 +125,13 @@ export function ClanBombardTargets({
                           <input type="hidden" name="which" value={r.key} />
                           <ReqTip
                             heading={`Bombard ${enemy.name}'s ${r.label}`}
-                            body={`Fire your crewed trebuchets at this work, cracking its health toward the 50% floor (now ${pct}%). A clan work has ${CLAN_BUILDING_HEALTH_MULTIPLE} times the health of a ruler's building of its level, so it takes many engines or many members. Any member of your clan may fire.`}
-                            rows={[{ icon: <span className="costtip-ico">⏳</span>, label: "Action turns", need: 10, have: turnsAvailable }]}
+                            body={`Fire your crewed trebuchets at this work, cracking its health toward the ${Math.round(BUILDING_INTEGRITY_FLOOR * 100)}% floor (now ${pct}%). A clan work has ${CLAN_BUILDING_HEALTH_MULTIPLE} times the health of a ruler's building of its level, so it takes many engines or many members. Any member of your clan may fire.`}
+                            rows={[{ icon: <span className="costtip-ico">⏳</span>, label: "Action turns", need: ACTION_TURNS.CLAN_BOMBARD_COST, have: turnsAvailable }]}
                             note={`Needs at least one crewed trebuchet. Each bombardment hands their clan ${CLAN_REVENGES_PER_BOMBARD} revenges for ${REVENGE_WINDOW_HOURS} hours, to be delivered by any of their members on any of yours.`}
                             disabledReason={shut}
                           >
                             <Btn className={shut ? "btn btn-no cbt-fire" : "btn cbt-fire"} disabled={Boolean(shut)}>
-                              🎯 Bombard (10 turns)
+                              🎯 Bombard ({ACTION_TURNS.CLAN_BOMBARD_COST} turns)
                             </Btn>
                           </ReqTip>
                         </CmdForm>

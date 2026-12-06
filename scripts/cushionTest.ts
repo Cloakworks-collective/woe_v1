@@ -58,7 +58,7 @@ function rescreen(p: Player): number {
 
 /** All regulars heavy; the screen 20% heavy, the rest medium, none at light. */
 function host(id: string, arm: Arm, regulars: number): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = {
     ...p.buildings,
     muster_hall: 900, hearthstead: 700, forge: 3, armoury: 3,

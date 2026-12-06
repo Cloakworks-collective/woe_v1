@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ResIcon } from "@/components/ResIcon";
 import { ResourceDeltas } from "@/components/ResourceDeltas";
 import { TickCountdown } from "@/components/TickCountdown";
-import { ACTION_TURNS, POP_GROWTH, SPY_TURNS } from "@/lib/constants";
+import { ACTION_TURNS, POP_GROWTH, SCOUTING, SPYING, SPY_TURNS, TICKS_PER_HOUR, TURNS_PER_DAY, maxLevel } from "@/lib/constants";
 import {
   bankedRes,
   civilians,
@@ -22,7 +22,7 @@ import type { WorldMeta } from "@/lib/server/store";
 import { leaveSession, toggleTheme } from "@/app/actions";
 import { fmt } from "@/lib/format";
 
-const hrs = (turns: number) => (turns / 6).toFixed(turns < 6 ? 1 : 0); // 6 turns/hour
+const hrs = (turns: number) => (turns / TICKS_PER_HOUR).toFixed(turns < TICKS_PER_HOUR ? 1 : 0);
 const signed = (n: number) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
 
 /** A hover popover for a top-bar figure — drops DOWN, tabular like the cost tips. */
@@ -185,11 +185,11 @@ export function ResourceBar({ player, meta }: { player: Player; meta: WorldMeta 
           heading="Spy turns"
           rows={[
             { label: "Regain / game turn", value: `+${SPY_TURNS.PER_GAME_TURN}`, tone: "good" },
-            { label: "Scout a target", value: "≈1 per 6 rangers sent" },
-            { label: "Sabotage", value: "≈1 per 2 agents sent" },
-            { label: "Steal research", value: "1 per agent sent" },
+            { label: "Each scout sent", value: `${SCOUTING.TURNS_PER_LEVEL} × the mission's level` },
+            { label: "Each spy sent", value: `${SPYING.TURNS_PER_LEVEL} × the mission's level` },
+            { label: "Turns above the least", value: "a surer report, fewer spies caught" },
           ]}
-          note={`Capped at ${SPY_TURNS.CAP} — about a day and a half. Spies AND scouts spend from this one pool, so every turn spent watching is a turn not spent striking.`}
+          note={`Capped at ${SPY_TURNS.CAP} — about ${(SPY_TURNS.CAP / SPY_TURNS.PER_GAME_TURN / TURNS_PER_DAY).toFixed(1)} days' worth. Spies AND scouts spend from this one pool, so every turn spent watching is a turn not spent striking.`}
         >
           <div className="res" data-res="spyturns" title="Spy turns">
             <span style={{ fontSize: 22, lineHeight: 1 }}>🗝</span>
@@ -257,9 +257,9 @@ export function ResourceBar({ player, meta }: { player: Player; meta: WorldMeta 
           heading="Settlers at dawn"
           rows={[
             { label: "Base", value: `+${g.base}`, tone: "good" },
-            { label: "Safety (garrison)", value: `+${g.safety} / 10`, tone: g.safety > 0 ? "good" : undefined },
-            { label: "Prosperity (resource buildings)", value: `+${g.prosperity} / 40`, tone: g.prosperity > 0 ? "good" : undefined },
-            { label: "Walls", value: `+${g.walls} / 40`, tone: g.walls > 0 ? "good" : undefined },
+            { label: "Safety (garrison)", value: `+${g.safety} / ${POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0)}`, tone: g.safety > 0 ? "good" : undefined },
+            { label: "Prosperity (resource buildings)", value: `+${g.prosperity} / ${POP_GROWTH.PROSPERITY_MAX}`, tone: g.prosperity > 0 ? "good" : undefined },
+            { label: "Walls", value: `+${g.walls} / ${POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls")}`, tone: g.walls > 0 ? "good" : undefined },
             { label: "Free beds", value: fmt(beds), tone: beds < g.total ? "bad" : undefined },
           ]}
           note={

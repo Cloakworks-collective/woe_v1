@@ -70,7 +70,7 @@ const crewNeeded = (g: ReturnType<typeof train>) =>
 /** All regulars heavy; sellswords at the cap, 20% heavy and the rest medium —
  *  the shape a careful player builds believing the screen works. */
 function host(id: string, arm: Arm, size: number, walls: number): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = {
     ...p.buildings,
     muster_hall: 900, hearthstead: 700, forge: 3, armoury: 3,

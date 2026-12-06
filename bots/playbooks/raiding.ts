@@ -45,7 +45,7 @@ import {
   victims,
 } from "../directives";
 import type { Ctx, Playbook, PlaybookResult } from "../types";
-import { RESOURCES, gold, goldReserve, inPeace, ladderRow, me } from "../view";
+import { RESOURCES, gold, goldReserve, ladderRow, me } from "../view";
 import { assign, bankAll, bankAllGold, nextCost, raise, trainSpecialists } from "./common";
 import { RAID_OPS, SCOUT_FRESH_TICKS, canScout, outOfReach, picture, rememberReports, scoutFor, scoutsWanted } from "./intel";
 import { did, NO, play, text } from "./kit";
@@ -359,7 +359,7 @@ async function round(ctx: Ctx, params: Record<string, unknown> | undefined): Pro
   const halt = raidingHalt(ctx);
   if (halt) {
     // The peace and the shield are time to get ready in. Every other halt is a wait.
-    const quiet = (inPeace(ctx.b) || holdingShield(ctx)) && !ctx.b.meta.winner;
+    const quiet = holdingShield(ctx) && !ctx.b.meta.winner;
     if (quiet && !readyToRaid(ctx)) notes.push(...(await prepare(ctx)));
     ctx.log(`no raiding: ${halt}`);
     return notes.length ? did(notes.join("; ")) : NO;
@@ -424,7 +424,7 @@ export const raiding: Playbook[] = [
   play(80, {
     want: (ctx) => {
       if (raidingHalt(ctx)) {
-        const quiet = (inPeace(ctx.b) || holdingShield(ctx)) && !ctx.b.meta.winner;
+        const quiet = holdingShield(ctx) && !ctx.b.meta.winner;
         return quiet && !readyToRaid(ctx) && canPrepare(ctx) ? WANT_TO_PREPARE : 0;
       }
       if (!readyToRaid(ctx)) return canPrepare(ctx) ? WANT_BELOW_GOAL : 0;

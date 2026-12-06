@@ -1,3 +1,6 @@
+
+/** Effect text in SCOUT_ORDERS is computed, so it states the numbers in force. */
+const times = (x: number) => `${Math.round(x * 100) / 100}×`;
 // ═══════════════════════════════════════════════════════════════════════════
 // THE COVERT BALANCE FILE — spies, scouts, and the shadow war.
 //
@@ -25,7 +28,7 @@
 
 /** How long a filed scout or spy report is kept, in days — for the ruler who
  *  sent the mission and for the one it was sent against. */
-export const COVERT_LOG_DAYS = 3;
+export let COVERT_LOG_DAYS = 3;
 
 export const SPY_TURNS = {
   /** Half the action-turn rate: 144/day against the army's 288. */
@@ -94,6 +97,11 @@ export type CovertOpId = keyof typeof COVERT_OPS;
  * same: WASTED. Nobody is ever caught.
  */
 export const SCOUTING = {
+  /** Turns past this multiple of the minimum buy nothing, and are not taken. */
+  TURNS_CAP_MULTIPLE: 2,
+  /** The scoutmaster's verdict on a report, by its reliability (frac). Below
+   *  ROUGH it reads "poor". */
+  TRUST_BANDS: { SURE: 1, GOOD: 0.85, ROUGH: 0.7 },
   /** The most scouts any realm needs, before their watch. */
   SCOUTS_AT_MOST: 25,
   /** The population at which half of that is needed. */
@@ -135,7 +143,7 @@ export const SCOUTING = {
 /** One of YOUR OWN spies is worth this many hired ones, at the wall and at the
  *  work. A party fills from the hired first, so your own go only when you send
  *  more than you have hired — which is also when they start to be at risk. */
-export const REGULAR_SPY_POWER = 2;
+export let REGULAR_SPY_POWER = 2;
 
 /**
  * SPYING — one rule for every mission.
@@ -247,12 +255,12 @@ export const SPYING = {
  */
 export const SCOUT_ORDERS = {
   balanced: { name: "Balanced", does: "An even watch over everything.", guards: [] },
-  stores: { name: "The stores", does: "Twice the watch on goods and gold, a little less on everything else.", guards: ["torch_stores", "steal_resources", "steal_gold"] },
-  works: { name: "The works", does: "Twice the watch on the wall, the siege train and the Battlements, a little less on everything else.", guards: ["sabotage_walls", "sabotage_siege", "sabotage_battlements"] },
-  people: { name: "The people", does: "Twice the watch against unrest and against spies sent to kill your scouts, a little less on everything else.", guards: ["incite_unrest", "assassinate_scouts"] },
-  research: { name: "The research", does: "Twice the watch on the Collegium, a little less on everything else.", guards: ["sow_doubt", "steal_research"] },
-  hunt: { name: "Hunt spies", does: "Twice as many spies are caught on any mission. The watch itself is a little thinner everywhere.", guards: [] },
-} as const satisfies Record<string, { name: string; does: string; guards: readonly CovertOpId[] }>;
+  stores: { name: "The stores", get does() { return `${times(SPYING.WATCH.FOCUS)} the watch on goods and gold, a little less on everything else.`; }, guards: ["torch_stores", "steal_resources", "steal_gold"] },
+  works: { name: "The works", get does() { return `${times(SPYING.WATCH.FOCUS)} the watch on the wall, the siege train and the Battlements, a little less on everything else.`; }, guards: ["sabotage_walls", "sabotage_siege", "sabotage_battlements"] },
+  people: { name: "The people", get does() { return `${times(SPYING.WATCH.FOCUS)} the watch against unrest and against spies sent to kill your scouts, a little less on everything else.`; }, guards: ["incite_unrest", "assassinate_scouts"] },
+  research: { name: "The research", get does() { return `${times(SPYING.WATCH.FOCUS)} the watch on the Collegium, a little less on everything else.`; }, guards: ["sow_doubt", "steal_research"] },
+  hunt: { name: "Hunt spies", get does() { return `${times(SPYING.WATCH.HUNT)} as many spies are caught on any mission. The watch itself is a little thinner everywhere.`; }, guards: [] },
+} as const satisfies Record<string, { name: string; readonly does: string; guards: readonly CovertOpId[] }>;
 export type ScoutOrder = keyof typeof SCOUT_ORDERS;
 
 /** Incite Unrest — while it runs, taxes and production fall and no settlers
@@ -300,7 +308,7 @@ export const COVERT_CAPS = {
  * Sellswords do not count toward it; hired crews sit on top, at the usual hire
  * ratio against these.
  */
-export const ENGINEER_CAP = 0.05; // engineers per regular footman, archer or horseman
+export let ENGINEER_CAP = 0.05; // engineers per regular footman, archer or horseman
 
 /**
  * ENGINES YOU CANNOT CREW ARE ENGINES YOU MAY NOT KEEP.
@@ -317,4 +325,28 @@ export const ENGINEER_CAP = 0.05; // engineers per regular footman, archer or ho
  * yard is for engines you mean to use, and leaves a spare's worth of slack for
  * repairs and losses.
  */
-export const SIEGE_STOCK_RATIO = 2; // × what your crews can man
+export let SIEGE_STOCK_RATIO = 2; // × what your crews can man
+
+// ─── AGES (spec/ages.md) ────────────────────────────────────────────────────
+// The single-number rules above are `let`, not `const`, so an age's ruleset can
+// set them: an imported binding follows the module's own. Only
+// lib/constants/rules.ts calls these. Tables are set in place there and need
+// nothing here.
+
+/** Set one of this file's single-number rules. False for a name it does not own. */
+export function __setCovertRule(name: string, value: number): boolean {
+  switch (name) {
+    case "COVERT_LOG_DAYS": COVERT_LOG_DAYS = value; break;
+    case "ENGINEER_CAP": ENGINEER_CAP = value; break;
+    case "REGULAR_SPY_POWER": REGULAR_SPY_POWER = value; break;
+    case "SIEGE_STOCK_RATIO": SIEGE_STOCK_RATIO = value; break;
+    default:
+      return false;
+  }
+  return true;
+}
+
+/** Recompute the values this file derives from its rules. */
+export function __deriveCovert(): void {
+  // nothing derived here
+}

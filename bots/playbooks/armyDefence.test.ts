@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import { MERCENARIES, STAMINA } from "../../lib/constants";
 import { mercsOfArm, military, recruitsOf, regularsOfArm, regularTroops, type Player } from "../../lib/engine";
-import { ERA_PEACE_TICKS } from "../../lib/server/world";
 import { Actions } from "../actions";
 import { Store } from "../db";
 import { foundMissing } from "../founder";
@@ -63,9 +62,9 @@ function rich(p: Player): void {
   p.resources = { food: 500_000, wood: 500_000, stone: 500_000, ore: 500_000 };
 }
 
-/** Out of the opening peace and the newcomer shield. */
+/** Past the dev seed's opening and out of the newcomer shield. */
 function atLarge(p: Player, game: SandboxGame): void {
-  game.world.meta.tickNumber = game.world.meta.eraStartedAtTick + ERA_PEACE_TICKS + 10;
+  game.world.meta.tickNumber = game.world.meta.eraStartedAtTick + 5 * 144 + 10;
   p.shieldUntilTick = 0;
 }
 

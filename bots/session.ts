@@ -8,6 +8,7 @@
 //
 // Both kinds of bot run exactly this. Only step 3 differs.
 
+import { applyRules } from "../lib/constants/rules";
 import { Actions } from "./actions";
 import type { Brain } from "./brains/brain";
 import { RulesBrain } from "./brains/rules";
@@ -79,6 +80,8 @@ export async function runSession(deps: SessionDeps, bot: BotRow): Promise<Sessio
     db.saveBot(bot);
     return { end: "no-empire", brain: "none", actions: 0, notes: [] };
   }
+  // The age's rules, before anything plans with the game's own functions.
+  if (b.rules) applyRules(b.rules.key ? b.rules.values : null, b.rules.key);
 
   const due = db.appointments(bot.botId).filter((a) => a.atTick <= msToTick(b!, nowMs) + 1);
   const appointment: Appointment | undefined = due[0];

@@ -18,7 +18,7 @@ describe("ram crews rejoining at a breach", () => {
     const rams = 10;
     const crew = rams * RAM_CREW.TROOPS_PER_RAM;
 
-    const a = newEmpire({ id: "a", name: "a", race: "human", isBot: true });
+    const a = newEmpire({ id: "a", name: "a", race: "human" });
     a.buildings = { ...a.buildings, muster_hall: 900, hearthstead: 700, war_foundry: 10 };
     a.army.footmen = { light: 0, medium: 0, heavy: 600 };
     // Exactly one crew's worth of hired medium footmen: the whole rank pushes.
@@ -28,7 +28,7 @@ describe("ram crews rejoining at a breach", () => {
     a.army.siegeEngineers = 400;
     a.army.stamina = 100;
 
-    const d = newEmpire({ id: "d", name: "d", race: "human", isBot: true });
+    const d = newEmpire({ id: "d", name: "d", race: "human" });
     d.buildings = { ...d.buildings, muster_hall: 900, hearthstead: 700, walls: 1 };
     d.wallIntegrity = 0.52; // one push from the breach
     d.army.footmen = { light: 0, medium: 0, heavy: 700 }; // too many to yield

@@ -80,7 +80,6 @@ export const atWar = (b: Briefing): boolean => (b.clan?.wars.length ?? 0) > 0;
 export const isLeader = (b: Briefing): boolean => b.clan?.leaderId === b.empire.id;
 export const leadsBotClan = (b: Briefing): boolean => isLeader(b) && Boolean(b.clan?.isBotClan);
 export const clockRunning = (b: Briefing): boolean => b.clock.clan.mine || b.clock.overlord.mine;
-export const inPeace = (b: Briefing): boolean => tick(b) < b.time.peaceUntilTick;
 export const shielded = (b: Briefing): boolean => b.empire.shieldedUntilTick !== null;
 
 /** Enemy members: rulers in a clan this bot's clan is at war with. */

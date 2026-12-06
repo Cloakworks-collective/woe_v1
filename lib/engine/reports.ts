@@ -1,9 +1,9 @@
 // Read-only selectors for the UI: production rates, settlement title,
 // and the four advisors (spec/architecture.md Advisor System).
 
-import { TURN_MINUTES } from "../constants";
+import { STRENGTH_BANDS, TURN_MINUTES } from "../constants";
 import {
-  EFFECT_PER_LEVEL,
+  researchEffect,
   HOUSING_PER_HEARTHSTEAD,
   MAX_FIELD_LEVEL,
   RACES,
@@ -23,7 +23,9 @@ import {
   maxLevel,
   SCATTERING,
   POP_GROWTH,
-  RESEARCH_EFFECT_PER_LEVEL,
+  EXPERIENCE,
+  STAMINA,
+  WALL_REPAIR_COST_FACTOR,
   KINGS_ROADS,
   MERCHANTS_CHARTER,
   MEDICINE,
@@ -36,7 +38,7 @@ import type { BuildingId } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
 import { civilianLevels, popPerDay, vacantHousing } from "./dailyReset";
 import { caravanDeliveryTurns } from "./marketOps";
-import { foodUpkeepPerTurn, productionPerWorker } from "./tick";
+import { PRODUCTION, foodUpkeepPerTurn, productionPerWorker } from "./tick";
 import {
   buildingIntegrity,
   civilians,
@@ -51,12 +53,7 @@ import {
   type WorkerRole,
 } from "./types";
 
-const LINES: { role: WorkerRole; building: BuildingId; resource: Resource; field: ResearchField }[] = [
-  { role: "farmers", building: "grange", resource: "food", field: "crop_rotation" },
-  { role: "lumberjacks", building: "sawyers_mill", resource: "wood", field: "forestry" },
-  { role: "quarrymen", building: "masons_quarry", resource: "stone", field: "masonry" },
-  { role: "miners", building: "deepvein_mine", resource: "ore", field: "deep_smelting" },
-];
+const LINES = PRODUCTION;
 
 export function productionRates(p: Player): Record<Resource, number> {
   const race = RACES[p.race];
@@ -70,7 +67,7 @@ export function productionRates(p: Player): Record<Resource, number> {
   for (const { role, building, resource, field } of LINES) {
     const n = p.workers[role]; // uncapped
     const per = productionPerWorker(p, building) * vacationMult; // level-scaled per-worker output
-    const fieldMult = 1 + researchLevel(p, field) * EFFECT_PER_LEVEL;
+    const fieldMult = 1 + researchLevel(p, field) * researchEffect(field);
     // Floored to match the tick exactly (see ROUNDING in tick.ts) — a projected
     // rate that doesn't equal what lands is worse than no projection.
     out[resource] = Math.floor(
@@ -109,10 +106,10 @@ export function troopStrengthLabel(p: Player): string {
   const pop = totalPopulation(p);
   if (pop === 0) return "None";
   const share = military(p) / pop;
-  if (share < 0.05) return "None";
-  if (share < 0.15) return "Weak";
-  if (share < 0.3) return "Moderate";
-  if (share < 0.5) return "Strong";
+  if (share < STRENGTH_BANDS.WEAK) return "None";
+  if (share < STRENGTH_BANDS.MODERATE) return "Weak";
+  if (share < STRENGTH_BANDS.STRONG) return "Moderate";
+  if (share < STRENGTH_BANDS.HEAVY) return "Strong";
   return "Heavy";
 }
 
@@ -211,11 +208,21 @@ export function bareArms(p: Player): LineArm[] {
 }
 
 // Figures the advisors quote, read from the constants so the prose cannot drift.
-const SCATTER_PCT = Math.round(SCATTERING.TROOP_RATIO * 100);
-const SAFETY_SETTLERS_MAX = POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0);
-const WALL_SETTLERS_MAX = POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls");
+const SCATTER_PCT = () => Math.round(SCATTERING.TROOP_RATIO * 100);
+const SAFETY_SETTLERS_MAX = () => POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0);
+const WALL_SETTLERS_MAX = () => POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls");
+const WALL_EDGE_PCT = () => Math.round(wallBonusAtLevel(1) * 100);
+const WALL_REPAIR_PCT = () => Math.round(WALL_REPAIR_COST_FACTOR * 100);
+/** How far either side of your own score a fight still pays full experience. */
+const XP_EVEN_BAND_PCT = () => Math.round(
+  (1 - Math.min(...EXPERIENCE.MATCHUP.filter((m) => m.mult === 1).map((m) => m.ratio))) * 100,
+);
+/** What beating a stronger realm multiplies experience by: "2× or 3×". */
+const XP_PUNCH_UP = () => EXPERIENCE.MATCHUP.filter((m) => m.mult > 1)
+  .map((m) => `${m.mult}×`)
+  .join(" or ");
 const GROWTH_RULE =
-  `On a base of ${POP_GROWTH.BASE}, a garrison adds up to +${SAFETY_SETTLERS_MAX}, each level of the four producers +${POP_GROWTH.PROSPERITY_PER_LEVEL} (up to +${POP_GROWTH.PROSPERITY_MAX}), and each wall level +${POP_GROWTH.WALLS_PER_LEVEL} (up to +${WALL_SETTLERS_MAX}, scaled by its repair) — ${POP_GROWTH.MAX}/day at best.`;
+  () => `On a base of ${POP_GROWTH.BASE}, a garrison adds up to +${SAFETY_SETTLERS_MAX()}, each level of the four producers +${POP_GROWTH.PROSPERITY_PER_LEVEL} (up to +${POP_GROWTH.PROSPERITY_MAX}), and each wall level +${POP_GROWTH.WALLS_PER_LEVEL} (up to +${WALL_SETTLERS_MAX()}, scaled by its repair) — ${POP_GROWTH.MAX}/day at best.`;
 
 /** Every bare rank in the whole army, named for prose: "light footmen,
  *  heavy cavalry". One string per gap, so the reader knows where to spend. */
@@ -233,10 +240,10 @@ export function advisorReport(p: Player): AdvisorReport {
   let defensive: string;
   if (wallLvl === 0) {
     defensive =
-      "We stand undefended, sire — not one course of stone rings the town, so a siege reaches us at full force. Raise The Walls (Buildings → Military): even a Timber Palisade makes every defender +50% harder to kill, and each level makes the wall harder to break.";
+      `We stand undefended, sire — not one course of stone rings the town, so a siege reaches us at full force. Raise The Walls (Buildings → Military): even a Timber Palisade makes every defender +${WALL_EDGE_PCT()}% harder to kill, and each level makes the wall harder to break.`;
   } else if (p.wallIntegrity < 0.7) {
     defensive =
-      `${theWallName(p)} is battered to ${Math.round(p.wallIntegrity * 100)}% — its defence bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX} settlers a day that walls bring. Send the masons at once; a repair costs only half the damage.`;
+      `${theWallName(p)} is battered to ${Math.round(p.wallIntegrity * 100)}% — its defence bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX()} settlers a day that walls bring. Send the masons at once; a repair costs only ${WALL_REPAIR_PCT()}% of the damage.`;
   } else if (p.wallIntegrity < 1) {
     defensive =
       `${theWallName(p)} took some knocks (${Math.round(p.wallIntegrity * 100)}%). Repair it when gold allows to restore the full +${wallBonus}% and the settlers a whole wall draws. Otherwise it still stands proud.`;
@@ -256,16 +263,16 @@ export function advisorReport(p: Player): AdvisorReport {
   let military_: string;
   if (p.army.stamina < 40) {
     military_ =
-      `The army is spent — stamina ${p.army.stamina}/100 drags down both attack and defence. Rest them (The Army → Rest: no turns, only food) before you march, or you'll bleed men in a fight you should win.`;
+      `The army is spent — stamina ${p.army.stamina}/${STAMINA.MAX} drags down both attack and defence. Rest them (The Army → Rest: no turns, only food) before you march, or you'll bleed men in a fight you should win.`;
   } else if (mil < scatterLine && p.idlePeasants + civ >= 500) {
     military_ =
-      `Danger: only ${mil} soldiers guard ${civ} civilians — below the ${scatterLine} needed to hold the ${SCATTER_PCT}% line. At the next dawn our unprotected peasants will scatter and walk away. Raise troops NOW to climb back above the line.`;
+      `Danger: only ${mil} soldiers guard ${civ} civilians — below the ${scatterLine} needed to hold the ${SCATTER_PCT()}% line. At the next dawn our unprotected peasants will scatter and walk away. Raise troops NOW to climb back above the line.`;
   } else if (bareRankNames(p).length > 0) {
     military_ =
       `Our ${bareRankNames(p).join(", ")} stand BARE — no hired blade at that rank or a cheaper one in the same arm. Damage walks light → medium → heavy and empties each rank before the next, so every blow that reaches those ranks lands on our own people, and dead regulars are the one loss we never get back. Hire sellswords in that arm, at that rank or below it, before the next raid.`;
   } else {
     military_ =
-      `${mil} under arms, stamina ${p.army.stamina}/100, and ${xpNote}. A sound force — a fight with a realm within a quarter of your ranking score pays full experience, and beating a stronger one pays double or treble; punching far below you costs XP and loot.`;
+      `${mil} under arms, stamina ${p.army.stamina}/${STAMINA.MAX}, and ${xpNote}. A sound force — a fight with a realm within ${XP_EVEN_BAND_PCT()}% of your ranking score pays full experience, and beating a stronger one pays ${XP_PUNCH_UP()}; punching far below you costs XP and loot.`;
   }
 
   // ── Economic ───────────────────────────────────────────────────────────
@@ -297,7 +304,7 @@ export function advisorReport(p: Player): AdvisorReport {
       `Housing is the bottleneck: ${perDay} settlers arrive each dawn but only ${vacant} beds stand empty — the other ${perDay - vacant} find no roof and walk on, lost forever. Raise Hearthsteads ahead of the crowd; arrivals are never queued.`;
   } else if (perDay <= 5) {
     population =
-      `Growth is a trickle at ${perDay}/day. ${GROWTH_RULE} ${vacant} beds stand ready.`;
+      `Growth is a trickle at ${perDay}/day. ${GROWTH_RULE()} ${vacant} beds stand ready.`;
   } else {
     population =
       `${perDay} settlers arrive daily with ${vacant} beds free — healthy growth. Keep building housing a step ahead of the curve so no settler is ever turned away, and raise your production buildings to quicken the flow.`;
@@ -326,9 +333,9 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   // ── Defensive ──
   const defensive: string[] = [];
   if (wallLvl === 0) {
-    defensive.push("Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +50% harder to kill.");
+    defensive.push(`Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +${WALL_EDGE_PCT()}% harder to kill.`);
   } else if (p.wallIntegrity < 1) {
-    defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX} settlers a day that walls bring. Repair costs only half the damage.`);
+    defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX()} settlers a day that walls bring. Repair costs only ${WALL_REPAIR_PCT()}% of the damage.`);
   } else {
     defensive.push(`${theWallName(p)} holds firm — +${Math.round(wallBonus)}% to every defender${wallLvl < 10 ? "; another level adds wall health, not a bigger edge" : ""}.`);
   }
@@ -347,13 +354,13 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   const scatterLine = Math.ceil(SCATTERING.TROOP_RATIO * civ);
   militaryB.push(
     mil < scatterLine
-      ? `Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the ${SCATTER_PCT}% line demands. Unguarded peasants scatter at dawn: raise troops now.`
+      ? `Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the ${SCATTER_PCT()}% line demands. Unguarded peasants scatter at dawn: raise troops now.`
       : `${n(mil)} under arms against a guard line of ${n(scatterLine)} — the peasants sleep sound.`,
   );
   militaryB.push(
     p.army.stamina < 40
-      ? `Stamina ${p.army.stamina}/100 — the army is spent and swings weak. Rest them before you march.`
-      : `Stamina ${p.army.stamina}/100 — fit to march. An even fight pays full experience; beating a stronger realm pays double or treble.`,
+      ? `Stamina ${p.army.stamina}/${STAMINA.MAX} — the army is spent and swings weak. Rest them before you march.`
+      : `Stamina ${p.army.stamina}/${STAMINA.MAX} — fit to march. An even fight pays full experience; beating a stronger realm pays ${XP_PUNCH_UP()}.`,
   );
   if (p.army.experiencePoints > 0) {
     militaryB.push(
@@ -400,7 +407,7 @@ export function advisorCounsel(p: Player): AdvisorCounsel {
   if (p.idlePeasants > 0) {
     population.push(`${n(p.idlePeasants)} peasants stand idle — idle hands produce nothing. Assign them in the Assignment Hall.`);
   }
-  population.push(GROWTH_RULE);
+  population.push(GROWTH_RULE());
 
   return { defensive, military: militaryB, economic, population };
 }
@@ -503,9 +510,9 @@ function researchEffectAt(field: ResearchField, lvl: number): string {
   const pct = (x: number) => Math.round(x * 100);
   switch (field) {
     case "free_companies":
-      return `−${pct(lvl * (RESEARCH_EFFECT_PER_LEVEL.free_companies ?? EFFECT_PER_LEVEL))}% hire price`;
+      return `−${pct(lvl * researchEffect("free_companies"))}% hire price`;
     case "granarycraft":
-      return `+${pct(lvl * (RESEARCH_EFFECT_PER_LEVEL.granarycraft ?? EFFECT_PER_LEVEL))}% sheltered`;
+      return `+${pct(lvl * researchEffect("granarycraft"))}% sheltered`;
     case "kings_roads":
       return `−${pct(lvl * KINGS_ROADS.TROOP_COST_PER_LEVEL)}% training cost, −${pct(lvl * KINGS_ROADS.DELIVERY_PER_LEVEL)}% road time`;
     case "merchants_charter":
@@ -513,7 +520,7 @@ function researchEffectAt(field: ResearchField, lvl: number): string {
     case "medicine":
       return `${pct(lvl * MEDICINE.RECOVER_PER_LEVEL)}% of the fallen saved`;
     default:
-      return `+${pct(lvl * EFFECT_PER_LEVEL)}%`;
+      return `+${pct(lvl * researchEffect(field))}%`;
   }
 }
 

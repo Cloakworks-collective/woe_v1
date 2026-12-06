@@ -7,7 +7,7 @@ import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
-import { WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
+import { TRUST, WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
 import { bankedRes, storageCap, withdrawTax, withdrawableNow, type ClanResource } from "@/lib/engine";
 import { clanBadges, getClanView } from "@/lib/server/clanView";
 import { fmt } from "@/lib/format";
@@ -43,7 +43,7 @@ export default async function ClanVaultPage({
 
       <Panel
         title="Clan Storage — mutual aid, not a piggy bank"
-        info={`Give loose goods; take up to ${WITHDRAW_MULTIPLE}× what you have given. Paying toward a clan work from your own stores counts as giving. ${pct(withdrawTax(clan))} of a withdrawal is lost on the way (the Wonder lowers it), plus 1% for each untrustworthy mark you carry. Building and repair draw on Storage with no limit.`}
+        info={`Give loose goods; take up to ${WITHDRAW_MULTIPLE}× what you have given. Paying toward a clan work from your own stores counts as giving. ${pct(withdrawTax(clan))} of a withdrawal is lost on the way (the Wonder lowers it), plus ${pct(TRUST.TAX_PER_POINT)} for each untrustworthy mark you carry. Building and repair draw on Storage with no limit.`}
         guide="/guide#clans"
       >
         {clan.buildings.storageLevel === 0 && (

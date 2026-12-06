@@ -1,3 +1,4 @@
+import { REVENGE_WINDOW_HOURS } from "@/lib/constants";
 import type { GameEvent } from "@/lib/engine";
 import { fmt } from "@/lib/format";
 
@@ -15,7 +16,7 @@ export function eventLine(e: GameEvent): string {
     case "scattering": return `🏃 ${e.lost} frightened ${plural(e.lost, "peasant")} fled into the dark!`;
     case "researchComplete": return `📚 The scholars unveil ${pretty(e.field)}, mastery reaching level ${e.level}.`;
     case "buildComplete": return `🏗 The ${pretty(e.building)} rises to level ${e.level}, stone upon stone.`;
-    case "attacked": return `⚔ ${e.byName} fell upon us in ${e.mode}! We may answer with revenge for 18 hours.`;
+    case "attacked": return `⚔ ${e.byName} fell upon us in ${e.mode}! We may answer with revenge for ${REVENGE_WINDOW_HOURS} hours.`;
     // This event goes to the ATTACKER alone (the defender gets "attacked"),
     // so "we" is always right — the old line said "attacker carried the day"
     // and left the reader to work out that the attacker was them.

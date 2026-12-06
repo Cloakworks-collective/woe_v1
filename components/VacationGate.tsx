@@ -1,6 +1,7 @@
 "use client";
 
 import { Btn } from "@/components/Btn";
+import { TURNS_PER_DAY } from "@/lib/constants";
 import { CmdForm } from "@/components/CmdForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
@@ -76,7 +77,7 @@ export function VacationGate({
   const daysOfBeds = settlersPerDay > 0 ? vacantBeds / settlersPerDay : Infinity;
   const bedsShort = daysOfBeds < Math.min(daysLeft, 7);
   const turnsOfFood = foodNetPerTurn < 0 ? foodStock / -foodNetPerTurn : Infinity;
-  const foodShort = turnsOfFood < 144 * Math.min(daysLeft, 7); // 144 turns to a day
+  const foodShort = turnsOfFood < TURNS_PER_DAY * Math.min(daysLeft, 7);
   const shielded = awayHours >= shieldMinHours;
   const waitHours = Math.max(0, shieldMinHours - awayHours);
 
@@ -188,8 +189,8 @@ export function VacationGate({
             {foodShort && (
               <li className="cdlg-warn">
                 <b>Your granary will not last.</b> At vacation rates you are losing food every
-                turn and have about {Math.floor(turnsOfFood / 144)} day
-                {Math.floor(turnsOfFood / 144) === 1 ? "" : "s"} of it left. Starve and
+                turn and have about {Math.floor(turnsOfFood / TURNS_PER_DAY)} day
+                {Math.floor(turnsOfFood / TURNS_PER_DAY) === 1 ? "" : "s"} of it left. Starve and
                 everything stops — production, research and stamina alike. Move farmers onto
                 the fields or buy grain before you leave.
               </li>

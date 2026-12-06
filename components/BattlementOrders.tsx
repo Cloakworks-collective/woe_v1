@@ -10,24 +10,25 @@ import {
   WALL_STORES,
 } from "@/lib/constants";
 import type { Player } from "@/lib/engine";
+import { rebuiltOnRules } from "../lib/constants/rules";
 
 const pct = (n: number) => Math.round(n * 100);
 
 /** The catapult presets, with the split each one means spelt out on its face. */
-const CATAPULT_OPTIONS = Object.fromEntries(
+const CATAPULT_OPTIONS = rebuiltOnRules(() => (Object.fromEntries(
   (Object.keys(CATAPULT_ORDERS) as (keyof typeof CATAPULT_ORDERS)[]).map((k) => {
     const o = CATAPULT_ORDERS[k];
     return [k, { name: o.name, does: `${o.does} ${pct(o.trebuchets)}% trebuchets · ${pct(o.ballistae)}% ballistae · ${pct(o.siege_towers)}% towers.` }];
   }),
-) as Record<keyof typeof CATAPULT_ORDERS, { name: string; does: string }>;
+) as Record<keyof typeof CATAPULT_ORDERS, { name: string; does: string }>));
 
-const POT_TARGETS = {
+const POT_TARGETS = rebuiltOnRules(() => ({
   siege_towers: { name: "Siege towers", does: `${WALL_STORES.POTS_PER_ENGINE} pots burn one tower.` },
   rams: { name: "Rams", does: `${WALL_STORES.POTS_PER_ENGINE} pots burn one ram.` },
-};
+}));
 
 const hands = (n: number) => `${n} ${n === 1 ? "soldier" : "soldiers"}`;
-const PARAPET_JOBS = {
+const PARAPET_JOBS = rebuiltOnRules(() => ({
   fire_pots: { name: "Fire Pots", does: `Burn siege towers and rams. ${hands(PARAPET.HANDS.fire_pots)} to a pot.` },
   boiling_oil: {
     name: "Boiling Oil",
@@ -35,7 +36,7 @@ const PARAPET_JOBS = {
   },
   forkpoles: { name: "Fork Poles", does: `Push ladders off the wall. ${hands(PARAPET.HANDS.forkpoles)} to a pole.` },
   rocks: { name: "Rocks", does: `Dropped on the ropes. ${hands(PARAPET.HANDS.rocks)} to a rock.` },
-};
+}));
 
 /**
  * The garrison's three standing orders for the Battlements — where the Tower

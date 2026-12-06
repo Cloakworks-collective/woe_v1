@@ -52,7 +52,6 @@ import {
   ARMS,
   clockRunning,
   inClan,
-  inPeace,
   isAlly,
   isClanmate,
   me,
@@ -403,7 +402,7 @@ const canBombard = (ctx: Ctx): boolean => {
  */
 export function clockTargets(ctx: Ctx) {
   const b = ctx.b;
-  if (over(ctx) || clockRunning(b) || inPeace(b)) return [];
+  if (over(ctx) || clockRunning(b)) return [];
   const mine = myRow(ctx)?.score ?? 0;
   const lord = b.clock.overlord.holderId;
   const banner = b.clock.clan.holderId;
@@ -454,7 +453,7 @@ export const endgame = [
       const row = myRow(ctx);
       const nearTop = Boolean(row && row.rank <= Math.max(1, Math.ceil(ctx.b.ladder.length * PUSH_TOP_SHARE)));
       const raceOn = ctx.b.clock.overlord.holderId !== null || ctx.b.clock.clan.holderId !== null;
-      return !inPeace(ctx.b) && (nearTop || raceOn) ? PUSH_WANT : 20;
+      return (nearTop || raceOn) ? PUSH_WANT : 20;
     },
     run: async (ctx, params) => {
       if (over(ctx)) return NO;

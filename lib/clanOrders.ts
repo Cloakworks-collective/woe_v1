@@ -2,8 +2,9 @@
 // (spec/ai_bots.md, "Clan orders"). Pure: no world, no server, no engine code,
 // so the order form (a client component) and the tests can both use it.
 
-import { TICKS_PER_HOUR, TURNS_PER_DAY } from "./constants/balance";
+import { CLAN_ORDERS, TICKS_PER_HOUR, TURNS_PER_DAY } from "./constants/balance";
 import type { ClanAsk, ClanAskKind, ClanOrder, ClanOrderKind } from "./engine/types";
+import { onRulesChange } from "./constants/rules";
 
 export const ORDER_KINDS: readonly ClanOrderKind[] = ["deposit", "build", "scout", "strike", "support", "posture", "note"];
 export const ASK_KINDS: readonly ClanAskKind[] = ["goods", "scout", "support", "note"];
@@ -66,7 +67,10 @@ export const orderFields = (kind: ClanOrderKind): readonly OrderField[] => ORDER
 export const askFields = (kind: ClanAskKind): readonly OrderField[] => ASK_FIELDS[kind] ?? [];
 
 /** The longest an order may stand, and so the furthest ahead one may be timed. */
-export const ORDER_MAX_HOURS = (3 * TURNS_PER_DAY) / TICKS_PER_HOUR;
+export let ORDER_MAX_HOURS = (CLAN_ORDERS.ORDER_MAX_DAYS * TURNS_PER_DAY) / TICKS_PER_HOUR;
+onRulesChange(() => {
+  ORDER_MAX_HOURS = (CLAN_ORDERS.ORDER_MAX_DAYS * TURNS_PER_DAY) / TICKS_PER_HOUR;
+});
 
 /** Blank, nonsense and anything not above zero all mean "no hour given". */
 function hoursGiven(hours: unknown): number {
@@ -93,7 +97,7 @@ export function standTicksFor(hours: unknown): number {
   const h = hoursGiven(hours);
   if (!h) return 0;
   const needed = Math.round(h * TICKS_PER_HOUR) + TICKS_PER_HOUR;
-  return needed > TURNS_PER_DAY ? Math.min(3 * TURNS_PER_DAY, needed) : 0;
+  return needed > TURNS_PER_DAY ? Math.min(CLAN_ORDERS.ORDER_MAX_DAYS * TURNS_PER_DAY, needed) : 0;
 }
 
 /** "in 20m" · "in 5h" · "in 2d" · "now" — how far ahead a tick lies. */

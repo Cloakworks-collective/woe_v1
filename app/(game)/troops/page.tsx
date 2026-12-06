@@ -16,6 +16,8 @@ import { ResIcon, type ResKind } from "@/components/ResIcon";
 import {
   ACTION_GUIDE,
   ACTION_INFO,
+  CASUALTY_SPLIT,
+  SCORE,
   EXPERIENCE,
   MERCENARIES,
   SCATTERING,
@@ -70,6 +72,8 @@ const TIERS: Tier[] = ["light", "medium", "heavy"];
 type Cost = { gold: number; wood: number; stone: number; ore: number };
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+/** What one veterancy step is worth, in percent — read off the constants. */
+const XP_STEP_PCT = () => +((EXPERIENCE.POINTS_PER_STEP / EXPERIENCE.POINTS_FOR_DOUBLE) * 100).toFixed(2);
 
 /** One priced resource: pixel icon + amount (never "100 g" — always the token). */
 function CostBit({ kind, amount }: { kind: ResKind; amount: number }) {
@@ -192,7 +196,7 @@ export default async function TroopsPage({
           the ranks entirely, and the battle guide for the rule. */}
       <Panel
         title="The Host — every rank at a glance"
-        info="Your own troops against the hired blades standing at the same rank. Damage walks light → medium → heavy within each arm, and a whole rank dies before the next is touched — so sellswords in a cheaper rank shield your own completely, and in a shared rank they take 90% of what lands. Regulars with no sellswords at their rank or a cheaper one take the whole blow themselves. Those cells are marked."
+        info={`Your own troops against the hired blades standing at the same rank. Damage walks light → medium → heavy within each arm, and a whole rank dies before the next is touched — so sellswords in a cheaper rank shield your own completely, and in a shared rank they take ${Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}% of what lands. Regulars with no sellswords at their rank or a cheaper one take the whole blow themselves. Those cells are marked.`}
         guide="/guide#regulars"
       >
         <div className="host-roll">
@@ -437,7 +441,7 @@ export default async function TroopsPage({
                     <span className={`tier-only tier-only-${t}`} key={t}>
                       <ReqTip
                         heading={`Hire ${t} ${label.toLowerCase()} sellswords`}
-                        body="Rent hired blades at the tier picked above — gold only, no peasants, no training time. They die before your own regulars OF THE SAME RANK, earn no veterancy, and count at half a regular on the ladder. Hire at the rank you actually want screened: a light blade does nothing for a heavy soldier."
+                        body={`Rent hired blades at the tier picked above — gold only, no peasants, no training time. They die before your own regulars OF THE SAME RANK, earn no veterancy, and count at ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% of a regular on the ladder. Hire at the rank you actually want screened: a light blade does nothing for a heavy soldier.`}
                         rows={[
                           { icon: <ResIcon kind="gold" size={16} />, label: "Gold", need: mercAsk(type, t), have: have.gold },
                           { icon: <span className="costtip-ico">🗡</span>, label: "Room under the cap", need: 1, have: mercRoom(type) },
@@ -467,7 +471,7 @@ export default async function TroopsPage({
                   ))}
                   <ReqTip
                     heading={`Discharge ${label}`}
-                    body={`Send these soldiers home to the idle-peasant pool. Their gear is lost, and retraining them costs full price again. The newest recruits go first and take no experience with them. Veterans take half their share of your experience: send home a tenth of your veterans and you lose a twentieth of it.`}
+                    body={`Send these soldiers home to the idle-peasant pool. Their gear is lost, and retraining them costs full price again. The newest recruits go first and take no experience with them. Veterans take ${Math.round(EXPERIENCE.DISCHARGE_FACTOR * 100)}% of their share of your experience: send home 10% of your veterans and you lose ${+(10 * EXPERIENCE.DISCHARGE_FACTOR).toFixed(1)}% of it.`}
                     rows={[{ icon: <span className="costtip-ico">🛏</span>, label: "Empty Hearthstead beds", need: 1, have: Math.max(0, housingFree) }]}
                     note={`They only leave if a bed stands empty and the ${Math.round(SCATTERING.TROOP_RATIO * 100)}% guard line holds — ${safeDischarge} safe to discharge now.`}
                   >
@@ -739,7 +743,7 @@ export default async function TroopsPage({
                   guide="/guide#veterancy"
                   guideLabel="Veterancy & stamina"
                   bullets={[
-                    <><b>It is your intensity.</b> At 70 you fight at 70%, at 30 at 30%. There is no floor.</>,
+                    <><b>It is your intensity.</b> At 70 you fight at {Math.round((STAMINA.MOD_BASE + 70 * STAMINA.MOD_PER_POINT) * 100)}%, at 30 at {Math.round((STAMINA.MOD_BASE + 30 * STAMINA.MOD_PER_POINT) * 100)}%. There is no floor.</>,
                     <><b>The cost is the work.</b> Cut through the whole enemy host and you are fully spent; a fifth of it spends a fifth.</>,
                     <><b>Who swung matters.</b> Footmen tire ×{STAMINA.DRAIN_RATE.footman}, cavalry ×{STAMINA.DRAIN_RATE.cavalry}, archers ×{STAMINA.DRAIN_RATE.archer}. Engines tire nobody.</>,
                     <><b>Below {STAMINA.MERCY_FLOOR}</b> you lay down arms to anything but a revenge — below {STAMINA.MERCY_FLOOR_WAR} in a clan war.</>,
@@ -819,10 +823,10 @@ export default async function TroopsPage({
                   guide="/guide#experience"
                   guideLabel="What a battle pays"
                   bullets={[
-                    <><b>+2% per {fmt(EXPERIENCE.POINTS_PER_STEP)} points</b> to the power and health of your regulars. {fmt(EXPERIENCE.POINTS_FOR_DOUBLE)} is +100%.</>,
+                    <><b>+{XP_STEP_PCT()}% per {fmt(EXPERIENCE.POINTS_PER_STEP)} points</b> to the power and health of your regulars. {fmt(EXPERIENCE.POINTS_FOR_DOUBLE)} is +100%.</>,
                     <><b>Earned by killing:</b> +{EXPERIENCE.PER_CASUALTY} an enemy casualty, and +{EXPERIENCE.ATTACKER_PER_VETERAN} more per veteran if you attacked.</>,
-                    <><b>Punching up</b> pays double or treble. Massacring someone far beneath you takes points off.</>,
-                    <><b>It lives in your veterans.</b> Lose a tenth of them and a tenth goes too; sending them home costs half that.</>,
+                    <><b>Punching up</b> pays {EXPERIENCE.MATCHUP.filter((m) => m.mult > 1).map((m) => `${m.mult}×`).join(" or ")}. Massacring someone far beneath you takes points off.</>,
+                    <><b>It lives in your veterans.</b> Lose a tenth of them and a tenth goes too; sending them home costs {Math.round(EXPERIENCE.DISCHARGE_FACTOR * 100)}% of that.</>,
                     <><b>Recruits</b> — a regular&rsquo;s first {EXPERIENCE.RECRUIT_HOURS} hours — get no bonus and cost nothing if lost.</>,
                     <><b>Sellswords</b> earn none and cost none.</>,
                   ]}
@@ -843,7 +847,7 @@ export default async function TroopsPage({
               {fmt(
                 EXPERIENCE.POINTS_PER_STEP - (p.army.experiencePoints % EXPERIENCE.POINTS_PER_STEP),
               )}{" "}
-              to the next +2%
+              to the next +{XP_STEP_PCT()}%
             </p>
           </div>
 

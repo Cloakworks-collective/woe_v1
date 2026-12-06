@@ -3,7 +3,7 @@
 Buys the engines, works and stores that let a wall fight back, and restocks what each attack spends.
 
 ## When
-- Only with a wall, a trainer for at least one arm, and the opening peace and the bot's shield over. Before that nothing can reach the wall.
+- Only with a wall, a trainer for at least one arm, and the bot's shield over. Before that nothing can reach the wall.
 - After every attack: the stores are spent when used. Above all for 5 days after a castle attack or bombardment.
 
 ## How

@@ -4,7 +4,7 @@ Builds the list of rulers worth striking from the public ladder, so that scouts 
 
 ## When
 - When the saved list is older than about 12 hours. It feeds new victims, bombardments and experience hunts.
-- Never under the era peace. Not while the bot keeps its own shield, unless its clan is at war.
+- Not while the bot keeps its own shield, unless its clan is at war.
 
 ## How
 1. Start from `ladder`. Drop the bot itself, clanmates, allies' members, anyone under a truce with its clan, any bot with the same `spokenFor`, and rulers `shielded` or `onVacation`.

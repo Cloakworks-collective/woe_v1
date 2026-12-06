@@ -10,6 +10,7 @@ import { Btn } from "@/components/Btn";
 import { ClanOrderForm, type OrderOption, type OrderTargetGroup } from "@/components/ClanOrderForm";
 import { CmdForm } from "@/components/CmdForm";
 import { Panel } from "@/components/Panel";
+import { CLAN_ORDERS } from "@/lib/constants";
 import {
   answersText,
   askText,
@@ -30,7 +31,7 @@ const ANSWERS = [
 ] as const;
 
 /** A member may hold this many requests open at once (the server's rule). */
-const OPEN_ASKS_EACH = 3;
+const OPEN_ASKS_EACH = () => CLAN_ORDERS.OPEN_ASKS_EACH;
 
 export function ClanOrders({
   world,
@@ -93,7 +94,7 @@ export function ClanOrders({
   return (
     <Panel
       title="Orders and requests"
-      info="An order says who it is for, what to do and until when. Members answer accepted, declined or done, so the leadership can see who is in. An order stands for one day unless it is timed further ahead, and three days at most. Only the Leader, Vice-Leader and Officers give or withdraw orders. Any member may post up to three requests."
+      info={`An order says who it is for, what to do and until when. Members answer accepted, declined or done, so the leadership can see who is in. An order stands for ${CLAN_ORDERS.ORDER_DEFAULT_DAYS} day${CLAN_ORDERS.ORDER_DEFAULT_DAYS === 1 ? "" : "s"} unless it is timed further ahead, and ${CLAN_ORDERS.ORDER_MAX_DAYS} days at most. Only the Leader, Vice-Leader and Officers give or withdraw orders. Any member may post up to ${CLAN_ORDERS.OPEN_ASKS_EACH} requests.`}
       guide="/guide#ai-rulers"
     >
       <p className="panel-lede">
@@ -172,8 +173,8 @@ export function ClanOrders({
       )}
 
       <h4 className="clan-gate-head" style={{ marginTop: 14 }}>Requests ({asks.length} open)</h4>
-      {myOpenAsks >= OPEN_ASKS_EACH ? (
-        <p className="panel-lede">You have {OPEN_ASKS_EACH} requests open. Close one to post another.</p>
+      {myOpenAsks >= OPEN_ASKS_EACH() ? (
+        <p className="panel-lede">You have {OPEN_ASKS_EACH()} requests open. Close one to post another.</p>
       ) : (
         <ClanOrderForm mode="ask" path={path} tick={tick} targets={targets} />
       )}

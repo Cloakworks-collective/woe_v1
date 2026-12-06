@@ -180,7 +180,7 @@ WIRE carries (`lib/server/worldDelta.ts`):
    instance, or a reader stale past a tick that touched everyone).
 
 Measured live: a one-player change travels as a **2KB delta against a 17KB
-world** on the dev seed; the ratio grows with the world, since a click still
+world** on the old dev seed; the ratio grows with the world, since a click still
 touches one or two players at 500 of them. Old client ↔ new service and new
 client ↔ old service both degrade to the full-world behaviour. Per-page
 projection endpoints (pages asking questions instead of holding a copy at

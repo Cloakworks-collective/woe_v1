@@ -18,10 +18,7 @@ function fresh(): Player {
 
 const CTX: AttackContext = {
   currentTick: 100000,
-  eraStartedAtTick: 0,
-  eraPeaceTicks: 720,
   revengeWindowTicks: 108,
-  clanWar: false,
   vacationReattackCooldownTicks: VACATION_REATTACK_COOLDOWN_TICKS,
 };
 

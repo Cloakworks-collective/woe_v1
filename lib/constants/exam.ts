@@ -25,14 +25,16 @@ import {
   MARKET_FEE,
   MARKET_PRICE_MAX,
   MARKET_PRICE_MIN,
+  MAX_BUILDING_LEVEL,
   NEWCOMER_SHIELD_HOURS,
   POP_GROWTH,
   TROOPS_PER_MUSTER_HALL,
   TURNS_PER_DAY,
 } from "./balance";
 import { EXPERIENCE, LOOT, REVENGE_WINDOW_HOURS } from "./battleBalance";
-import { COVERT_CAPS } from "./covertBalance";
+import { COVERT_CAPS, SPYING } from "./covertBalance";
 import { goldShelterAtLevel, storageShelterAtLevel, workerOutputAtLevel } from "./derived";
+import { rebuiltOnRules } from "./rules";
 
 export interface ExamQuestion {
   /** Stable id — the answer log is keyed by position, but ids make the bank
@@ -51,8 +53,24 @@ export interface ExamQuestion {
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** The top level of a producer, the Collegium, the walls and the rest. */
+const TOP = MAX_BUILDING_LEVEL;
+/** What one more storehouse level multiplies its shelter by. */
+const SHELTER_GROWTH = () => Math.round((storageShelterAtLevel(2) / storageShelterAtLevel(1)) * 100) / 100;
+/** The most settlers a garrison can add: every safety tier, summed. */
+const SAFETY_MAX = () => POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0);
+const SAFETY_FIRST = () => POP_GROWTH.SAFETY_TIERS[0].ratio;
+const SAFETY_LAST = () => POP_GROWTH.SAFETY_TIERS[POP_GROWTH.SAFETY_TIERS.length - 1].ratio;
+/** The most settlers walls can add: a top wall, whole and manned. */
+const WALL_SETTLERS_MAX = () => POP_GROWTH.WALLS_PER_LEVEL * MAX_BUILDING_LEVEL;
+/** The multiple of the least turns at which nobody in a spy party is caught
+ *  (see spyPatience in lib/engine/spying.ts). */
+const NOBODY_CAUGHT_AT = () => Math.round((1 + 1 / SPYING.PATIENCE.DEATHS) * 100) / 100;
+/** What each display step of experience is worth: the bonus is points ÷
+ *  POINTS_FOR_DOUBLE, shown a step at a time. */
+const XP_STEP_BONUS = () => EXPERIENCE.POINTS_PER_STEP / EXPERIENCE.POINTS_FOR_DOUBLE;
 
-export const EXAM: ExamQuestion[] = [
+export const EXAM: ExamQuestion[] = rebuiltOnRules(() => ([
   // ── Production ──────────────────────────────────────────────────────────
   {
     id: "prod-workers",
@@ -65,7 +83,7 @@ export const EXAM: ExamQuestion[] = [
       "It depends on your Hearthsteads",
     ],
     answer: 0,
-    why: `Workers are uncapped. You only need the building to exist — its level lifts every worker's output, from ${workerOutputAtLevel(1)}/turn at level 1 to ${workerOutputAtLevel(10)} at level 10. Assigning is free and reversible, so there is never a reason to leave a peasant idle.`,
+    why: `Workers are uncapped. You only need the building to exist — its level lifts every worker's output, from ${workerOutputAtLevel(1)}/turn at level 1 to ${workerOutputAtLevel(TOP)} at level ${TOP}. Assigning is free and reversible, so there is never a reason to leave a peasant idle.`,
     guide: "/guide#grow",
   },
   {
@@ -79,7 +97,7 @@ export const EXAM: ExamQuestion[] = [
       "It depends entirely on your race",
     ],
     answer: 1,
-    why: `A civilian pays ${GOLD_PER_CIVILIAN_AT_FULL_TAX.toLocaleString("en-US")} gold a turn at full tax — enough for ${(GOLD_PER_CIVILIAN_AT_FULL_TAX / BLACK_MARKET.BUY_PRICE).toLocaleString("en-US", { maximumFractionDigits: 1 })} goods at the Black Market's ${BLACK_MARKET.BUY_PRICE} a unit — while a worker digs ${workerOutputAtLevel(1)} a turn at a level-1 building and ${workerOutputAtLevel(10)} at level 10. Coin comes easily; the materials are what you wait on, which is why the Bazaar matters so much.`,
+    why: `A civilian pays ${GOLD_PER_CIVILIAN_AT_FULL_TAX.toLocaleString("en-US")} gold a turn at full tax — enough for ${(GOLD_PER_CIVILIAN_AT_FULL_TAX / BLACK_MARKET.BUY_PRICE).toLocaleString("en-US", { maximumFractionDigits: 1 })} goods at the Black Market's ${BLACK_MARKET.BUY_PRICE} a unit — while a worker digs ${workerOutputAtLevel(1)} a turn at a level-1 building and ${workerOutputAtLevel(TOP)} at level ${TOP}. Coin comes easily; the materials are what you wait on, which is why the Bazaar matters so much.`,
     guide: "/guide#grow",
   },
   {
@@ -137,7 +155,7 @@ export const EXAM: ExamQuestion[] = [
       "A higher ranking score",
     ],
     answer: 1,
-    why: `Shelter nearly doubles every level (×1.9) — ${storageShelterAtLevel(1).toLocaleString("en-US")} per resource at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10, and the Counting House holds more still (${goldShelterAtLevel(1).toLocaleString("en-US")} gold at level 1). Anything above your shelter sits loose and is lootable, which is why hoarding past your storehouses is punished far harder than being small.`,
+    why: `Shelter nearly doubles every level (×${SHELTER_GROWTH()}) — ${storageShelterAtLevel(1).toLocaleString("en-US")} per resource at level 1, ${storageShelterAtLevel(10).toLocaleString("en-US")} at level 10, and the Counting House holds more still (${goldShelterAtLevel(1).toLocaleString("en-US")} gold at level 1). Anything above your shelter sits loose and is lootable, which is why hoarding past your storehouses is punished far harder than being small.`,
     guide: "/guide#defense",
   },
 
@@ -147,13 +165,13 @@ export const EXAM: ExamQuestion[] = [
     topic: "Population growth",
     prompt: "How many settlers can arrive at dawn, at best and at worst?",
     options: [
-      "A flat 25 for everyone",
+      `A flat ${Math.round(POP_GROWTH.MAX / 4)} for everyone`,
       "It scales endlessly with your population",
       `${POP_GROWTH.MIN} at worst, ${POP_GROWTH.MAX} at best`,
       "It depends only on your Hearthsteads",
     ],
     answer: 2,
-    why: `A flat +${POP_GROWTH.BASE} base, up to +10 for a garrison that makes people feel safe, up to +${POP_GROWTH.PROSPERITY_MAX} for levels in the four RESOURCE buildings, and up to +40 for walls — floored at ${POP_GROWTH.MIN} and capped at ${POP_GROWTH.MAX}. The breakdown is on your Command View.`,
+    why: `A flat +${POP_GROWTH.BASE} base, up to +${SAFETY_MAX()} for a garrison that makes people feel safe, up to +${POP_GROWTH.PROSPERITY_MAX} for levels in the four RESOURCE buildings, and up to +${WALL_SETTLERS_MAX()} for walls — floored at ${POP_GROWTH.MIN} and capped at ${POP_GROWTH.MAX}. The breakdown is on your Command View.`,
     guide: "/guide#grow",
   },
   {
@@ -167,7 +185,7 @@ export const EXAM: ExamQuestion[] = [
       "A garrison — troops as a share of your civilians, sellswords included",
     ],
     answer: 3,
-    why: "A town with no garrison attracts nobody. The tiers start at 20% troops-to-civilians and max at 30%, and hired blades count — a sellsword on the gate reassures a farmer exactly as well as a levied one. It is the same ratio that stops your peasants scattering.",
+    why: `A town with no garrison attracts nobody. The tiers start at ${pct(SAFETY_FIRST())} troops-to-civilians and max at ${pct(SAFETY_LAST())}, and hired blades count — a sellsword on the gate reassures a farmer exactly as well as a levied one. It is the same ratio that stops your peasants scattering.`,
     guide: "/guide#grow",
   },
   {
@@ -233,13 +251,13 @@ export const EXAM: ExamQuestion[] = [
     topic: "Raid, castle, bombard, revenge",
     prompt: "Your clan is formally at war. What changes about a raid on the enemy?",
     options: [
-      `It takes everything outside their vault, instead of a rolled share`,
+      `It takes ${LOOT.WAR_SHARE >= 1 ? "everything" : `${pct(LOOT.WAR_SHARE)} of what sits`} outside their vault, instead of a rolled share`,
       "Nothing — war is only a label",
       "It starts taking gold as well as goods",
       "It becomes free of action turns",
     ],
     answer: 0,
-    why: `In war a raid or castle attack takes ${pct(LOOT.WAR_SHARE)} of what sits outside the vault — no roll, no size-scaling, no peacetime relief. Lay down arms and it is halved to ${pct(LOOT.WAR_SHARE * LOOT.YIELD_FACTOR)}, which is the whole reason to surrender. Bombard and revenge still take nothing; war changes the SHARE and the ferocity, never the character of the blow. The vault becomes your only defence.`,
+    why: `In war a raid or castle attack takes ${pct(LOOT.WAR_SHARE)} of what sits outside the vault — no roll, no size-scaling, no peacetime relief. Lay down arms and it falls to ${pct(LOOT.WAR_SHARE * LOOT.YIELD_FACTOR)}, which is the whole reason to surrender. Bombard and revenge still take nothing; war changes the SHARE and the ferocity, never the character of the blow. The vault becomes your only defence.`,
     guide: "/guide#clans",
   },
   {
@@ -341,7 +359,7 @@ export const EXAM: ExamQuestion[] = [
       "Who sent them, and they gain an open revenge window",
     ],
     answer: 3,
-    why: "A raid in which nobody is caught stays anonymous; one caught spy names you and opens their revenge. Giving the party three times the turns it needs is the one sure way to have nobody caught.",
+    why: `A raid in which nobody is caught stays anonymous; one caught spy names you and opens their revenge. Giving the party ${NOBODY_CAUGHT_AT()} times the turns it needs is the one sure way to have nobody caught.`,
     guide: "/guide#shadows",
   },
 
@@ -401,7 +419,7 @@ export const EXAM: ExamQuestion[] = [
       "You pay a fixed sum for every regular who fell",
     ],
     answer: 1,
-    why: `Experience lives in the men. Every ${EXPERIENCE.POINTS_PER_STEP.toLocaleString("en-US")} points is +2% to the power and health of your veterans, with no ceiling. You gain ${EXPERIENCE.PER_CASUALTY} for every enemy you kill, and when you are the attacker ${EXPERIENCE.ATTACKER_PER_VETERAN} more for each veteran regular. Lose a third of your veterans and a third of the points die with them. Sending veterans home costs half that share. A regular is a recruit for his first ${EXPERIENCE.RECRUIT_HOURS} hours: no bonus, and nothing lost if he falls or is sent home.`,
+    why: `Experience lives in the men. Every ${EXPERIENCE.POINTS_PER_STEP.toLocaleString("en-US")} points is +${pct(XP_STEP_BONUS())} to the power and health of your veterans, with no ceiling. You gain ${EXPERIENCE.PER_CASUALTY} for every enemy you kill, and when you are the attacker ${EXPERIENCE.ATTACKER_PER_VETERAN} more for each veteran regular. Lose a third of your veterans and a third of the points die with them. Sending veterans home costs ${pct(EXPERIENCE.DISCHARGE_FACTOR)} of that share. A regular is a recruit for his first ${EXPERIENCE.RECRUIT_HOURS} hours: no bonus, and nothing lost if he falls or is sent home.`,
     guide: "/guide#regulars",
   },
   {
@@ -418,7 +436,7 @@ export const EXAM: ExamQuestion[] = [
     why: `Both clocks must run, and they only tick while you field ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ regulars and have never joined a clan this age. Touching #1 is not enough — you have to hold it while everyone tries to knock you off.`,
     guide: "/guide#winning",
   },
-];
+]));
 
 /**
  * The mark that seals it: 15 of 25.
@@ -429,13 +447,6 @@ export const EXAM: ExamQuestion[] = [
  * what the examination is for. Guessing blind gives about 6 of 25, so the mark
  * still means a paper was actually read.
  */
-export const EXAM_PASS_MARK = 15;
-
-/** The endowment for passing. Paid once per age, never twice. */
-export const EXAM_REWARD = {
-  gold: 100_000,
-  /** Per resource — food, wood, stone and ore each. */
-  resources: 20_000,
-};
+export { EXAM_PASS_MARK, EXAM_REWARD } from "./balance";
 
 export const EXAM_LENGTH = EXAM.length;

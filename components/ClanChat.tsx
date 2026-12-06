@@ -84,7 +84,7 @@ export function ClanChat({
       </div>
       <CmdForm name="chat" path={path} inline={false} className="comms-form">
         <input type="hidden" name="channel" value="clan" />
-        <TextArea name="body" ariaLabel="Message to your clan" placeholder="Speak to your clan…" maxLength={800} rows={4} />
+        <TextArea name="body" ariaLabel="Message to your clan" placeholder="Speak to your clan…" maxLength={CHAT.MAX_LENGTH} rows={4} />
         <ReqTip
           heading="Post to the clan"
           body="Only your own clan can read this channel."

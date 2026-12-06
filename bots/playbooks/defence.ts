@@ -45,7 +45,7 @@ import {
 } from "../../lib/engine";
 import { STORAGE_BUILDING } from "../../lib/constants";
 import type { Ctx, Playbook } from "../types";
-import { atWar, DAY, inClan, inPeace, isLeader, ladderRow, me, RESOURCES, revengesAgainst, shielded, tick } from "../view";
+import { atWar, DAY, inClan, isLeader, ladderRow, me, RESOURCES, revengesAgainst, shielded, tick } from "../view";
 import { canBuy, canTrain, fillScreen, keepBack, muster, posture, raiseWithin, rest, screenOpen, wallArmyShort, type Purse } from "./army";
 import { bankAll, bankAllGold, clanOf, mendWalls, move, nextCost, roomToRaise, trainSpecialists } from "./common";
 import { WALL_MANNED_TO_RAISE } from "./economy";
@@ -101,7 +101,7 @@ const LEAVE_ASKED_KEY = "vacationAsked";
 export const wallGarrisonShort = (p: Player): number => wallArmyShort(p);
 
 /** Nobody can reach the wall: the opening peace or the newcomer's shield still holds. */
-const untouchable = (ctx: Ctx): boolean => inPeace(ctx.b) || shielded(ctx.b);
+const untouchable = (ctx: Ctx): boolean => shielded(ctx.b);
 
 /** How much a defensive chore is wanted: more once raiding is the norm, most once the bot has been besieged. */
 function defenceWant(ctx: Ctx, quiet: number): number {

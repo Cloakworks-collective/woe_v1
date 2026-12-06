@@ -36,7 +36,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   c(7, "answer-invitations", "Answer invitations", "setup", "A free agent accepts the earliest clan invitation waiting; a reserved bot accepts only its own clan's."),
   c(8, "opening-book", "Opening book", "setup", "First producers, first workers, the Walls, and the Collegium examination for its one-time endowment."),
   c(9, "set-dawn", "Set the dawn hour", "setup", "Moves the realm's daily dawn, once an era, to an hour the bot is awake for."),
-  c(10, "peace-and-shield", "Era peace and shield", "setup", "Builds undisturbed under the opening peace and the newcomer shield; attacking drops the shield."),
+  c(10, "peace-and-shield", "The newcomer shield", "setup", "Builds undisturbed under the newcomer shield; attacking drops the shield."),
 
   c(11, "tax-dial", "Tax dial", "economy", "Trades gold against production: high for a war chest, low to rebuild, half by default."),
   c(12, "worker-allocation", "Worker allocation", "economy", "Puts idle peasants to work: food first, then the goods the next purchases need, then scholars."),

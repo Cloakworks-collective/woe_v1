@@ -25,10 +25,7 @@ function empire(name: string, mods: (p: Player) => void): Player {
 const OPTS = { battleId: "b1", tick: 1000 };
 const CTX: AttackContext = {
   currentTick: 1000,
-  eraStartedAtTick: 0,
-  eraPeaceTicks: 720,
   revengeWindowTicks: 108,
-  clanWar: false,
 };
 
 describe("battle resolution — the spec's worked example", () => {
@@ -409,12 +406,6 @@ describe("bombard", () => {
 });
 
 describe("attack validation", () => {
-  it("era peace blocks everything", () => {
-    const a = empire("A", (p) => void (p.shieldUntilTick = 0));
-    const d = empire("D", (p) => void (p.shieldUntilTick = 0));
-    expect(validateAttack(a, d, "raid", { ...CTX, currentTick: 100 })).toMatch(/era peace/i);
-  });
-
   it("newcomer shield blocks attacks on the shielded", () => {
     const a = empire("A", (p) => void (p.shieldUntilTick = 0));
     const d = empire("D", (p) => void (p.shieldUntilTick = 2000));
@@ -794,10 +785,7 @@ describe("an unmanned wall is masonry, not strength", () => {
 describe("no friendly fire", () => {
   const CTX = {
     currentTick: 100_000,
-    eraStartedAtTick: 0,
-    eraPeaceTicks: 720,
     revengeWindowTicks: 108,
-    clanWar: false,
   };
 
   it("refuses every mode against a clanmate, revenge included", () => {

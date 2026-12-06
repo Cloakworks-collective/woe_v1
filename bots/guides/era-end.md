@@ -11,7 +11,7 @@ When an age is won, the world stops. The bot writes one archive line for the era
 2. Write the archive line: the era number, the tick it ended, the winner and whether they won alone or as a clan, the bot's own rank out of the ladder, its score, its regulars, and its clan or "under no banner".
 3. Keep it in memory under the era's number, and write it to the session log.
 4. Stand down for the rest of the age. Nothing more is spent.
-5. In the new age start from the opening book. The first 5 days are at peace.
+5. In the new age start from the opening book, under the newcomer shield.
 
 ## What goes wrong
 - When the next age opens the bot server wipes the bot's record of the old era: sessions, digests, the ledger of grudges, appointments and working memory, the archive line included. Lessons and character are kept.

@@ -7,10 +7,7 @@ import type { AttackMode, Player } from "../types";
 
 export interface AttackContext {
   currentTick: number;
-  eraStartedAtTick: number;
-  eraPeaceTicks: number;
   revengeWindowTicks: number;
-  clanWar: boolean;
   /** A clan-bombardment revenge (spec/clans.md) lets any member who was in the
    *  clan at the time deliver the single answering blow. */
   clanRevengeAuthorized?: boolean;
@@ -35,9 +32,6 @@ export function validateAttack(
   if (attacker.onVacation) return "You are away from the world — come back first.";
   if (attacker.turnsAvailable < ACTION_TURNS.ATTACK_COST) {
     return `An attack costs ${ACTION_TURNS.ATTACK_COST} action turns.`;
-  }
-  if (ctx.currentTick - ctx.eraStartedAtTick < ctx.eraPeaceTicks) {
-    return "The era peace holds — no attacks in the opening days.";
   }
   if (defender.shieldUntilTick > ctx.currentTick) {
     return "That empire is under a shield.";

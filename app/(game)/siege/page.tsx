@@ -13,6 +13,10 @@ import {
   COUNTER_DUEL,
   COUNTER_TYPES,
   ENGINEER_CAP,
+  RAM_CREW,
+  SIEGE_ACCURACY,
+  WALL_EDGE,
+  maxLevel,
   PARAPET,
   HOARDING,
   SIEGE_FIRE,
@@ -41,6 +45,7 @@ import {
   wonderDiscount,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { rebuiltOnRules } from "../../../lib/constants/rules";
 
 export const metadata = { title: "Siege Works" };
 
@@ -68,11 +73,11 @@ const COUNTER_ART: Record<CounterType, string> = {
 };
 
 // The three kinds of thing on a wall, in the order a ruler should read them.
-const BATTLEMENT_GROUPS = [
+const BATTLEMENT_GROUPS = rebuiltOnRules(() => ([
   {
     key: "engine",
     name: "⚙ Wall Engines",
-    does: "Crewed by your engineers. They wear under fire, and stand down when beaten below a quarter of their health until you mend them.",
+    does: `Crewed by your engineers. They wear under fire, and stand down when beaten below ${Math.round(COUNTER_DUEL.SILENCE_FLOOR * 100)}% of their health until you mend them.`,
     verb: "Forge",
   },
   {
@@ -87,27 +92,27 @@ const BATTLEMENT_GROUPS = [
     does: "Ammunition — no engineers, and spent when thrown. Your troops throw it, and a higher wall holds and throws more.",
     verb: "Stock",
   },
-] as const;
+] as const));
 
 // The numbers behind each piece's one-line description, for the hover card.
-const COUNTER_DETAIL: Record<CounterType, string> = {
-  counter_engine: `Lands 30% of its power (60% at Siegecraft mastery), plus an emplacement edge for shooting from a fixed tower — and it shoots first: their trebuchets answer only with what is left standing. A target that is beaten or gone hands its share of the fire to the others.`,
-  springalds: `Hits ${SIEGE_FIRE.SPRINGALD_ON_WALL}× a plain shot from an intact wall, falling to ${SIEGE_FIRE.BALLISTA}× — a field ballista's figure — as the wall is broken under it. Spread across the whole attacking host. 30% of its power finds its mark (60% at Siegecraft mastery). A light frame: their trebuchets hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, when the besieger's list reaches it — by default after your Tower Catapults are wrecked.`,
+const COUNTER_DETAIL: Record<CounterType, string> = rebuiltOnRules(() => ({
+  counter_engine: `Lands ${Math.round(SIEGE_ACCURACY.counterBattery.from * 100)}% of its power (${Math.round(SIEGE_ACCURACY.counterBattery.to * 100)}% at Siegecraft mastery), plus an emplacement edge for shooting from a fixed tower — and it shoots first: their trebuchets answer only with what is left standing. A target that is beaten or gone hands its share of the fire to the others.`,
+  springalds: `Hits ${SIEGE_FIRE.SPRINGALD_ON_WALL}× a plain shot from an intact wall, falling to ${SIEGE_FIRE.BALLISTA}× — a field ballista's figure — as the wall is broken under it. Spread across the whole attacking host. ${Math.round(SIEGE_ACCURACY.bolts.from * 100)}% of its power finds its mark (${Math.round(SIEGE_ACCURACY.bolts.to * 100)}% at Siegecraft mastery). A light frame: their trebuchets hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, when the besieger's list reaches it — by default after your Tower Catapults are wrecked.`,
   forkpoles: `Your wall works ${PARAPET.PER_WALL_LEVEL.forkpoles} per wall level in one attack, each needing ${PARAPET.HANDS.forkpoles} footmen or cavalry. A pushed ladder carries nobody over, and ${Math.round(PARAPET.PUSHED_KILLED * 100)}% of its troops die in the fall. Not spent, and never a target.`,
   rocks: `Your wall throws ${PARAPET.PER_WALL_LEVEL.rocks} per wall level in one attack, one footman or cavalryman to a rock. Every ${PARAPET.ROCKS_PER_KILL} kill one soldier on a rope; the rest of the rope party still gets over.`,
   hoardings: `Each shelters your garrison from ${Math.round(HOARDING.BALLISTAE_SHELTERED * 100)}% of one ballista. The fire it stops lands on the timber, and their trebuchets shoot it too when the besieger's list reaches it.`,
   fire_pots: `${WALL_STORES.POTS_PER_ENGINE} pots burn one siege tower or one battering ram; fewer leave it scorched. Your wall throws ${PARAPET.PER_WALL_LEVEL.fire_pots} per wall level in one attack, one footman or cavalryman to a pot, and never more than there are engines to burn. They cannot be shot at.`,
   boiling_oil: `Each cauldron scalds ${Math.round(COUNTER_DUEL.OIL_SCALD_PER_CAULDRON * 100)}% of the troops pushing the rams, up to ${Math.round(COUNTER_DUEL.OIL_SCALD_CAP * 100)}% in one attack — and a ram with nobody on its beams does not swing. It does nothing to the ram itself. Each cauldron needs ${PARAPET.HANDS.boiling_oil} footmen or cavalry to pour it.`,
-};
+}));
 
-const ENGINE_TIP: Record<string, string> = {
-  ropes: "Escalade: each crewed team puts 10 attackers over the wall, where it gives the garrison no bonus at all (everyone else climbs into +50%). Cannot be cut or broken, and its crew is never hurt — but Rocks kill the troops on the rope, one for every five thrown.",
-  ladders: "Escalade: each team puts 30 attackers over the wall at no bonus to the garrison. Cannot be broken, and its crew is never hurt — but each Fork Pole pushes one ladder off: its troops stay outside and a tenth of them die.",
-  siege_towers: "Escalade at its best: 100 troops over the wall at no bonus to the garrison. Slow, dear, and made of timber — ten Fire Pots burn one outright, Tower Catapults shoot it, and its crew can be killed with it.",
-  rams: "THE wall-breaker: ten of them take about a tenth off a Citadel in one castle attack. All of its power lands on masonry and none of it anywhere else. Needs 6 troops each to push, who take no part in the assault until the gate gives — Boiling Oil is poured on them where they stand, and Fire Pots burn the ram.",
-  ballistae: "The engine that kills men: bolt fire spread across the whole garrison, and the deadliest thing you can bring to a wall. 30% of its power finds its mark (60% at Siegecraft mastery). Touches neither wall nor building. Hoardings shelter the garrison from it — and it is a light frame: Tower Catapults hit it three times as hard as anything else, so bring trebuchets to keep them busy.",
-  trebuchets: "The only engine that reaches walls, buildings AND their Battlements — but an inaccurate one. Untrained, 30% of what it throws at a wall lands, and 20% at buildings or Battlements; Siegecraft mastery raises those to 60%, 50% and 40%. The bombard engine. Tower Catapults shoot first, and your trebuchets answer with what is left standing. What it shoots at, and in what order, is your standing order.",
-};
+const ENGINE_TIP: Record<string, string> = rebuiltOnRules(() => ({
+  ropes: `Escalade: each crewed team puts ${WALL_EDGE.TROOPS_PER_GRAPPLE} attackers over the wall, where it gives the garrison no bonus at all (everyone else climbs into +${Math.round(WALL_EDGE.BASE * 100)}%). Cannot be cut or broken, and its crew is never hurt — but Rocks kill the troops on the rope, one for every ${PARAPET.ROCKS_PER_KILL} thrown.`,
+  ladders: `Escalade: each team puts ${WALL_EDGE.TROOPS_PER_LADDER} attackers over the wall at no bonus to the garrison. Cannot be broken, and its crew is never hurt — but each Fork Pole pushes one ladder off: its troops stay outside and ${Math.round(PARAPET.PUSHED_KILLED * 100)}% of them die.`,
+  siege_towers: `Escalade at its best: ${WALL_EDGE.TROOPS_PER_TOWER} troops over the wall at no bonus to the garrison. Slow, dear, and made of timber — ${WALL_STORES.POTS_PER_ENGINE} Fire Pots burn one outright, Tower Catapults shoot it, and its crew can be killed with it.`,
+  rams: `THE wall-breaker: ten of them take about a tenth off a Citadel in one castle attack. All of its power lands on masonry and none of it anywhere else. Needs ${RAM_CREW.TROOPS_PER_RAM} troops each to push, who take no part in the assault until the gate gives — Boiling Oil is poured on them where they stand, and Fire Pots burn the ram.`,
+  ballistae: `The engine that kills men: bolt fire spread across the whole garrison, and the deadliest thing you can bring to a wall. ${Math.round(SIEGE_ACCURACY.bolts.from * 100)}% of its power finds its mark (${Math.round(SIEGE_ACCURACY.bolts.to * 100)}% at Siegecraft mastery). Touches neither wall nor building. Hoardings shelter the garrison from it — and it is a light frame: Tower Catapults hit it ${SIEGE_FIRE.STONE_VS_BOLT_THROWERS}× as hard as anything else, so bring trebuchets to keep them busy.`,
+  trebuchets: `The only engine that reaches walls, buildings AND their Battlements — but an inaccurate one. Untrained, ${Math.round(SIEGE_ACCURACY.walls.from * 100)}% of what it throws at a wall lands, ${Math.round(SIEGE_ACCURACY.buildings.from * 100)}% at buildings and ${Math.round(SIEGE_ACCURACY.siege.from * 100)}% at Battlements; Siegecraft mastery raises those to ${Math.round(SIEGE_ACCURACY.walls.to * 100)}%, ${Math.round(SIEGE_ACCURACY.buildings.to * 100)}% and ${Math.round(SIEGE_ACCURACY.siege.to * 100)}%. The bombard engine. Tower Catapults shoot first, and your trebuchets answer with what is left standing. What it shoots at, and in what order, is your standing order.`,
+}));
 
 // N engineer sprites = how many crew a single engine.
 function CrewCost({ crew, race }: { crew: number; race: string }) {
@@ -277,11 +282,11 @@ export default async function SiegePage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#battle">Siege engines &amp; the Battlements</LearnLink>
-      <Panel title={`The Siege Works — Engine Yard level ${foundry}/10`}>
+      <Panel title={`The Siege Works — Engine Yard level ${foundry}/${maxLevel("war_foundry")}`}>
         <p style={{ marginBottom: 10 }}>
           Two halves, one Engine Yard. The <b>Siege Train</b> is what you march with when you
           attack; the <b>Battlements</b> are what your wall fights back with when you are attacked.
-          The yard&rsquo;s ten levels unlock them in turn — only a level-10 yard owns the complete
+          The yard&rsquo;s {maxLevel("war_foundry")} levels unlock them in turn — only a level-{maxLevel("war_foundry")} yard owns the complete
           kit. Engineers crew the train and the Wall Engines; Wall Works and Wall Stores need
           nobody.
         </p>
@@ -611,7 +616,7 @@ export default async function SiegePage({
       {[...ownedGear, ...ownedCounters].some((row) => !NEVER_WORN.has(row.key)) && (
         <Panel
           title="🔧 The Engine Yard — repair & salvage"
-          info="Battered engines fire proportionally weaker, and below 20% health they are wreckage. Mending costs a third of building anew; breaking one up returns half."
+          info={`Battered engines fire proportionally weaker, and below ${Math.round(SIEGE_DESTROYED_BELOW * 100)}% health they are wreckage. Mending costs ${Math.round(SIEGE_REPAIR_COST_FACTOR * 100)}% of building anew; breaking one up returns ${Math.round(SIEGE_SALVAGE_VALUE * 100)}%.`}
           guide="/guide#battle"
         >
           <table className="tbl">

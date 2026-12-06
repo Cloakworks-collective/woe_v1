@@ -41,6 +41,15 @@
 
 import type { Curve } from "./curves";
 
+/** Effect text inside these tables is computed (`get does()`), so it always
+ *  states the numbers in force — including an age's own ruleset. */
+const pc = (x: number) => `${Math.round(x * 100)}%`;
+/** The share of a random bombardment that falls on storehouses. */
+const storeShare = () => {
+  const total = BOMBARDABLE.reduce((s, b) => s + b.weight, 0);
+  return total > 0 ? BOMBARDABLE.filter((b) => b.kind === "stores").reduce((s, b) => s + b.weight, 0) / total : 0;
+};
+
 // ─── 1 · RANDOM BANDS ───────────────────────────────────────────────────────
 
 /** A randomised range. ALWAYS rolled with the battle's injected RNG so tests
@@ -220,7 +229,7 @@ export const WALL_HP_CURVE: Curve = { kind: "polynomial", coefficients: [0, 0, 3
 
 /** Bombard fire pounds the walls until integrity falls to this, THEN spills
  *  onto the town. Ram crews join the assault at the same threshold. */
-export const WALL_BREACH_PIVOT = 0.5; // frac
+export let WALL_BREACH_PIVOT = 0.5; // frac
 
 // ─── 5 · BUILDINGS ──────────────────────────────────────────────────────────
 
@@ -252,7 +261,7 @@ export const COUNTED_HP_PER_UNIT: Record<string, number> = {
 };
 
 /** Artillery cracks a structure open but never levels it. */
-export const BUILDING_INTEGRITY_FLOOR = 0.5; // frac
+export let BUILDING_INTEGRITY_FLOOR = 0.5; // frac
 
 // ─── 6 · SIEGE ENGINES ──────────────────────────────────────────────────────
 // Power feeds the effectiveness matrix above. Health is what counter-fire eats.
@@ -312,21 +321,21 @@ export const SIEGE_COUNTERS = {
   /** The answer to ladders. A tool, not ammunition: it is not spent, and
    *  nothing shoots at it. The garrison's troops work it (PARAPET). */
   forkpoles: { group: "work", power: 0, health: 0, crew: 0, gold: 300, wood: 500, stone: 0, ore: 0, foundryLevel: 2, name: "Fork Poles",
-    does: "Each pushes one scaling ladder off the wall: its troops do not get over, and a tenth of them are killed in the fall. Worked by four of your troops." },
+    get does() { return `Each pushes one scaling ladder off the wall: its troops do not get over, and ${pc(PARAPET.PUSHED_KILLED)} of them are killed in the fall. Worked by ${PARAPET.HANDS.forkpoles} of your troops.`; } },
   /** Timber galleries over the parapet. Each shelters the garrison from a share
    *  of one ballista (HOARDING), and takes the fire it stops. */
   hoardings: { group: "work", power: 0, health: 1200, crew: 0, gold: 5000, wood: 2000, stone: 2000, ore: 2000, foundryLevel: 4, name: "Hoardings",
-    does: "Timber galleries that shelter your troops from ballistae. Five of them neutralise one ballista; the fire they stop wears them away." },
+    get does() { return `Timber galleries that shelter your troops from ballistae. ${Math.round(1 / HOARDING.BALLISTAE_SHELTERED)} of them neutralise one ballista; the fire they stop wears them away.`; } },
   /** Ammunition against timber: ten pots burn a siege tower or a ram. */
   fire_pots: { group: "store", power: 0, health: 0, crew: 0, gold: 5000, wood: 0, stone: 0, ore: 1000, foundryLevel: 6, name: "Fire Pots",
-    does: "Ammunition, spent when thrown. Ten pots burn one siege tower or one battering ram — which first is your standing order. Each is thrown by one of your troops." },
+    get does() { return `Ammunition, spent when thrown. ${WALL_STORES.POTS_PER_ENGINE} pots burn one siege tower or one battering ram — which first is your standing order. Each is thrown by ${PARAPET.HANDS.fire_pots} of your troops.`; } },
   /** Ammunition against the men on the beams — it does nothing to the ram. */
   boiling_oil: { group: "store", power: 0, health: 0, crew: 0, gold: 500, wood: 0, stone: 0, ore: 2000, foundryLevel: 3, name: "Boiling Oil",
-    does: "Ammunition, spent when poured. Each cauldron scalds a tenth of the troops pushing the rams. Poured by two of your troops." },
+    get does() { return `Ammunition, spent when poured. Each cauldron scalds ${pc(COUNTER_DUEL.OIL_SCALD_PER_CAULDRON)} of the troops pushing the rams. Poured by ${PARAPET.HANDS.boiling_oil} of your troops.`; } },
   /** Ammunition against the men on the ropes. Was Bill-hooks, which cut the
    *  rope; rocks kill the climber and leave the rope hanging. */
   rocks: { group: "store", power: 0, health: 0, crew: 0, gold: 100, wood: 0, stone: 100, ore: 0, foundryLevel: 1, name: "Rocks",
-    does: "Ammunition, spent when thrown. Every five rocks kill one soldier climbing a rope. Each is thrown by one of your troops." },
+    get does() { return `Ammunition, spent when thrown. Every ${PARAPET.ROCKS_PER_KILL} rocks kill one soldier climbing a rope. Each is thrown by ${PARAPET.HANDS.rocks} of your troops.`; } },
 } as const;
 
 export type CounterKey = keyof typeof SIEGE_COUNTERS;
@@ -334,15 +343,15 @@ export type CounterKey = keyof typeof SIEGE_COUNTERS;
 /** An engine still standing but battered fires proportionally weaker — power
  *  scales with surviving health. Below this fraction it is wreckage: destroyed
  *  outright, not repairable. */
-export const SIEGE_DESTROYED_BELOW = 0.2; // frac of max health
+export let SIEGE_DESTROYED_BELOW = 0.2; // frac of max health
 
 /** Mending an engine costs this share of its build cost, scaled by damage —
  *  so building from scratch is ~3× the price of repairing. */
-export const SIEGE_REPAIR_COST_FACTOR = 1 / 3;
+export let SIEGE_REPAIR_COST_FACTOR = 1 / 3;
 
 /** Selling an engine back returns this share of its build cost. The pressure
  *  valve when the treasury runs dry. */
-export const SIEGE_SALVAGE_VALUE = 0.5; // frac
+export let SIEGE_SALVAGE_VALUE = 0.5; // frac
 
 // ─── 7 · THE COUNTER DUEL ───────────────────────────────────────────────────
 // Every round of a castle attack, revenge or bombard, each counter type trades
@@ -650,7 +659,7 @@ export const BOMBARD_ORDER: readonly TrebuchetTarget[] = ["counter_engine", "wal
  * only); otherwise it falls as "random" does, by BOMBARDABLE's weights.
  */
 export const TOWN_AIMS = {
-  random: { name: "Random", does: "Wherever the stones fall. Storehouses draw about half of them." },
+  random: { name: "Random", get does() { return `Wherever the stones fall. Storehouses draw about ${pc(storeShare())} of them.`; } },
   stores: { name: "Storehouses", does: "Crack the stores open, so more spills out for a castle attack to carry off." },
   producers: { name: "Producers", does: "Break the farms, mills, quarries and mines, so the town makes less." },
 } as const;
@@ -670,8 +679,8 @@ export type CatapultOrder = keyof typeof CATAPULT_ORDERS;
  * field, the riders fall on whatever is.
  */
 export const SALLY_ORDERS = {
-  both: { name: "Both", does: "Half at the engines, half at the archers and engineers standing by them.", engines: SORTIE.ENGINE_SHARE, crews: true, archers: true },
-  engines: { name: "Engines and crews", does: "Half at the engines, half at their engineers. Their archers are hit at half.", engines: SORTIE.ENGINE_SHARE, crews: true, archers: false },
+  both: { name: "Both", get does() { return `${pc(SORTIE.ENGINE_SHARE)} at the engines, the rest at the archers and engineers standing by them.`; }, get engines() { return SORTIE.ENGINE_SHARE; }, crews: true, archers: true },
+  engines: { name: "Engines and crews", get does() { return `${pc(SORTIE.ENGINE_SHARE)} at the engines, the rest at their engineers. Their archers are hit at ${pc(SORTIE.ARCHER_STEP)}.`; }, get engines() { return SORTIE.ENGINE_SHARE; }, crews: true, archers: false },
   archers: { name: "Archers", does: "Everything at their archers. The engines and crews only once no archer is left.", engines: 0, crews: false, archers: true },
 } as const;
 export type SallyOrder = keyof typeof SALLY_ORDERS;
@@ -686,7 +695,7 @@ export type SallyOrder = keyof typeof SALLY_ORDERS;
  */
 export const ARCHER_ORDERS = {
   stand: { name: "Stand and fight", does: "Your archers stay with the engines and share the blow with the engineers." },
-  fallback: { name: "Fall back", does: "Your archers take half as much and fight nobody; the riders chasing them turn on the engineers. No escape if the sally is aimed at the archers, or if no engine or engineer is left to cover them." },
+  fallback: { name: "Fall back", get does() { return `Your archers take ${pc(SORTIE.ARCHER_STEP)} as much and fight nobody; the riders chasing them turn on the engineers. No escape if the sally is aimed at the archers, or if no engine or engineer is left to cover them.`; } },
 } as const;
 export type ArcherOrder = keyof typeof ARCHER_ORDERS;
 
@@ -788,7 +797,7 @@ export const CASUALTY_TIER_ORDER = ["light", "medium", "heavy"] as const;
  * one long log nobody finished. What a sustained barrage actually IS — more
  * stone than a single throw — is a number, and this is the number.
  */
-export const BOMBARD_INTENSITY = 5; // ×
+export let BOMBARD_INTENSITY = 5; // ×
 
 /**
  * TEMPO — what fraction of an arm's power lands in the ONE exchange a battle is.
@@ -815,10 +824,10 @@ export const BOMBARD_INTENSITY = 5; // ×
  * one strike should cost, and how many strikes should break an empire, is a
  * question for `pnpm sim` and the person reading it. Sweep it; don't trust it.
  */
-export const COMBAT_TEMPO = 0.10; // frac
+export let COMBAT_TEMPO = 0.10; // frac
 
 /** Fog of war: ±this, rolled fresh per side per round. Delivery, not a bonus. */
-export const LUCK_SWING = 0.1; // frac
+export let LUCK_SWING = 0.1; // frac
 
 // ─── 11 · STAMINA ───────────────────────────────────────────────────────────
 
@@ -1150,7 +1159,7 @@ export const LOOT = {
  * It is also the top of the MATCHUP ladder below: the most you can ever be
  * punching up by is the most the gate will let you attack.
  */
-export const ATTACK_REFUSAL_RATIO = 1.75; // ×
+export let ATTACK_REFUSAL_RATIO = 1.75; // ×
 
 /**
  * EXPERIENCE POINTS — a ledger, not a pool.
@@ -1259,7 +1268,7 @@ export const EXPERIENCE = {
     { ratio: 0.75, mult: 1.0 },
     { ratio: 1.25, mult: 1.0 },
     { ratio: 1.2501, mult: 2.0 },
-    { ratio: ATTACK_REFUSAL_RATIO, mult: 3.0 },
+    { get ratio() { return ATTACK_REFUSAL_RATIO; }, mult: 3.0 }, // always the refusal ratio
   ] as { ratio: number; mult: number }[],
 
   /**
@@ -1331,8 +1340,8 @@ export const MERCENARIES = {
 
 // ─── 18 · REVENGE & PROTECTION ──────────────────────────────────────────────
 
-export const REVENGE_WINDOW_HOURS = 18;
-export const ATTACK_HISTORY_HOURS = 72;
+export let REVENGE_WINDOW_HOURS = 18;
+export let ATTACK_HISTORY_HOURS = 72;
 
 /**
  * BLOODLUST — what an avenging host hits for above its ordinary weight.
@@ -1352,7 +1361,7 @@ export const ATTACK_HISTORY_HOURS = 72;
  * regulars. This is the dial that decides whether that payment is ever
  * actually collected.
  */
-export const REVENGE_BLOODLUST = 0.2; // frac, additive
+export let REVENGE_BLOODLUST = 0.2; // frac, additive
 
 /**
  * Once the walls are breached, stray bombard fire lands on a random building,
@@ -1414,3 +1423,35 @@ export const BOMBARDABLE: { id: string; weight: number; kind?: "stores" | "produ
   { id: "hearthstead", weight: 2 },
   { id: "muster_hall", weight: 2 },
 ];
+
+// ─── AGES (spec/ages.md) ────────────────────────────────────────────────────
+// The single-number rules above are `let`, not `const`, so an age's ruleset can
+// set them: an imported binding follows the module's own. Only
+// lib/constants/rules.ts calls these. Tables are set in place there and need
+// nothing here.
+
+/** Set one of this file's single-number rules. False for a name it does not own. */
+export function __setBattleRule(name: string, value: number): boolean {
+  switch (name) {
+    case "ATTACK_HISTORY_HOURS": ATTACK_HISTORY_HOURS = value; break;
+    case "ATTACK_REFUSAL_RATIO": ATTACK_REFUSAL_RATIO = value; break;
+    case "BOMBARD_INTENSITY": BOMBARD_INTENSITY = value; break;
+    case "BUILDING_INTEGRITY_FLOOR": BUILDING_INTEGRITY_FLOOR = value; break;
+    case "COMBAT_TEMPO": COMBAT_TEMPO = value; break;
+    case "LUCK_SWING": LUCK_SWING = value; break;
+    case "REVENGE_BLOODLUST": REVENGE_BLOODLUST = value; break;
+    case "REVENGE_WINDOW_HOURS": REVENGE_WINDOW_HOURS = value; break;
+    case "SIEGE_DESTROYED_BELOW": SIEGE_DESTROYED_BELOW = value; break;
+    case "SIEGE_REPAIR_COST_FACTOR": SIEGE_REPAIR_COST_FACTOR = value; break;
+    case "SIEGE_SALVAGE_VALUE": SIEGE_SALVAGE_VALUE = value; break;
+    case "WALL_BREACH_PIVOT": WALL_BREACH_PIVOT = value; break;
+    default:
+      return false;
+  }
+  return true;
+}
+
+/** Recompute the values this file derives from its rules. */
+export function __deriveBattle(): void {
+  // nothing derived here
+}

@@ -9,6 +9,7 @@
 
 import { evalCurve, type Curve } from "@/lib/constants/curves";
 import * as C from "@/lib/constants";
+import { rebuiltOnRules } from "../constants/rules";
 
 // ── Categories (the page tabs) ───────────────────────────────────────────────
 
@@ -97,7 +98,7 @@ export interface CurveMeta {
   note?: string;
 }
 
-export const CURVES: CurveMeta[] = [
+export const CURVES: CurveMeta[] = rebuiltOnRules(() => ([
   {
     key: "BUILDING_HP_CURVE",
     label: "Building health",
@@ -309,9 +310,9 @@ export const CURVES: CurveMeta[] = [
     group: "Economy",
     desc: "How much of each resource is shielded from looters, by storehouse level. Anything you hold ABOVE this line is exposed when you're raided, so this is your safe-to-hoard ceiling — bank or spend the rest before a raid lands.",
   },
-];
+]));
 
-const CURVE_VALUES: Record<string, Curve> = {
+const CURVE_VALUES: Record<string, Curve> = rebuiltOnRules(() => ({
   BUILDING_COST_CURVE: C.BUILDING_COST_CURVE,
   RESEARCH_COST_CURVE: C.RESEARCH_COST_CURVE,
   WORKER_OUTPUT_CURVE: C.WORKER_OUTPUT_CURVE,
@@ -320,7 +321,7 @@ const CURVE_VALUES: Record<string, Curve> = {
   BUILDING_HP_CURVE: C.BUILDING_HP_CURVE,
   WALLS_SCORE_CURVE: C.WALLS_SCORE_CURVE,
   STORAGE_SHELTER_CURVE: C.STORAGE_SHELTER_CURVE,
-};
+}));
 
 export const defaultCurve = (key: string): Curve => CURVE_VALUES[key];
 
@@ -356,11 +357,10 @@ export interface ScalarMeta {
   pct?: boolean; // render/edit as a percentage
 }
 
-export const SCALARS: ScalarMeta[] = [
+export const SCALARS: ScalarMeta[] = rebuiltOnRules(() => ([
   // Time & pacing
   { key: "TURN_MINUTES", label: "Turn length", unit: "minutes", group: "Time & pacing", value: C.TURN_MINUTES, min: 1, max: 60, step: 1, desc: "Real minutes between ticks. Every resource gain, upkeep charge and action-turn refill happens once per tick, so this sets the whole game's heartbeat." },
   { key: "TURNS_PER_DAY", label: "Turns per day", unit: "turns", group: "Time & pacing", value: C.TURNS_PER_DAY, min: 1, step: 1, desc: "How many ticks make one in-game day. Daily events (population growth, the tax reset) fire on this boundary." },
-  { key: "ERA_PEACE_DAYS", label: "Era peace", unit: "days", group: "Time & pacing", value: C.ERA_PEACE_DAYS, min: 0, step: 1, desc: "Opening days of an age during which no one can be attacked — a grace window for everyone to find their feet before the war begins." },
   { key: "NEWCOMER_SHIELD_HOURS", label: "Newcomer shield", unit: "hours", group: "Time & pacing", value: C.NEWCOMER_SHIELD_HOURS, min: 0, step: 1, desc: "How long a freshly-founded empire is protected from attack after joining, so latecomers aren't farmed the moment they arrive." },
   // Economy
   { key: "GOLD_PER_CIVILIAN_AT_FULL_TAX", label: "Gold per civilian at 100% tax", unit: "gold / turn", group: "Economy", value: C.GOLD_PER_CIVILIAN_AT_FULL_TAX, min: 0, step: 5, desc: "Gold each civilian yields per turn if you tax at the maximum. Your actual take scales with your chosen tax rate — higher tax means more gold now and less from every worker." },
@@ -431,6 +431,7 @@ export const SCALARS: ScalarMeta[] = [
   { key: "TROOPS_PER_MUSTER_HALL", label: "Beds per Muster Hall", unit: "troops", group: "Growth", value: C.TROOPS_PER_MUSTER_HALL, min: 1, step: 1, desc: "Soldiers quartered per Muster Hall. Your army can't exceed its barracks, so muster capacity gates military size." },
   // Action turns
   { key: "ATTACK_COST", label: "Attack cost", unit: "action turns", group: "Action turns", value: C.ACTION_TURNS.ATTACK_COST, min: 0, step: 1, desc: "Action turns spent to launch one attack. Action turns are the rate-limit on aggression — you can't march endlessly." },
+  { key: "CLAN_BOMBARD_COST", label: "Clan bombard cost", unit: "action turns", group: "Action turns", value: C.ACTION_TURNS.CLAN_BOMBARD_COST, min: 0, step: 1, desc: "Action turns spent on one bombardment of an enemy clan's work." },
   // The covert clock (SPY_TURNS) is tuned under Covert, not here. ONE SLIDER
   // PER CONSTANT: two entries reading the same constant means an edit on one
   // tab is silently contradicted by the other, and the emitted diff carries
@@ -514,7 +515,7 @@ export const SCALARS: ScalarMeta[] = [
   { key: "STREAK_HOURS", label: "Crown hold — unbroken streak", unit: "hours", group: "Victory", value: C.HOLD_CLOCKS.STREAK_HOURS, min: 1, step: 1, desc: "Consecutive hours you must hold #1 without being knocked off — the harder half of the crown condition." },
   { key: "FLOOR_OVERLORD", label: "Overlord army floor", unit: "regulars", group: "Victory", value: C.ARMY_FLOORS.INDIVIDUAL, min: 0, step: 100, desc: "Regular footmen, archers and cavalry needed before a lone empire's victory clock will tick. Regulars only — no mercenaries (gold should not buy a throne) and no engineers. The individual clock also requires having NEVER joined a clan this age." },
   { key: "FLOOR_CLAN", label: "Clan army floor", unit: "regulars", group: "Victory", value: C.ARMY_FLOORS.CLAN, min: 0, step: 1000, desc: "Regulars summed across every member before a clan's victory clock will tick." },
-];
+]));
 
 // ── Read-only reference tables (shown on both pages; not inline-editable v1) ──
 
@@ -529,7 +530,7 @@ export interface RefTable {
   wide?: boolean;
 }
 
-const REF_TABLES: RefTable[] = [
+const REF_TABLES: RefTable[] = rebuiltOnRules(() => ([
   {
     key: "training",
     title: "Troop training",
@@ -697,7 +698,7 @@ const REF_TABLES: RefTable[] = [
       ["Damage bonus (both ways)", `+${Math.round(C.WAR.DAMAGE_BONUS * 100)}%`],
       ["Lead in attacking kills to win", C.WAR.NET_REGULAR_KILLS_TO_WIN],
       ["Experience the losers give up", `${Math.round(C.WAR.XP_TRANSFER * 100)}%, split equally among the winners`],
-      ["Reparations", `${Math.round(C.WAR.TRIBUTE_RATE * 100)}% of each loser's yield for ${C.WAR.TRIBUTE_TURNS / C.TICKS_PER_HOUR}h, no ceiling`],
+      ["Reparations", `${Math.round(C.WAR.TRIBUTE_RATE * 100)}% of each loser's yield for ${C.WAR.TRIBUTE_HOURS}h, no ceiling`],
       ["Who pays", `members, and anyone who left in the last ${C.WAR.LOSER_LOOKBACK_HOURS}h`],
       ["Ends in peace after quiet", `${C.WAR.STALE_HOURS}h, no winner`],
       ["No new war after one ends", `${C.WAR.NO_REDECLARE_HOURS}h`],
@@ -730,7 +731,7 @@ const REF_TABLES: RefTable[] = [
       ];
     }),
   },
-];
+]));
 
 /** Group order for rendering within a category. */
 const GROUP_ORDER = [

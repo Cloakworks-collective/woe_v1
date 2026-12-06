@@ -100,11 +100,11 @@ export default async function ExamPage({
       ) : (
         <Panel
           title="🎓 The Collegium Examination"
-          info={`Twenty-five questions on how the realm actually works. Every answer is explained the moment you give it, right or wrong — this is a lesson, not a trial. Reach ${EXAM_PASS_MARK} of ${EXAM.length} and the Collegium endows your treasury. Miss it and you may sit it again as often as you like.`}
+          info={`${EXAM.length} questions on how the realm actually works. Every answer is explained the moment you give it, right or wrong — this is a lesson, not a trial. Reach ${EXAM_PASS_MARK} of ${EXAM.length} and the Collegium endows your treasury. Miss it and you may sit it again as often as you like.`}
         >
           {index === 0 && (
             <p style={{ fontSize: 14.5, marginTop: 0 }}>
-              Twenty-five questions on how the realm actually works — production, housing, the
+              {EXAM.length} questions on how the realm actually works — production, housing, the
               ladder, the four ways to attack, siege duels, growth, the shadows and the markets.{" "}
               <b>Every answer is explained the moment you give it</b>, so a wrong one teaches you as
               much as a right one. Reach <b>{EXAM_PASS_MARK} of {EXAM.length}</b> and the Collegium

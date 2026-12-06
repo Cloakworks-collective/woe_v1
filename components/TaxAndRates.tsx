@@ -8,7 +8,6 @@ import { StatTile } from "@/components/StatTile";
 import { TaxSlider } from "@/components/TaxSlider";
 import { ACTION_GUIDE, ACTION_INFO, TURNS_PER_DAY } from "@/lib/constants";
 import {
-  civilians,
   foodUpkeepPerTurn,
   popPerDay,
   productionRates,
@@ -75,7 +74,7 @@ export function TaxAndRates({ player }: { player: Player }) {
         <CmdForm name="setTax" path="/">
           <TaxSlider
             taxRate={player.taxRate}
-            civilians={civilians(player)}
+            goldPerTurn={gold}
             rate={rate}
             onRate={setRate}
           />

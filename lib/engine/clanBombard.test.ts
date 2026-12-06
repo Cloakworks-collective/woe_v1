@@ -87,10 +87,7 @@ describe("clan-building bombardment", () => {
 describe("clan-bombardment revenge authorization", () => {
   const base: AttackContext = {
     currentTick: 1000,
-    eraStartedAtTick: 0,
-    eraPeaceTicks: 720,
     revengeWindowTicks: 108,
-    clanWar: true,
   };
 
   it("authorizes a revenge with no personal window when the clan window is open", () => {

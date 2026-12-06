@@ -22,7 +22,7 @@
 //        orders           a clan order or a clanmate's request is waiting
 //        in-clan          it is in a clan (and none of the above applies more)
 //        clanless         it is in no clan
-//        early            the opening peace, the newcomer shield, or the realm's
+//        early            the newcomer shield, or the realm's
 //                         own first three days
 //        always           every login
 //
@@ -41,7 +41,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOGUE } from "../playbooks/catalogue";
 import type { Briefing, Ctx } from "../types";
-import { DAY, atWar, clockRunning, inClan, inPeace, leadsBotClan, me, shielded, tick } from "../view";
+import { DAY, atWar, clockRunning, inClan, leadsBotClan, me, shielded, tick } from "../view";
 
 /** Guides in one prompt. */
 export const GUIDES_PER_PROMPT = 12;
@@ -197,7 +197,7 @@ export function tagsFor(b: Briefing): Tag[] {
     "in-clan": inClan(b),
     clanless: !inClan(b),
     // The realm's own age, not the world's: a bot founded late is still new.
-    early: inPeace(b) || shielded(b) || tick(b) - me(b).joinedAtTick < EARLY_DAYS * DAY,
+    early: shielded(b) || tick(b) - me(b).joinedAtTick < EARLY_DAYS * DAY,
     always: true,
   };
   return TAG_ORDER.filter((t) => on[t]);

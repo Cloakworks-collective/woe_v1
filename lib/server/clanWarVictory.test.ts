@@ -5,23 +5,24 @@
 import { describe, expect, it } from "vitest";
 import { applyOneCommand } from "./pipeline";
 import { heldByReparations, settleClanPolitics, settleVictory } from "./clanWorld";
-import { ERA_PEACE_TICKS, runOneTick, seedWorld } from "./world";
+import { runOneTick, seedWorld } from "./world";
 import type { World } from "./store";
+import { foundCast } from "../testing/players";
 import { TICKS_PER_HOUR, TURNS_PER_DAY, WAR } from "../constants";
 import { liveReparations, newClan, reparationsEndAt, turnYield, warWith, type WarEnd } from "../engine";
 
 const H = TICKS_PER_HOUR;
-const A = "clan-ironpact";
-const A_LEAD = "bot-grimhold";
-const A_TWO = "bot-karakdun";
+const A = "ironpact";
+const A_LEAD = "grimhold";
+const A_TWO = "karakdun";
 const B = "clan-ash";
-const B_LEAD = "bot-eldervale";
-const B_TWO = "bot-stonewatch";
-const LONER = "bot-freeholt";
+const B_LEAD = "eldervale";
+const B_TWO = "stonewatch";
+const LONER = "freeholt";
 
 function ready(): World {
-  const world = seedWorld();
-  world.meta.eraStartedAtTick = world.meta.tickNumber - ERA_PEACE_TICKS - 30 * TURNS_PER_DAY;
+  const world = foundCast(seedWorld());
+  world.meta.eraStartedAtTick = world.meta.tickNumber - 35 * TURNS_PER_DAY;
   for (const p of Object.values(world.players)) {
     p.shieldUntilTick = 0;
     p.onVacation = false;
@@ -227,7 +228,7 @@ describe("reparations", () => {
     war(world);
     win(world);
     runOneTick(world);
-    world.meta.tickNumber += WAR.TRIBUTE_TURNS;
+    world.meta.tickNumber += WAR.TRIBUTE_HOURS * TICKS_PER_HOUR;
     settleClanPolitics(world, world.meta.tickNumber);
     expect(world.clans[A].reparations).toEqual([]);
     expect(reparationsEndAt(world.clans, B, world.meta.tickNumber)).toBeUndefined();
@@ -251,7 +252,7 @@ describe("until the reparations are paid", () => {
     expect(world.clans[B].pendingExits).toEqual([]);
 
     cmd(world, B_TWO, "clanLeave");
-    world.meta.tickNumber += WAR.TRIBUTE_TURNS;
+    world.meta.tickNumber += WAR.TRIBUTE_HOURS * TICKS_PER_HOUR;
     settleClanPolitics(world, world.meta.tickNumber);
     expect(world.players[B_TWO].clanId).toBeUndefined();
     expect(world.clans[B].members).toEqual([B_LEAD]);
@@ -270,7 +271,7 @@ describe("until the reparations are paid", () => {
     expect(world.clans[B].pendingExits).toEqual([]);
 
     cmd(world, B_LEAD, "clanKick", { targetId: B_TWO });
-    world.meta.tickNumber += WAR.TRIBUTE_TURNS;
+    world.meta.tickNumber += WAR.TRIBUTE_HOURS * TICKS_PER_HOUR;
     settleClanPolitics(world, world.meta.tickNumber);
     expect(world.players[B_TWO].clanId).toBeUndefined();
     expect(inbox(world, B_TWO)).toMatch(/removed from The Ash Banner/);
@@ -286,7 +287,7 @@ describe("until the reparations are paid", () => {
     expect(cmd(world, B_LEAD, "clanInvite", { targetId: LONER }).ok).toBe(true);
     expect(cmd(world, LONER, "clanAcceptInvite", { clanId: B }).message).toMatch(/paying war reparations/);
 
-    world.meta.tickNumber += WAR.TRIBUTE_TURNS;
+    world.meta.tickNumber += WAR.TRIBUTE_HOURS * TICKS_PER_HOUR;
     const late = cmd(world, LONER, "clanAcceptInvite", { clanId: B });
     expect(late.ok, late.message).toBe(true);
   });
@@ -303,7 +304,7 @@ describe("until the reparations are paid", () => {
     // A winner may go as he pleases.
     expect(cmd(world, A_LEAD, "vacation", { away: "1" }).message).not.toMatch(/reparations/);
 
-    world.meta.tickNumber += WAR.TRIBUTE_TURNS;
+    world.meta.tickNumber += WAR.TRIBUTE_HOURS * TICKS_PER_HOUR;
     runOneTick(world);
     expect(world.players[B_LEAD].onVacation).toBe(true);
   });

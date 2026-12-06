@@ -148,14 +148,9 @@ export function standingHousing(p: Player): number {
  * This buys a night's sleep, not an exemption. It is deliberately generous
  * while you are away and deliberately unforgiving once you are back: the answer
  * to a burnt Hearthstead is to mend it, and you cannot mend it in your sleep.
- *
- * Bots are excluded. They are seeded targets that never act and never log in,
- * so the flag would latch on the first bombard and never clear — leaving them
- * permanently immune to the one thing shelling their housing is meant to do.
- * The mercy is for people who need to sleep; a bot does not.
  */
 export function intakeHousing(p: Player): number {
-  const asleep = p.roofDamageUnseen === true && !p.isBot;
+  const asleep = p.roofDamageUnseen === true;
   const roofs = asleep ? housingBuilt(p) : standingHousing(p);
   return Math.max(0, roofs - civilians(p));
 }

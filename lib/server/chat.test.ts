@@ -47,8 +47,9 @@ describe("there is no public room", () => {
   it("refuses any channel that is not a letter or the clan hall", async () => {
     const { applyOneCommand } = await import("./pipeline");
     const { seedWorld } = await import("./world");
+    const { foundPlayer } = await import("../testing/players");
     const w = seedWorld();
-    const id = Object.keys(w.players)[0];
+    const id = foundPlayer(w, "keyholt", "Keyholt").id;
     const r = applyOneCommand(w, id, "chat", { channel: "era", body: "Hear me, everyone!" }).result;
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/no public chat/i);

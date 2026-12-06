@@ -58,18 +58,20 @@ import {
 } from "../engine";
 import { agentClanGate, markBotClan } from "./agentRules";
 import {
+  ACTION_TURNS,
   ALLIANCE,
+  BUILDING_INTEGRITY_FLOOR,
   CLAN_FOUNDING_GOLD,
   CLAN_REVENGES_PER_BOMBARD,
   CLAN_WORKS,
   REVENGE_WINDOW_HOURS,
   TRUCE,
+  TRUST,
   type ClanWork,
 } from "../constants";
 import { fmt, num, str, type CommandResult } from "./args";
 import { breakTheTruce, dissolveIfEmpty, leaveNow, reparationHoursLeft, revengesOwed, tellClans } from "./clanWorld";
 import { pushChronicle, pushInbox, type World } from "./store";
-import { ERA_PEACE_TICKS } from "./world";
 
 /** Returned for a command that is not a clan's to answer. */
 export const NOT_A_CLAN_COMMAND = Symbol("not a clan command");
@@ -484,7 +486,7 @@ export function clanCommand(
 }
 
 /**
- * Bombard an enemy clan's work: a war-only artillery strike. Costs 10 turns
+ * Bombard an enemy clan's work: a war-only artillery strike. Costs ACTION_TURNS.CLAN_BOMBARD_COST turns
  * and crewed trebuchets, and grinds the chosen work toward its 50% floor. The
  * work cannot be touched until its clan's Beacon grace is spent, and each
  * bombardment hands that clan its revenges, deliverable by any member who was
@@ -508,10 +510,8 @@ function clanBombard(
   }
   if (attacker.onVacation) throw new EngineError("vacation", "You are on vacation — come back to the world first");
   if (attacker.starving) throw new EngineError("starving", "Starving armies will not march");
-  if (tick - world.meta.eraStartedAtTick < ERA_PEACE_TICKS) {
-    throw new EngineError("peace", "The era peace holds — no attacks in the first 5 days");
-  }
-  if (attacker.turnsAvailable < 10) throw new EngineError("turns", "A bombardment costs 10 action turns");
+  const cost = ACTION_TURNS.CLAN_BOMBARD_COST;
+  if (attacker.turnsAvailable < cost) throw new EngineError("turns", `A bombardment costs ${cost} action turns`);
 
   // A clan's works are nobody's duel: a queued truce shuts them off entirely.
   const bar = strikeBar(aClan, tClan, tick, false);
@@ -523,7 +523,7 @@ function clanBombard(
     throw new EngineError("grace", `Their Beacon still burns. Their works cannot be bombarded until its grace is spent.`);
   }
   if (worksLevel(tClan, target) <= 0) throw new EngineError("target", `They have raised no ${label} to break`);
-  if (tClan.buildings.integrity[target] <= 0.5) {
+  if (tClan.buildings.integrity[target] <= BUILDING_INTEGRITY_FLOOR) {
     throw new EngineError("target", `Their ${label} is already cracked to its floor`);
   }
   if (crewGear(attacker.army.siegeGear, attacker.army.siegeEngineers).trebuchets <= 0) {
@@ -532,7 +532,7 @@ function clanBombard(
 
   const outcome = resolveClanBombard(attacker, tClan, target, { rng: Math.random, battleId: randomUUID(), tick });
   const a = outcome.attacker;
-  a.turnsAvailable -= 10;
+  a.turnsAvailable -= cost;
   a.shieldUntilTick = Math.min(a.shieldUntilTick, tick);
   world.players[a.id] = a;
 
@@ -557,4 +557,4 @@ function clanBombard(
 /** What a ruler is told before a blow that would break a truce. The screens
  *  put this in front of them and send the blow again with `breakTruce=1`. */
 export const TRUCE_WARNING = (clanName: string): string =>
-  `A truce stands between your clan and ${clanName}. This blow would break it: the war resumes, your clan is marked untrustworthy and loses its Beacon grace, and you are marked twice over. Confirm to strike anyway.`;
+  `A truce stands between your clan and ${clanName}. This blow would break it: the war resumes, your clan is marked untrustworthy and loses its Beacon grace, and you are marked ${TRUST.MEMBER_POINTS_PER_BREAK} times over. Confirm to strike anyway.`;

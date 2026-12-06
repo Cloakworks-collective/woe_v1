@@ -29,9 +29,14 @@ import {
   type TurnYield,
   type Player,
 } from "./types";
+import { onRulesChange } from "../constants/rules";
 
 const HOUR = TICKS_PER_HOUR;
-const REVENGE_TICKS = REVENGE_WINDOW_HOURS * HOUR;
+/** The revenge window in ticks — personal and clan revenge both use it. */
+export let REVENGE_WINDOW_TICKS = REVENGE_WINDOW_HOURS * HOUR;
+onRulesChange(() => {
+  REVENGE_WINDOW_TICKS = REVENGE_WINDOW_HOURS * HOUR;
+});
 
 const hoursLeft = (untilTick: number, tick: number) => Math.max(1, Math.ceil((untilTick - tick) / HOUR));
 
@@ -47,7 +52,7 @@ function topOnly(clan: Clan, actorId: string, what: string): void {
 export function holdsRevenge(holder: Player, on: Player, tick: number): boolean {
   return (
     !holder.revengeUsed.includes(on.id) &&
-    holder.recentAttackers.some((a) => a.playerId === on.id && tick - a.tick <= REVENGE_TICKS)
+    holder.recentAttackers.some((a) => a.playerId === on.id && tick - a.tick <= REVENGE_WINDOW_TICKS)
   );
 }
 
@@ -67,7 +72,7 @@ export function mayDeliverClanRevenge(clan: Clan | undefined, againstClanId: str
 export function grantClanRevenge(clan: Clan, againstClanId: string, tick: number): void {
   (clan.clanRevenges ??= {})[againstClanId] = {
     memberSnapshot: [...clan.members],
-    expiresAtTick: tick + REVENGE_TICKS,
+    expiresAtTick: tick + REVENGE_WINDOW_TICKS,
     strikes: CLAN_REVENGES_PER_BOMBARD,
   };
 }

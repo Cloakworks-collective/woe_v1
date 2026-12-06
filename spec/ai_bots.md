@@ -35,8 +35,7 @@ Credentials are owned by `auth.md`.
 - There are **two kinds of bot**. The playbook agent is built first, and the
   architecture leaves room for the guide agent.
 
-This is separate from the inert seeded empires that carry `isBot` today, and
-from the Claude Code plugin, where an LLM plays as a human's herald.
+This is separate from the Claude Code plugin, where an LLM plays as a human's herald.
 
 ---
 
@@ -209,7 +208,7 @@ Character changes how much, never whether (see *Character*).
   number is a goal the bot tries to reach when it finds opportune targets.
   The upper is a ceiling, and the action layer refuses any attack past it. A
   held revenge is counted but is the one attack the ceiling does not stop.
-- **Who is fair game.** Everyone: other bots, humans, seeded empires. Never a
+- **Who is fair game.** Everyone: other bots and humans alike. Never a
   clanmate, an ally, a truce partner, a shielded or vacationing ruler, or a
   bot sworn to the same bot clan.
 - **Few victims, hit again and again.** A bot holds three victims by choice,
@@ -238,7 +237,7 @@ Character changes how much, never whether (see *Character*).
 - **Real fights.** A raid goes in when the rehearsal (or, with no count of
   the army, the ladder's label) says it is won without ruinous losses to the
   bot's regulars. Overwhelming odds are not required.
-- **Raiding stands down completely** under the opening peace or the bot's own
+- **Raiding stands down completely** under the bot's own
   shield, under a clan order to stand down or shelter, while the bot's own
   side holds the victory clock, when the age has a winner, and at four open
   revenges.
@@ -373,8 +372,8 @@ and playbooks must be written from these figures; `empire.md` is stale there.
    - Completes the onboarding charges and the Collegium examination for their one-time gifts.
 9. **Set the dawn hour**
     - Moves the realm's daily dawn (allowed once an era) to suit the bot's waking window.
-10. **Era peace and shield**
-    - Uses the opening peace and the newcomer shield to build undisturbed.
+10. **The newcomer shield**
+    - Uses the newcomer shield to build undisturbed.
     - Decides when dropping the shield by attacking is worth it.
 
 ### Economy
@@ -968,7 +967,7 @@ Changes to the game itself, as opposed to the bot server.
 | The limit of two bots in a human clan; no seats for bots there | Decided |
 | A rate limit on letters to an AI ruler, and a block button | Letters are unlimited today |
 | Admin settings for bot and bot-clan counts at era launch | Decided |
-| A marker separate from `isBot` | `isBot` means an inert seeded empire and carries exemptions |
+| A marker of its own (`isAgent`) | the only flag an AI ruler carries; the old `isBot` (inert seeded empires) was removed with the dev seed on 2026-12-05 |
 
 Two limits of the game that the bots have to live with:
 

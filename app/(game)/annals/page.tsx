@@ -5,6 +5,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { getGame } from "@/lib/server/session";
 import { battleTables } from "@/lib/server/eraTables";
+import { sealedAnnals } from "@/lib/server/ages";
 import { fmt } from "@/lib/format";
 
 export const metadata = { title: "The Annals" };
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 // Rankings side until the era turns and they are bound in here.
 export default async function AnnalsPage() {
   const { world } = await getGame();
-  const archive = [...(world.chronicleArchive ?? [])].reverse(); // newest sealed age first
+  const archive = [...(await sealedAnnals())].reverse(); // newest sealed age first
 
   return (
     <>

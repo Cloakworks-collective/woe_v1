@@ -58,8 +58,6 @@ async function world(temper: Temper = "neutral", plan = { bots: 1, botClans: 0, 
       p.spyTurnsAvailable = 200;
     });
   arm(heroId);
-  // The seeded empires are put under a shield, so each test meets only the neighbours it makes.
-  for (const p of Object.values(game.world.players)) if (p.isBot) p.shieldUntilTick = 10_000_000;
 
   const ctxFor = async (row: BotRow, llmUp = false): Promise<Ctx> => {
     const b = (await game.briefing(row.token, row.lastTick))!;

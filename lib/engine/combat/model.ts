@@ -17,7 +17,7 @@ import {
   PEACE_MERCY,
   CASUALTY_TIER_ORDER,
   EFFECTIVENESS,
-  EFFECT_PER_LEVEL,
+  researchEffect,
   EXPERIENCE,
   MEDICINE,
   MERCENARIES,
@@ -167,7 +167,8 @@ export function bonusPool(p: Player, ctx: BonusContext): number {
   // people, they die first, and they earn and carry no veterancy of their own.
 
   // ── Equipment and doctrine ────────────────────────────────────────────────
-  sum += researchLevel(p, ctx.kind === "attack" ? "art_of_war" : "shieldcraft") * EFFECT_PER_LEVEL;
+  const doctrine = ctx.kind === "attack" ? "art_of_war" : "shieldcraft";
+  sum += researchLevel(p, doctrine) * researchEffect(doctrine);
   sum += level(p, ctx.kind === "attack" ? "forge" : "armoury") * WARWORKS_BONUS_PER_LEVEL;
 
   // ── Race — a global stat modifier plus a per-arm one ──────────────────────
@@ -199,7 +200,7 @@ export function siegeBonusPool(p: Player, war: boolean): number {
   let sum = 0;
   sum += RACES[p.race].siege - 1;
   sum += veterancyBonus(p.army.siegeExperiencePoints);
-  sum += researchLevel(p, "siegecraft") * EFFECT_PER_LEVEL;
+  sum += researchLevel(p, "siegecraft") * researchEffect("siegecraft");
   if (war) sum += WAR.DAMAGE_BONUS; // clan war: +100% by default, and bombard reads this too
   return 1 + sum;
 }

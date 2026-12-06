@@ -115,3 +115,17 @@ describe("the default curves reproduce the classic formulas exactly", () => {
     expect(caravanDeliveryTurnsAt(15)).toBe(6); // floored
   });
 });
+
+// One rule, several tables: these must move together or the Wonder's ladder
+// breaks quietly (spec/ages.md §10, "the same rule stated twice").
+import { CLAN_BUILD_COSTS, CLAN_TAX, WONDER_MAX_LEVEL, WONDER_REQUIRES_STORAGE } from "./balance";
+
+describe("the Wonder's top level is stated once", () => {
+  it("has a cost, a storage gate and a gift levy for every level and no more", () => {
+    expect(CLAN_BUILD_COSTS.wonder.length - 1).toBe(WONDER_MAX_LEVEL);
+    expect(Object.keys(WONDER_REQUIRES_STORAGE).map(Number)).toEqual(
+      Array.from({ length: WONDER_MAX_LEVEL }, (_, i) => i + 1),
+    );
+    expect(CLAN_TAX.GIFT_BY_WONDER.length).toBe(WONDER_MAX_LEVEL + 1);
+  });
+});

@@ -26,6 +26,7 @@ import {
   clanStorageHolds,
   clanWorkCost,
   giftTaxAtWonder,
+  wonderStorageNeed,
   withdrawTaxAtWonder,
   type ClanWork,
 } from "@/lib/constants";
@@ -79,8 +80,8 @@ function benefits(which: ClanWork, level: number): string[] {
         ? `A shared pool any member may draw on: ${fmt(clanStorageHolds(level, "wood"))} of each resource, ${fmt(clanStorageHolds(level, "gold"))} gold.`
         : "Opens the shared pool. Until it is raised the clan can hold nothing at all.",
       `Members may take up to ${WITHDRAW_MULTIPLE}× what they have given. Paying toward a work counts as giving.`,
-      `It holds twice as much from level ${CLAN_STORAGE.DEEP_FROM_LEVEL}, and always twice as much gold as goods.`,
-      "Pays for every other work first. Gates the Wonder: levels 4 / 7 / 10 unlock Wonder 1 / 2 / 3.",
+      `It holds ${CLAN_STORAGE.DEEP_MULTIPLE}× as much from level ${CLAN_STORAGE.DEEP_FROM_LEVEL}, and always ${CLAN_STORAGE.GOLD_MULTIPLE}× as much gold as goods.`,
+      `Pays for every other work first. Gates the Wonder: levels ${Object.values(WONDER_REQUIRES_STORAGE).join(" / ")} unlock Wonder ${Object.keys(WONDER_REQUIRES_STORAGE).join(" / ")}.`,
       "Cracked: it holds less. What is inside stays, but nothing more goes in.",
     ];
   }
@@ -100,7 +101,7 @@ function benefits(which: ClanWork, level: number): string[] {
         ? `Every member's watch against scouts and spies is ${pct(CLAN_BEACON.WATCH_PER_LEVEL * level)} wider, on top of their own and past its ceiling.`
         : `Each level widens every member's watch against scouts and spies by ${pct(CLAN_BEACON.WATCH_PER_LEVEL)}.`,
       "The grace guards YOUR side only: burn higher than your enemy and you strike at war rates while they still cannot.",
-      "Cracked: it adds fewer hours and less watch. The first 6 hours are never lost.",
+      `Cracked: it adds fewer hours and less watch. The first ${CLAN_BEACON.BASE_GRACE_HOURS} hours are never lost.`,
     ];
   }
   return [
@@ -109,7 +110,7 @@ function benefits(which: ClanWork, level: number): string[] {
       : "Not yet raised. No discount for anyone.",
     `Less is lost when goods move: ${pct(giftTaxAtWonder(level))} of a gift between members, ${pct(withdrawTaxAtWonder(level))} of a withdrawal.`,
     `Complete, it is the price of the clan victory clock, and must stand at ${pct(WONDER_CLOCK_MIN_HEALTH)} health to hold it.`,
-    "Needs deep Storage first: levels 4 / 7 / 10.",
+    `Needs deep Storage first: levels ${Object.values(WONDER_REQUIRES_STORAGE).join(" / ")}.`,
     "Cracked: every one of these gives less.",
   ];
 }
@@ -148,7 +149,7 @@ function Card({
   const points = benefits(which, level);
 
   // Wonder gating on Storage depth.
-  const reqStorage = which === "wonder" && !maxed ? WONDER_REQUIRES_STORAGE[next as 1 | 2 | 3] : 0;
+  const reqStorage = which === "wonder" && !maxed ? wonderStorageNeed(next) : 0;
   const reqMet = which !== "wonder" || maxed || clan.buildings.storageLevel >= reqStorage;
 
   // Storage is spent first; the builder makes up the rest from their own purse.

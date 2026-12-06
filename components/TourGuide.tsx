@@ -22,15 +22,17 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { finishTour } from "@/app/actions";
+import { NEWCOMER_SHIELD_HOURS } from "@/lib/constants";
+import { rebuiltOnRules } from "../lib/constants/rules";
 
 type Step = { path: string; sel: string | null; title: string; text: string };
 
-const STEPS: Step[] = [
+const STEPS: Step[] = rebuiltOnRules(() => ([
   {
     path: "/",
     sel: null,
     title: "Welcome, Regent",
-    text: "This is your seat of power. You rule under a 72-hour shield — no rival may strike while it holds. Let your steward walk you through the realm; it takes a minute, and ends with your first orders.",
+    text: `This is your seat of power. You rule under a ${NEWCOMER_SHIELD_HOURS}-hour shield — no rival may strike while it holds. Let your steward walk you through the realm; it takes a minute, and ends with your first orders.`,
   },
   {
     path: "/",
@@ -112,7 +114,7 @@ const STEPS: Step[] = [
     title: "Your First Charges",
     text: "Your council's step-by-step course: build this, assign that, then study the next. Each one is sealed the moment it's met and pays a gift to your treasury. Follow them in order and the empire builds itself.",
   },
-];
+]));
 
 const GAP = 12;
 const M = 14;

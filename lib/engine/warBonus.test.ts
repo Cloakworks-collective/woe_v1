@@ -9,7 +9,7 @@ import { seededRng } from "./rng";
  * doubled together and a war killed no more than peace did.
  */
 function army(id: string): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = { ...p.buildings, muster_hall: 900, hearthstead: 700 };
   p.army.footmen = { light: 0, medium: 0, heavy: 300 };
   p.army.archers = { light: 0, medium: 0, heavy: 300 };

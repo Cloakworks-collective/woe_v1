@@ -51,6 +51,7 @@ import {
   TURNS_PER_DAY,
   WAR_FOUNDRY_LADDER,
   EXPERIENCE,
+  maxLevel,
 } from "@/lib/constants";
 import {
   bankedRes,
@@ -83,15 +84,16 @@ import {
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 import { fmt } from "@/lib/format";
+import { rebuiltOnRules } from "../../lib/constants/rules";
 
 export const metadata = { title: "Command" };
 
 export const dynamic = "force-dynamic";
 
 const GEAR_KEYS = ["ropes", "ladders", "rams", "ballistae", "siege_towers", "trebuchets"] as const;
-const WEAPON_NAME: Record<(typeof GEAR_KEYS)[number], string> = Object.fromEntries(
+const WEAPON_NAME: Record<(typeof GEAR_KEYS)[number], string> = rebuiltOnRules(() => (Object.fromEntries(
   WAR_FOUNDRY_LADDER.filter((s) => s.gearKey).map((s) => [s.gearKey!, s.name]),
-) as Record<(typeof GEAR_KEYS)[number], string>;
+) as Record<(typeof GEAR_KEYS)[number], string>));
 const RES_LABELS: { key: Resource; label: string; icon: string }[] = [
   { key: "food", label: "Food", icon: "🍞" },
   { key: "wood", label: "Wood", icon: "🪵" },
@@ -386,19 +388,19 @@ export default async function CommandView({
                 {
                   label: "Safety",
                   value: g.safety,
-                  max: 10,
-                  hint: `Guard-to-civilian ratio ${(guardRatio(p) * 100).toFixed(0)}% — +4 at 20%, +8 at 25%, +10 at 30%. Sellswords count.`,
+                  max: POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0),
+                  hint: `Guard-to-civilian ratio ${(guardRatio(p) * 100).toFixed(0)}% — ${POP_GROWTH.SAFETY_TIERS.map((t, i, all) => `+${all.slice(0, i + 1).reduce((sum, x) => sum + x.add, 0)} at ${Math.round(t.ratio * 100)}%`).join(", ")}. Sellswords count.`,
                 },
                 {
                   label: "Prosperity",
                   value: g.prosperity,
                   max: POP_GROWTH.PROSPERITY_MAX,
-                  hint: "+1 per level of Grange, Sawyer's Mill, Mason's Quarry and Deepvein Mine. Storage does not count — a full granary is not a job.",
+                  hint: `+${POP_GROWTH.PROSPERITY_PER_LEVEL} per level of Grange, Sawyer's Mill, Mason's Quarry and Deepvein Mine. Storage does not count — a full granary is not a job.`,
                 },
                 {
                   label: "Walls",
                   value: g.walls,
-                  max: POP_GROWTH.WALLS_PER_LEVEL * 10,
+                  max: POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls"),
                   // The manning fraction is the part people are surprised by, so
                   // it leads — and it says how many regulars would fix it.
                   hint: `+${POP_GROWTH.WALLS_PER_LEVEL} per wall level, scaled by integrity (${Math.round(p.wallIntegrity * 100)}%) AND by how much of the wall is held: ${Math.round(wallManning(p) * 100)}% manned — ${fmt(military(p))} regulars of the ${fmt(level(p, "walls") * SCORE.WALL_TROOPS_PER_LEVEL)} that walls this high want. Rubble reassures nobody, and neither does an empty parapet.`,
@@ -623,7 +625,7 @@ export default async function CommandView({
             <StatTile
               icon={<BuildingArt id="war_foundry" level={level(p, "war_foundry")} size={46} title="Engine Yard" integrity={structureIntegrity(p, "war_foundry")} />}
               label="Engine Yard"
-              value={`level ${level(p, "war_foundry")} / 10`}
+              value={`level ${level(p, "war_foundry")} / ${maxLevel("war_foundry")}`}
               sub={nextFoundrySteps.length > 0 ? `next: ${nextFoundrySteps.map((s) => s.name).join(" & ")}` : "the full ladder is forged"}
             />
             {GEAR_KEYS.map((key) => {

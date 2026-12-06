@@ -3,7 +3,7 @@
 Hires mercenaries beside each arm so they take the blows meant for the regulars. Sellswords are bought again with gold; regulars carry the experience, the war tally and the victory floor, and cannot be bought back.
 
 ## When
-- Whenever there is room under the cap and gold for one more, once the opening peace and the bot's shield are over. Nothing is hired before that: nobody can strike.
+- Whenever there is room under the cap and gold for one more, once the bot's shield is over. Nothing is hired before that: nobody can strike.
 - Most of all when a revenge is open against the bot, then after any battle since the last login (the screen has thinned), then in a clan war. Otherwise it is still topped up.
 
 ## How

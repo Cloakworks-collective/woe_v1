@@ -1,0 +1,1946 @@
+{
+ "schema": 1,
+ "values": {
+  "ACTION_TURNS": {
+   "PER_GAME_TURN": 2,
+   "START": 200,
+   "CAP": 500,
+   "ATTACK_COST": 10,
+   "CLAN_BOMBARD_COST": 10
+  },
+  "AGENT_RATE": {
+   "commands": 240,
+   "windowMs": 600000
+  },
+  "AID_LEDGER_MULTIPLE": 3,
+  "AID_SCORE_BAND": 0.3,
+  "AID_SEED_ALLOWANCE": 10000,
+  "ALLIANCE": {
+   "MAX": 2,
+   "ENDING_HOURS": 24,
+   "AFTER_WAR_DAYS": 7
+  },
+  "ARCHER_ORDERS": {
+   "stand": {
+    "name": "Stand and fight",
+    "does": "Your archers stay with the engines and share the blow with the engineers."
+   },
+   "fallback": {
+    "name": "Fall back",
+    "does": "Your archers take 50% as much and fight nobody; the riders chasing them turn on the engineers. No escape if the sally is aimed at the archers, or if no engine or engineer is left to cover them."
+   }
+  },
+  "ARMY_FLOORS": {
+   "INDIVIDUAL": 2400,
+   "CLAN": 25000
+  },
+  "ATTACK_HISTORY_HOURS": 72,
+  "ATTACK_REFUSAL_RATIO": 1.75,
+  "BASE_COSTS": {
+   "civilian": 800,
+   "military": 1200,
+   "hearthstead": 300,
+   "muster_hall": 500
+  },
+  "BATTLE_REPORT_DAYS": 5,
+  "BLACK_MARKET": {
+   "SELL_PRICE": 1,
+   "BUY_PRICE": 20
+  },
+  "BOMBARDABLE": [
+   {
+    "id": "granary",
+    "weight": 3,
+    "kind": "stores"
+   },
+   {
+    "id": "timberyard",
+    "weight": 3,
+    "kind": "stores"
+   },
+   {
+    "id": "masons_yard",
+    "weight": 3,
+    "kind": "stores"
+   },
+   {
+    "id": "ironhold",
+    "weight": 3,
+    "kind": "stores"
+   },
+   {
+    "id": "counting_house",
+    "weight": 3,
+    "kind": "stores"
+   },
+   {
+    "id": "grange",
+    "weight": 2,
+    "kind": "producers"
+   },
+   {
+    "id": "masons_quarry",
+    "weight": 2,
+    "kind": "producers"
+   },
+   {
+    "id": "deepvein_mine",
+    "weight": 2,
+    "kind": "producers"
+   },
+   {
+    "id": "sawyers_mill",
+    "weight": 2,
+    "kind": "producers"
+   },
+   {
+    "id": "collegium",
+    "weight": 1
+   },
+   {
+    "id": "market_square",
+    "weight": 1
+   },
+   {
+    "id": "hearthstead",
+    "weight": 2
+   },
+   {
+    "id": "muster_hall",
+    "weight": 2
+   }
+  ],
+  "BOMBARD_INTENSITY": 5,
+  "BOMBARD_ORDER": [
+   "counter_engine",
+   "wall",
+   "springalds",
+   "hoardings"
+  ],
+  "BOT_PLAN": {
+   "bots": 100,
+   "botClans": 2,
+   "botClanSize": 16
+  },
+  "BUILDING_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.5 ^ (x - 1)"
+  },
+  "BUILDING_HP_CURVE": {
+   "kind": "polynomial",
+   "coefficients": [
+    0,
+    0,
+    3000
+   ]
+  },
+  "BUILDING_INTEGRITY_FLOOR": 0.5,
+  "BUILD_BATCH_MAX": 50,
+  "CARAVAN_CAPACITY_PER_MARKET_LEVEL": 10000,
+  "CARAVAN_DELIVERY_CURVE": {
+   "kind": "linear",
+   "base": 66,
+   "perX": -6
+  },
+  "CARAVAN_DELIVERY_MIN_TURNS": 6,
+  "CASUALTY_SPLIT": {
+   "MERC_SHARE": 0.9
+  },
+  "CASUALTY_TIER_ORDER": [
+   "light",
+   "medium",
+   "heavy"
+  ],
+  "CATAPULT_ORDERS": {
+   "duel": {
+    "name": "Duel",
+    "does": "Silence their trebuchets first.",
+    "trebuchets": 0.7,
+    "ballistae": 0.2,
+    "siege_towers": 0.1
+   },
+   "troops": {
+    "name": "Protect the troops",
+    "does": "Break the ballistae that are killing your garrison.",
+    "trebuchets": 0.2,
+    "ballistae": 0.7,
+    "siege_towers": 0.1
+   },
+   "wall": {
+    "name": "Hold the wall",
+    "does": "Break the siege towers before they reach the parapet.",
+    "trebuchets": 0.2,
+    "ballistae": 0.1,
+    "siege_towers": 0.7
+   }
+  },
+  "CHAT": {
+   "MAX_LENGTH": 800,
+   "CLAN_HISTORY": 200,
+   "TOTAL_HISTORY": 2000
+  },
+  "CHAT_LIMITS": {
+   "BURST": {
+    "messages": 3,
+    "minutes": 5
+   },
+   "HOURLY": {
+    "messages": 20,
+    "minutes": 60
+   },
+   "DAILY": {
+    "messages": 50,
+    "minutes": 1440
+   }
+  },
+  "CHURN": {
+   "REJOIN_COOLDOWN_HOURS": 48,
+   "MAX_DEPARTURES_PER_ERA": 2
+  },
+  "CIVILIAN_BANDS": [
+   [
+    0.7,
+    0.3,
+    0
+   ],
+   [
+    0.35,
+    0.65,
+    0
+   ],
+   [
+    0.25,
+    0.6,
+    0.15
+   ],
+   [
+    0.2,
+    0.55,
+    0.25
+   ]
+  ],
+  "CIVILIAN_LOSS": {
+   "RAID": {
+    "min": 0.01,
+    "max": 0.03
+   },
+   "CASTLE": {
+    "min": 0.03,
+    "max": 0.06
+   },
+   "REVENGE": {
+    "min": 0.04,
+    "max": 0.08
+   },
+   "BOMBARD": {
+    "min": 0.01,
+    "max": 0.02
+   },
+   "YIELD_FACTOR": 0.5
+  },
+  "CLAN_BEACON": {
+   "MAX_LEVEL": 3,
+   "BASE_GRACE_HOURS": 6,
+   "GRACE_HOURS_PER_LEVEL": 6,
+   "MAX_GRACE_HOURS": 24,
+   "WATCH_PER_LEVEL": 0.1
+  },
+  "CLAN_BUILDING_HEALTH_MULTIPLE": 20,
+  "CLAN_BUILDING_POINTS": {
+   "storage": 500,
+   "hall": 2000,
+   "beacon": 750,
+   "wonder": 10000
+  },
+  "CLAN_BUILD_COSTS": {
+   "storagePerLevel": {
+    "gold": 100000,
+    "each": 50000
+   },
+   "beacon": [
+    null,
+    {
+     "gold": 400000,
+     "each": 200000
+    },
+    {
+     "gold": 1000000,
+     "each": 500000
+    },
+    {
+     "gold": 2000000,
+     "each": 1000000
+    }
+   ],
+   "hall": [
+    null,
+    {
+     "gold": 50000,
+     "each": 0
+    },
+    {
+     "gold": 500000,
+     "each": 250000
+    },
+    {
+     "gold": 1500000,
+     "each": 750000
+    },
+    {
+     "gold": 3000000,
+     "each": 1500000
+    }
+   ],
+   "wonder": [
+    null,
+    {
+     "gold": 1000000,
+     "each": 500000
+    },
+    {
+     "gold": 2500000,
+     "each": 1250000
+    },
+    {
+     "gold": 5000000,
+     "each": 2500000
+    }
+   ]
+  },
+  "CLAN_FOUNDING_GOLD": 50000,
+  "CLAN_MUTE_DAYS": [
+   1,
+   3
+  ],
+  "CLAN_ORDERS": {
+   "AGENTS_PER_HUMAN_CLAN": 2,
+   "LETTERS_TO_AGENT_PER_DAY": 6,
+   "ORDER_DEFAULT_DAYS": 1,
+   "ORDER_MAX_DAYS": 3,
+   "OPEN_ASKS_EACH": 3
+  },
+  "CLAN_PINS": 2,
+  "CLAN_REPAIR_COST_FACTOR": 0.5,
+  "CLAN_REPORTS_KEPT": 50,
+  "CLAN_REVENGES_PER_BOMBARD": 2,
+  "CLAN_STORAGE": {
+   "MAX_LEVEL": 10,
+   "PER_LEVEL": 250000,
+   "DEEP_FROM_LEVEL": 6,
+   "DEEP_MULTIPLE": 2,
+   "GOLD_MULTIPLE": 2
+  },
+  "CLAN_TAX": {
+   "WITHDRAW": 0.2,
+   "WITHDRAW_OFF_PER_WONDER": 0.02,
+   "GIFT_BY_WONDER": [
+    0.5,
+    0.35,
+    0.2,
+    0.05
+   ],
+   "OUTSIDE_GIFT": 0.5
+  },
+  "COLLEGIUM_COST": {
+   "BASE": {
+    "gold": 6000,
+    "wood": 2000,
+    "stone": 2000,
+    "ore": 500
+   },
+   "RATE": 1.9
+  },
+  "COLLEGIUM_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.9 ^ (x - 1)"
+  },
+  "COMBAT_TEMPO": 0.1,
+  "COST_BAND_TOP_LEVELS": [
+   3,
+   6,
+   8
+  ],
+  "COUNTED_HP_PER_UNIT": {
+   "hearthstead": 2000,
+   "muster_hall": 4000
+  },
+  "COUNTER_DUEL": {
+   "DEFENDER_EDGE": {
+    "min": 0.1,
+    "max": 0.2
+   },
+   "FIRST_STRIKE": 1,
+   "OIL_SCALD_PER_CAULDRON": 0.1,
+   "OIL_SCALD_CAP": 0.6,
+   "SILENCE_FLOOR": 0.25
+  },
+  "COVERT_CAPS": {
+   "PER_ARM": 0.05,
+   "COMBINED": 0.1
+  },
+  "COVERT_LOG_DAYS": 3,
+  "COVERT_OPS": {
+   "survey_resources": {
+    "arm": "scout",
+    "level": 1,
+    "name": "Survey Resources",
+    "desc": "Food, wood, stone and ore, and how much of each sits outside the storehouses"
+   },
+   "survey_gold": {
+    "arm": "scout",
+    "level": 2,
+    "name": "Survey Gold",
+    "desc": "Gold in hand and in the vault, and how much a raid could reach"
+   },
+   "map_buildings": {
+    "arm": "scout",
+    "level": 3,
+    "name": "Map Civilian Buildings",
+    "desc": "The level of every civilian building, and how many Hearthsteads stand"
+   },
+   "map_population": {
+    "arm": "scout",
+    "level": 4,
+    "name": "Map Civilian Population",
+    "desc": "How many people they have and what work each is put to"
+   },
+   "map_army": {
+    "arm": "scout",
+    "level": 5,
+    "name": "Map Army",
+    "desc": "Troops by arm and tier, sellswords, stamina, and the scouts on watch"
+   },
+   "map_veterancy": {
+    "arm": "scout",
+    "level": 6,
+    "name": "Map Veterancy",
+    "desc": "How seasoned their battle line and their engineers are"
+   },
+   "map_research": {
+    "arm": "scout",
+    "level": 7,
+    "name": "Map Research",
+    "desc": "Every research field and the level they hold"
+   },
+   "map_siege": {
+    "arm": "scout",
+    "level": 8,
+    "name": "Map Attacking Siege",
+    "desc": "Their offensive engines and the engineers who crew them"
+   },
+   "map_defences": {
+    "arm": "scout",
+    "level": 9,
+    "name": "Map Defences",
+    "desc": "Wall level and health, and everything on their Battlements"
+   },
+   "map_orders": {
+    "arm": "scout",
+    "level": 10,
+    "name": "Map Standing Orders",
+    "desc": "All eleven standing orders: four for when they attack, seven for when they are attacked"
+   },
+   "torch_stores": {
+    "arm": "spy",
+    "level": 1,
+    "name": "Torch the Stores",
+    "desc": "Burn their food, wood, stone and ore"
+   },
+   "steal_resources": {
+    "arm": "spy",
+    "level": 2,
+    "name": "Steal the Stores",
+    "desc": "Carry their goods home. Less than fire destroys, but it is yours"
+   },
+   "steal_gold": {
+    "arm": "spy",
+    "level": 3,
+    "name": "Steal Gold",
+    "desc": "Carry off their gold"
+   },
+   "sabotage_walls": {
+    "arm": "spy",
+    "level": 4,
+    "name": "Undermine the Walls",
+    "desc": "Weaken the wall, never below half its health"
+   },
+   "sabotage_siege": {
+    "arm": "spy",
+    "level": 5,
+    "name": "Sabotage the Siege Train",
+    "desc": "Wreck the engines they attack with, the lightest first"
+   },
+   "sabotage_battlements": {
+    "arm": "spy",
+    "level": 6,
+    "name": "Sabotage the Battlements",
+    "desc": "Wreck the Springalds, Tower Catapults and Hoardings on their wall"
+   },
+   "incite_unrest": {
+    "arm": "spy",
+    "level": 7,
+    "name": "Incite Unrest",
+    "desc": "Agitators in the streets: taxes and production fall and no settlers come"
+   },
+   "sow_doubt": {
+    "arm": "spy",
+    "level": 8,
+    "name": "Sow Research Doubt",
+    "desc": "Whisperers among the scholars: research slows to a crawl"
+   },
+   "assassinate_scouts": {
+    "arm": "spy",
+    "level": 9,
+    "name": "Assassinate the Scouts",
+    "desc": "Kill their scouts, which thins their watch against everything"
+   },
+   "steal_research": {
+    "arm": "spy",
+    "level": 10,
+    "name": "Steal the Learning",
+    "desc": "Copy one research level you lack. They keep theirs"
+   }
+  },
+  "DAMAGE_TAKEN": {
+   "footman": 0.2,
+   "cavalry": 0.3,
+   "archer": 0.4
+  },
+  "DEFAULT_TAX_RATE": 0.5,
+  "EFFECTIVENESS": {
+   "footman": {
+    "troops": 1,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "archer": {
+    "troops": 1,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "cavalry": {
+    "troops": 1,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "rams": {
+    "troops": 0,
+    "walls": 1,
+    "buildings": 0,
+    "siege": 0
+   },
+   "ballistae": {
+    "troops": 0.3,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "trebuchets": {
+    "troops": 0,
+    "walls": 0.3,
+    "buildings": 0.2,
+    "siege": 0.2
+   },
+   "ropes": {
+    "troops": 0,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "ladders": {
+    "troops": 0,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "siege_towers": {
+    "troops": 0,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   },
+   "counter_engine": {
+    "troops": 0,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0.3
+   },
+   "springalds": {
+    "troops": 0.3,
+    "walls": 0,
+    "buildings": 0,
+    "siege": 0
+   }
+  },
+  "EFFECT_PER_LEVEL": 0.2,
+  "ENGINEER_CAP": 0.05,
+  "ENGINEER_RISK": {
+   "TRIGGER": 0.1,
+   "CHANCE": {
+    "min": 0.1,
+    "max": 0.2
+   },
+   "COVER": 10,
+   "UNCOVERED": 3
+  },
+  "EXAM_PASS_MARK": 15,
+  "EXAM_REWARD": {
+   "gold": 100000,
+   "resources": 20000
+  },
+  "EXPERIENCE": {
+   "POINTS_FOR_DOUBLE": 5000000,
+   "POINTS_PER_STEP": 100000,
+   "PER_CASUALTY": 45,
+   "ATTACKER_PER_VETERAN": 225,
+   "DISCHARGE_FACTOR": 0.5,
+   "RECRUIT_HOURS": 24,
+   "WON_ATTACK": 1.2,
+   "WON_DEFENCE": 1,
+   "LOST": 0.5,
+   "MATCHUP": [
+    {
+     "ratio": 0,
+     "mult": -1
+    },
+    {
+     "ratio": 0.5,
+     "mult": 0
+    },
+    {
+     "ratio": 0.75,
+     "mult": 1
+    },
+    {
+     "ratio": 1.25,
+     "mult": 1
+    },
+    {
+     "ratio": 1.2501,
+     "mult": 2
+    },
+    {
+     "ratio": 1.75,
+     "mult": 3
+    }
+   ],
+   "REVENGE_MATCHUP_FLOOR": 1,
+   "LUCK": 0.1,
+   "CAP_SHARE": 0.05,
+   "CAP_FLOOR": 60000
+  },
+  "FIRE_POT_ORDER": [
+   "siege_towers",
+   "rams"
+  ],
+  "FOOD_UPKEEP_PER_PERSON": 0.1,
+  "FOUNDRY_COST": {
+   "BASE": {
+    "gold": 15000,
+    "wood": 3000,
+    "stone": 2000,
+    "ore": 3000
+   },
+   "RATE": 1.6
+  },
+  "FOUNDRY_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.6 ^ (x - 1)"
+  },
+  "GOLD_COST_SHARE": 0.5,
+  "GOLD_PER_CIVILIAN_AT_FULL_TAX": 50,
+  "GOLD_SHELTER_CURVE": {
+   "kind": "expr",
+   "formula": "50000 * 1.9 ^ (x - 1)"
+  },
+  "GUILD_COST": {
+   "BASE": {
+    "gold": 12000,
+    "wood": 4000,
+    "stone": 4000,
+    "ore": 1500
+   },
+   "RATE": 1.8
+  },
+  "GUILD_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.8 ^ (x - 1)"
+  },
+  "HALL": [
+   {
+    "level": 1,
+    "memberCap": 4,
+    "officers": 0,
+    "taxPenaltyFelt": 1
+   },
+   {
+    "level": 2,
+    "memberCap": 8,
+    "officers": 1,
+    "taxPenaltyFelt": 0.83
+   },
+   {
+    "level": 3,
+    "memberCap": 12,
+    "officers": 2,
+    "taxPenaltyFelt": 0.66
+   },
+   {
+    "level": 4,
+    "memberCap": 16,
+    "officers": 3,
+    "taxPenaltyFelt": 0.5
+   }
+  ],
+  "HEARTHSWORN": {
+   "RESOLVE": 2
+  },
+  "HOARDING": {
+   "BALLISTAE_SHELTERED": 0.2
+  },
+  "HOLD_CLOCKS": {
+   "CUMULATIVE_HOURS": 72,
+   "STREAK_HOURS": 12
+  },
+  "HOUSING_COSTS": {
+   "hearthstead": {
+    "gold": 2000,
+    "wood": 500,
+    "stone": 500,
+    "ore": 0
+   },
+   "muster_hall": {
+    "gold": 3000,
+    "wood": 500,
+    "stone": 700,
+    "ore": 0
+   }
+  },
+  "HOUSING_PER_HEARTHSTEAD": 10,
+  "KINGS_ROADS": {
+   "TROOP_COST_PER_LEVEL": 0.05,
+   "DELIVERY_PER_LEVEL": 0.05
+  },
+  "LINE_HOLD": {
+   "CAVALRY": 1.5,
+   "FOOTMEN": 1.5,
+   "FOOTMEN_VS_CAVALRY": 1,
+   "CAVALRY_VS_FOOTMEN": 1
+  },
+  "LODGE_COST": {
+   "BASE": {
+    "gold": 9000,
+    "wood": 3000,
+    "stone": 3000,
+    "ore": 1000
+   },
+   "RATE": 1.7
+  },
+  "LODGE_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.7 ^ (x - 1)"
+  },
+  "LOOT": {
+   "RAID_WIN": {
+    "min": 0.5,
+    "max": 0.7
+   },
+   "CASTLE_WIN": {
+    "min": 0.5,
+    "max": 0.7
+   },
+   "YIELD_FACTOR": 0.5,
+   "BIG_TARGET_RATIO": 1.5,
+   "BIG_TARGET_BONUS": 1.25,
+   "SMALL_TARGET_RATIO": 0.5,
+   "SMALL_TARGET_PENALTY": 0.75,
+   "PEACE_MULTIPLIER": 0.85,
+   "PEACE_CEILING": 0.5,
+   "WAR_SHARE": 1
+  },
+  "LUCK_SWING": 0.1,
+  "MARKET_COST": {
+   "BASE": {
+    "gold": 6000,
+    "wood": 2000,
+    "stone": 2000,
+    "ore": 500
+   },
+   "RATE": 2
+  },
+  "MARKET_COST_CURVE": {
+   "kind": "expr",
+   "formula": "2 ^ (x - 1)"
+  },
+  "MARKET_FEE": 0.2,
+  "MARKET_PRICE_MAX": 19,
+  "MARKET_PRICE_MIN": 2,
+  "MARKET_RECALL_LOSS": 0.5,
+  "MATCHUP": {
+   "ARCHERS_ON_WALL": 0.2,
+   "ARCHERS_VS_FOOTMEN": 0.15,
+   "ARCHERS_VS_CAVALRY": 0.1,
+   "FOOTMEN_VS_ARCHERS": 0.2,
+   "CAVALRY_VS_ARCHERS": 0.3,
+   "FOOTMEN_VS_CAVALRY_AT_WALLS": 0.15,
+   "CAVALRY_VS_FOOTMEN_IN_OPEN": 0.2,
+   "CAVALRY_VS_CREWS": 0.4,
+   "FOOTMEN_VS_CREWS": 0.15
+  },
+  "MEDICINE": {
+   "RECOVER_PER_LEVEL": 0.04,
+   "MIN_PER_LEVEL": 1,
+   "FOOD_PER_RECOVERY": 50
+  },
+  "MERCENARIES": {
+   "CAP_RATIO": 0.42857142857142855,
+   "DISBAND_ON_REGULAR_LOSS": true,
+   "EARNS_XP": false
+  },
+  "MERCHANTS_CHARTER": {
+   "FEE_PER_LEVEL": 0.04,
+   "CAPACITY_PER_LEVEL": 0.05,
+   "RECALL_LOSS_PER_LEVEL": 0.05
+  },
+  "MERC_PRICE_BY_ARM": {
+   "footman": 600,
+   "archer": 900,
+   "cavalry": 1440,
+   "engineer": 42000,
+   "spy": 30000,
+   "scout": 18000
+  },
+  "MERC_PRICE_MULTIPLE": 6,
+  "MERC_UPKEEP_GOLD_PER_TURN": 0,
+  "MILITARY_BANDS": [
+   [
+    0.55,
+    0.45,
+    0
+   ],
+   [
+    0.3,
+    0.7,
+    0
+   ],
+   [
+    0.2,
+    0.65,
+    0.15
+   ],
+   [
+    0.15,
+    0.55,
+    0.3
+   ]
+  ],
+  "NEWCOMER_SHIELD_HOURS": 72,
+  "ONBOARDING": {
+   "SUGGESTED_FARMERS_PER_GRANGE_LEVEL": 20,
+   "GROW_POPULATION": 200,
+   "MUSTER_TROOPS": 20,
+   "REWARDS": {
+    "grange": {
+     "gold": 500
+    },
+    "workers": {
+     "food": 600
+    },
+    "producers": {
+     "gold": 800,
+     "wood": 400,
+     "stone": 400,
+     "ore": 400
+    },
+    "collegium": {
+     "gold": 1000
+    },
+    "grow": {
+     "gold": 1000
+    },
+    "muster": {
+     "gold": 800
+    },
+    "walls": {
+     "gold": 1200,
+     "stone": 500
+    }
+   }
+  },
+  "OUTSIDE_AID": {
+   "PER_ERA_DAY": 5000,
+   "GOLD_MULTIPLE": 2,
+   "ERA_TOTAL": 2000000
+  },
+  "PARAPET": {
+   "PER_WALL_LEVEL": {
+    "fire_pots": 5,
+    "boiling_oil": 3,
+    "forkpoles": 2,
+    "rocks": 20
+   },
+   "HANDS": {
+    "fire_pots": 1,
+    "boiling_oil": 2,
+    "forkpoles": 4,
+    "rocks": 1
+   },
+   "ROCKS_PER_KILL": 5,
+   "PUSHED_KILLED": 0.1
+  },
+  "PARAPET_ORDER": [
+   "fire_pots",
+   "boiling_oil",
+   "forkpoles",
+   "rocks"
+  ],
+  "PEACE_MERCY": {
+   "FEWER_DEATHS": 0.2
+  },
+  "POP_GROWTH": {
+   "BASE": 10,
+   "MIN": 10,
+   "MAX": 100,
+   "SAFETY_TIERS": [
+    {
+     "ratio": 0.2,
+     "add": 4
+    },
+    {
+     "ratio": 0.25,
+     "add": 4
+    },
+    {
+     "ratio": 0.3,
+     "add": 2
+    }
+   ],
+   "PROSPERITY_PER_LEVEL": 1,
+   "PROSPERITY_MAX": 40,
+   "WALLS_PER_LEVEL": 4
+  },
+  "PRODUCER_COST": {
+   "BASE": {
+    "gold": 4000,
+    "wood": 2000,
+    "stone": 2000,
+    "ore": 400
+   },
+   "RATE": 2
+  },
+  "PRODUCER_COST_CURVE": {
+   "kind": "expr",
+   "formula": "2 ^ (x - 1)"
+  },
+  "RACES": {
+   "human": {
+    "production": {
+     "food": 1.25,
+     "wood": 1.25,
+     "stone": 1.25,
+     "ore": 1.25
+    },
+    "attack": 1,
+    "defence": 1,
+    "units": {
+     "footman": 1.1,
+     "archer": 1.1,
+     "cavalry": 1.1
+    },
+    "siege": 1,
+    "walls": 1,
+    "spy": 1.25,
+    "scout": 1,
+    "mercCost": 1
+   },
+   "elf": {
+    "production": {
+     "food": 1.2,
+     "wood": 1.5,
+     "stone": 0.6,
+     "ore": 0.5
+    },
+    "attack": 1,
+    "defence": 0.95,
+    "units": {
+     "footman": 0.9,
+     "archer": 1.35,
+     "cavalry": 1
+    },
+    "siege": 0.9,
+    "walls": 0.9,
+    "spy": 1.05,
+    "scout": 1,
+    "mercCost": 1
+   },
+   "orc": {
+    "production": {
+     "food": 1.4,
+     "wood": 0.6,
+     "stone": 0.8,
+     "ore": 1.4
+    },
+    "attack": 1,
+    "defence": 1,
+    "units": {
+     "footman": 0.9,
+     "archer": 1.05,
+     "cavalry": 1.25
+    },
+    "siege": 0.8,
+    "walls": 0.8,
+    "spy": 0.9,
+    "scout": 1,
+    "mercCost": 1
+   },
+   "troll": {
+    "production": {
+     "food": 0.7,
+     "wood": 0.8,
+     "stone": 1.6,
+     "ore": 1.1
+    },
+    "attack": 1,
+    "defence": 1.05,
+    "units": {
+     "footman": 1.25,
+     "archer": 0.8,
+     "cavalry": 0.8
+    },
+    "siege": 1.4,
+    "walls": 1.1,
+    "spy": 0.9,
+    "scout": 1,
+    "mercCost": 1
+   },
+   "dwarf": {
+    "production": {
+     "food": 0.7,
+     "wood": 0.4,
+     "stone": 1.4,
+     "ore": 1.4
+    },
+    "attack": 1,
+    "defence": 1.05,
+    "units": {
+     "footman": 1.3,
+     "archer": 0.8,
+     "cavalry": 0.8
+    },
+    "siege": 1.05,
+    "walls": 1.25,
+    "spy": 0.95,
+    "scout": 1,
+    "mercCost": 1
+   },
+   "gnoll": {
+    "production": {
+     "food": 1.1,
+     "wood": 1.3,
+     "stone": 0.7,
+     "ore": 0.9
+    },
+    "attack": 1,
+    "defence": 0.95,
+    "units": {
+     "footman": 1.1,
+     "archer": 1.3,
+     "cavalry": 1
+    },
+    "siege": 1.1,
+    "walls": 1.1,
+    "spy": 1.2,
+    "scout": 1.2,
+    "mercCost": 1
+   }
+  },
+  "RAM_CREW": {
+   "TROOPS_PER_RAM": 6,
+   "WALL_MULTIPLIER": 85,
+   "PRIORITY": [
+    "footman",
+    "cavalry",
+    "archer"
+   ],
+   "EFFECTIVENESS": {
+    "footman": 1.2,
+    "cavalry": 1.1,
+    "archer": 1
+   }
+  },
+  "REGULAR_SPY_POWER": 2,
+  "RESEARCH_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1000 * 1.2 ^ (x - 1)"
+  },
+  "RESEARCH_DOUBT": {
+   "RESEARCH_PENALTY": 0.5
+  },
+  "RESEARCH_EFFECT_PER_LEVEL": {
+   "free_companies": 0.1,
+   "granarycraft": 0.05
+  },
+  "RESEARCH_OUTPUT_CURVE": {
+   "kind": "linear",
+   "base": 0,
+   "perX": 10
+  },
+  "RESEARCH_SWITCH_LOSS": 0.5,
+  "REVENGE_BLOODLUST": 0.2,
+  "REVENGE_WINDOW_HOURS": 18,
+  "SALLY_ORDERS": {
+   "both": {
+    "name": "Both",
+    "does": "50% at the engines, the rest at the archers and engineers standing by them.",
+    "engines": 0.5,
+    "crews": true,
+    "archers": true
+   },
+   "engines": {
+    "name": "Engines and crews",
+    "does": "50% at the engines, the rest at their engineers. Their archers are hit at 50%.",
+    "engines": 0.5,
+    "crews": true,
+    "archers": false
+   },
+   "archers": {
+    "name": "Archers",
+    "does": "Everything at their archers. The engines and crews only once no archer is left.",
+    "engines": 0,
+    "crews": false,
+    "archers": true
+   }
+  },
+  "SALVAGE": {
+   "GOLD_SHARE": 0.4,
+   "ORE_SHARE": 0.7
+  },
+  "SCATTERING": {
+   "TROOP_RATIO": 0.2,
+   "EXEMPT_BELOW_POPULATION": 500
+  },
+  "SCHOLARSHIP": {
+   "SWITCH_LOSS_PER_LEVEL": 0.1,
+   "OUTPUT_PER_LEVEL": 0.2
+  },
+  "SCORE": {
+   "PER_CIVILIAN": 20,
+   "PER_POWER_POINT": 1,
+   "MERC_POWER_FACTOR": 0.5,
+   "COUNTER_POWER_FACTOR": 2.5,
+   "PER_HOARDING": 200,
+   "SIEGE_REQUIRES_CREW": true,
+   "PER_AGENT": 60,
+   "PER_MERC_AGENT": 30,
+   "PER_ENGINEER": 30,
+   "PER_MERC_ENGINEER": 25,
+   "PER_RESEARCH_LEVEL": 1000,
+   "WALL_TROOPS_PER_LEVEL": 200
+  },
+  "SCOUTING": {
+   "TURNS_CAP_MULTIPLE": 2,
+   "TRUST_BANDS": {
+    "SURE": 1,
+    "GOOD": 0.85,
+    "ROUGH": 0.7
+   },
+   "SCOUTS_AT_MOST": 25,
+   "POP_HALF": 1500,
+   "SCOUTS_AT_LEAST": 2,
+   "TURNS_PER_LEVEL": 0.25,
+   "RESEARCH_RELIEF": 0.08,
+   "LODGE_RELIEF": 0.04,
+   "LODGE_LEVELS_COUNTED": 10,
+   "EXTRA_TURNS_RELIEF": 0.4,
+   "WATCH": {
+    "SCOUTS_MAX": 0.5,
+    "SCOUTS_HALF": 50,
+    "PER_LODGE_LEVEL": 0.025,
+    "PER_RESEARCH_LEVEL": 0.05
+   },
+   "SWING": 0.05,
+   "MIN_RELIABILITY": 0.6,
+   "WASTED": {
+    "TURNS": 5,
+    "SHARE": 0.5
+   }
+  },
+  "SCOUT_ORDERS": {
+   "balanced": {
+    "name": "Balanced",
+    "does": "An even watch over everything.",
+    "guards": []
+   },
+   "stores": {
+    "name": "The stores",
+    "does": "2× the watch on goods and gold, a little less on everything else.",
+    "guards": [
+     "torch_stores",
+     "steal_resources",
+     "steal_gold"
+    ]
+   },
+   "works": {
+    "name": "The works",
+    "does": "2× the watch on the wall, the siege train and the Battlements, a little less on everything else.",
+    "guards": [
+     "sabotage_walls",
+     "sabotage_siege",
+     "sabotage_battlements"
+    ]
+   },
+   "people": {
+    "name": "The people",
+    "does": "2× the watch against unrest and against spies sent to kill your scouts, a little less on everything else.",
+    "guards": [
+     "incite_unrest",
+     "assassinate_scouts"
+    ]
+   },
+   "research": {
+    "name": "The research",
+    "does": "2× the watch on the Collegium, a little less on everything else.",
+    "guards": [
+     "sow_doubt",
+     "steal_research"
+    ]
+   },
+   "hunt": {
+    "name": "Hunt spies",
+    "does": "2× as many spies are caught on any mission. The watch itself is a little thinner everywhere.",
+    "guards": []
+   }
+  },
+  "SETTLEMENT_TITLES": [
+   {
+    "title": "Village",
+    "min": 0
+   },
+   {
+    "title": "Town",
+    "min": 40
+   },
+   {
+    "title": "City",
+    "min": 90
+   }
+  ],
+  "SIEGE_ACCURACY": {
+   "walls": {
+    "from": 0.3,
+    "to": 0.6
+   },
+   "buildings": {
+    "from": 0.2,
+    "to": 0.5
+   },
+   "siege": {
+    "from": 0.2,
+    "to": 0.4
+   },
+   "bolts": {
+    "from": 0.3,
+    "to": 0.6
+   },
+   "counterBattery": {
+    "from": 0.3,
+    "to": 0.6
+   }
+  },
+  "SIEGE_COUNTERS": {
+   "counter_engine": {
+    "group": "engine",
+    "power": 400,
+    "health": 800,
+    "crew": 5,
+    "gold": 120000,
+    "wood": 20000,
+    "stone": 10000,
+    "ore": 10000,
+    "foundryLevel": 10,
+    "name": "Tower Catapults",
+    "does": "Stone-throwers on the towers. They shoot the besieger's trebuchets, ballistae and siege towers — which first is your standing order."
+   },
+   "springalds": {
+    "group": "engine",
+    "power": 400,
+    "health": 800,
+    "crew": 3,
+    "gold": 30000,
+    "wood": 10000,
+    "stone": 5000,
+    "ore": 5000,
+    "foundryLevel": 8,
+    "name": "Springalds",
+    "does": "Bolt-throwers mounted on the wall. They shoot the attacking troops, and far harder than a ballista in the field."
+   },
+   "forkpoles": {
+    "group": "work",
+    "power": 0,
+    "health": 0,
+    "crew": 0,
+    "gold": 300,
+    "wood": 500,
+    "stone": 0,
+    "ore": 0,
+    "foundryLevel": 2,
+    "name": "Fork Poles",
+    "does": "Each pushes one scaling ladder off the wall: its troops do not get over, and 10% of them are killed in the fall. Worked by 4 of your troops."
+   },
+   "hoardings": {
+    "group": "work",
+    "power": 0,
+    "health": 1200,
+    "crew": 0,
+    "gold": 5000,
+    "wood": 2000,
+    "stone": 2000,
+    "ore": 2000,
+    "foundryLevel": 4,
+    "name": "Hoardings",
+    "does": "Timber galleries that shelter your troops from ballistae. 5 of them neutralise one ballista; the fire they stop wears them away."
+   },
+   "fire_pots": {
+    "group": "store",
+    "power": 0,
+    "health": 0,
+    "crew": 0,
+    "gold": 5000,
+    "wood": 0,
+    "stone": 0,
+    "ore": 1000,
+    "foundryLevel": 6,
+    "name": "Fire Pots",
+    "does": "Ammunition, spent when thrown. 10 pots burn one siege tower or one battering ram — which first is your standing order. Each is thrown by 1 of your troops."
+   },
+   "boiling_oil": {
+    "group": "store",
+    "power": 0,
+    "health": 0,
+    "crew": 0,
+    "gold": 500,
+    "wood": 0,
+    "stone": 0,
+    "ore": 2000,
+    "foundryLevel": 3,
+    "name": "Boiling Oil",
+    "does": "Ammunition, spent when poured. Each cauldron scalds 10% of the troops pushing the rams. Poured by 2 of your troops."
+   },
+   "rocks": {
+    "group": "store",
+    "power": 0,
+    "health": 0,
+    "crew": 0,
+    "gold": 100,
+    "wood": 0,
+    "stone": 100,
+    "ore": 0,
+    "foundryLevel": 1,
+    "name": "Rocks",
+    "does": "Ammunition, spent when thrown. Every 5 rocks kill one soldier climbing a rope. Each is thrown by 1 of your troops."
+   }
+  },
+  "SIEGE_DESTROYED_BELOW": 0.2,
+  "SIEGE_FIRE": {
+   "BALLISTA": 40,
+   "SPRINGALD_ON_WALL": 64,
+   "STONE_VS_BOLT_THROWERS": 3,
+   "MISS_ONTO_WALL": 0.5
+  },
+  "SIEGE_GEAR": {
+   "ropes": {
+    "power": 0,
+    "health": 0,
+    "crew": 1,
+    "gold": 300,
+    "wood": 0,
+    "stone": 0,
+    "ore": 200,
+    "foundryLevel": 1
+   },
+   "ladders": {
+    "power": 0,
+    "health": 0,
+    "crew": 1,
+    "gold": 500,
+    "wood": 2000,
+    "stone": 0,
+    "ore": 0,
+    "foundryLevel": 3
+   },
+   "rams": {
+    "power": 300,
+    "health": 600,
+    "crew": 2,
+    "gold": 20000,
+    "wood": 5000,
+    "stone": 0,
+    "ore": 5000,
+    "foundryLevel": 5
+   },
+   "ballistae": {
+    "power": 400,
+    "health": 800,
+    "crew": 3,
+    "gold": 30000,
+    "wood": 10000,
+    "stone": 0,
+    "ore": 5000,
+    "foundryLevel": 7
+   },
+   "trebuchets": {
+    "power": 400,
+    "health": 1000,
+    "crew": 5,
+    "gold": 120000,
+    "wood": 20000,
+    "stone": 0,
+    "ore": 10000,
+    "foundryLevel": 9
+   },
+   "siege_towers": {
+    "power": 0,
+    "health": 1500,
+    "crew": 4,
+    "gold": 100000,
+    "wood": 30000,
+    "stone": 0,
+    "ore": 8000,
+    "foundryLevel": 7
+   }
+  },
+  "SIEGE_REPAIR_COST_FACTOR": 0.3333333333333333,
+  "SIEGE_SALVAGE_VALUE": 0.5,
+  "SIEGE_STOCK_RATIO": 2,
+  "SORTIE": {
+   "TRIGGER_RATIO": 1.5,
+   "MIN_STAMINA": 70,
+   "MIN_SCREEN": 0.7,
+   "SURPRISE": 1,
+   "ENGINE_WRECK": 10,
+   "ENGINE_SHARE": 0.5,
+   "ARCHER_STEP": 0.5
+  },
+  "SPYING": {
+   "TURNS_PER_LEVEL": 0.5,
+   "WASTED": {
+    "TURNS": 10,
+    "SHARE": 0.5
+   },
+   "PATIENCE": {
+    "POWER": 0.5,
+    "DEATHS": 0.5,
+    "MAX_MULTIPLE": 3
+   },
+   "TRADECRAFT_PER_LEVEL": 0.2,
+   "DEATHS": {
+    "PER_LEVEL": 0.02,
+    "SHORTFALL": 0.8,
+    "REFUSE_ABOVE": 0.5,
+    "HIRED_SHARE": 0.9,
+    "WAR": 1.5
+   },
+   "WATCH": {
+    "SCOUTS_MAX": 1.75,
+    "SCOUTS_HALF": 200,
+    "FOCUS": 2,
+    "OFF_FOCUS": 0.8,
+    "HUNT": 2,
+    "PER_LODGE_LEVEL": 0.025,
+    "PER_RESEARCH_LEVEL": 0.05,
+    "MAX": 5
+   },
+   "LINE_START": 0.5,
+   "WORK": {
+    "torch_stores": {
+     "floor": 1250,
+     "steep": 62.5
+    },
+    "steal_resources": {
+     "floor": 750,
+     "steep": 37.5
+    },
+    "steal_gold": {
+     "floor": 2500,
+     "steep": 125
+    },
+    "sabotage_walls": {
+     "top": 500
+    },
+    "sabotage_siege": {
+     "top": 100
+    },
+    "sabotage_battlements": {
+     "top": 80
+    },
+    "incite_unrest": {
+     "top": 1
+    },
+    "sow_doubt": {
+     "top": 1
+    },
+    "assassinate_scouts": {
+     "spiesEach": 3
+    },
+    "steal_research": {
+     "top": 0.05
+    }
+   },
+   "BANKED_SPIES": 3,
+   "WALL_FLOOR": 0.5,
+   "WAR_DAMAGE": 2,
+   "LINGER_HOURS_MAX": 24,
+   "ASSASSINATE_MAX": 0.5,
+   "STOLEN_RESEARCH_MAX": 0.1
+  },
+  "SPY_TURNS": {
+   "PER_GAME_TURN": 1,
+   "START": 100,
+   "CAP": 200
+  },
+  "STAMINA": {
+   "MAX": 100,
+   "PASSIVE_RECOVERY_PER_TURN": 1,
+   "PASSIVE_FOOD_PER_TROOP": 0.02,
+   "REST_FOOD_PER_POINT_PER_TROOP": 10,
+   "DRAIN_RATE": {
+    "archer": 1.8,
+    "cavalry": 2.4,
+    "footman": 3
+   },
+   "MOD_BASE": 0,
+   "MOD_PER_POINT": 0.01,
+   "MERCY_FLOOR": 40,
+   "MERCY_FLOOR_WAR": 30,
+   "ART_WORN_BELOW": 70,
+   "ART_SPENT_BELOW": 25
+  },
+  "START": {
+   "GOLD": 5000,
+   "RESOURCES_EACH": 2000,
+   "IDLE_PEASANTS": 80,
+   "LIGHT_FOOTMEN": 20,
+   "STAMINA": 100,
+   "BUILDINGS": {
+    "hearthstead": 15,
+    "muster_hall": 2,
+    "counting_house": 1,
+    "granary": 1,
+    "timberyard": 1,
+    "masons_yard": 1,
+    "ironhold": 1
+   }
+  },
+  "STEWARD_QUEUE_CAP": 10,
+  "STORAGE_COST": {
+   "BASE": {
+    "gold": 1000,
+    "wood": 400,
+    "stone": 400,
+    "ore": 100
+   },
+   "RATE": 2.4,
+   "MAX_LEVEL": 12
+  },
+  "STORAGE_COST_CURVE": {
+   "kind": "expr",
+   "formula": "2.4 ^ (x - 1)"
+  },
+  "STORAGE_SHELTER_CURVE": {
+   "kind": "expr",
+   "formula": "20000 * 1.9 ^ (x - 1)"
+  },
+  "STRENGTH_BANDS": {
+   "WEAK": 0.05,
+   "MODERATE": 0.15,
+   "STRONG": 0.3,
+   "HEAVY": 0.5
+  },
+  "TIERED_BAND_INDEX": {
+   "1": 0,
+   "2": 1,
+   "3": 3
+  },
+  "TIER_COST_MULT": {
+   "light": 1,
+   "medium": 2,
+   "heavy": 4
+  },
+  "TOWN_AIMS": {
+   "random": {
+    "name": "Random",
+    "does": "Wherever the stones fall. Storehouses draw about 52% of them."
+   },
+   "stores": {
+    "name": "Storehouses",
+    "does": "Crack the stores open, so more spills out for a castle attack to carry off."
+   },
+   "producers": {
+    "name": "Producers",
+    "does": "Break the farms, mills, quarries and mines, so the town makes less."
+   }
+  },
+  "TRAINER_COST_MULT": {
+   "1": {
+    "res": 100,
+    "gold": 200
+   },
+   "2": {
+    "res": 240,
+    "gold": 750
+   },
+   "3": {
+    "res": 300,
+    "gold": 900
+   }
+  },
+  "TRAINER_LEVEL_FOR_TIER": {
+   "light": 1,
+   "medium": 2,
+   "heavy": 3
+  },
+  "TRAINING_COSTS": {
+   "footman": {
+    "gold": 100,
+    "wood": 20,
+    "stone": 0,
+    "ore": 90
+   },
+   "archer": {
+    "gold": 150,
+    "wood": 50,
+    "stone": 0,
+    "ore": 55
+   },
+   "cavalry": {
+    "gold": 240,
+    "wood": 30,
+    "stone": 0,
+    "ore": 100
+   },
+   "siegeEngineer": {
+    "gold": 7000,
+    "wood": 0,
+    "stone": 0,
+    "ore": 0
+   },
+   "spy": {
+    "gold": 5000,
+    "wood": 0,
+    "stone": 0,
+    "ore": 0
+   },
+   "scout": {
+    "gold": 3000,
+    "wood": 0,
+    "stone": 0,
+    "ore": 0
+   }
+  },
+  "TRAINING_COST_BY_TIER": {
+   "archer": {
+    "medium": {
+     "wood": 110
+    },
+    "heavy": {
+     "wood": 250
+    }
+   },
+   "cavalry": {
+    "medium": {
+     "gold": 440,
+     "wood": 50
+    },
+    "heavy": {
+     "gold": 840,
+     "wood": 100,
+     "ore": 350
+    }
+   }
+  },
+  "TREBUCHET_ORDER": [
+   "counter_engine",
+   "springalds",
+   "hoardings",
+   "wall"
+  ],
+  "TREBUCHET_TARGETS": {
+   "counter_engine": {
+    "name": "Tower Catapults",
+    "does": "Wreck the engines that break yours."
+   },
+   "springalds": {
+    "name": "Springalds",
+    "does": "Wreck the bolt-throwers that kill your troops."
+   },
+   "hoardings": {
+    "name": "Hoardings",
+    "does": "Tear down the timber that shelters their garrison."
+   },
+   "wall": {
+    "name": "The wall",
+    "does": "Bring down the stone their garrison fights behind."
+   }
+  },
+  "TROOPS_PER_MUSTER_HALL": 10,
+  "TROOP_COST_FLOOR": 0.01,
+  "TRUCE": {
+   "HARD_HOURS": 24,
+   "TOTAL_HOURS": 72,
+   "QUEUE_HOURS": 72,
+   "AFTER_BREAK_DAYS": 7
+  },
+  "TRUST": {
+   "CLAN_POINTS_PER_BREAK": 1,
+   "MEMBER_POINTS_PER_BREAK": 2,
+   "TAX_PER_POINT": 0.01,
+   "TAX_CAP": 0.3
+  },
+  "UNIT_STATS": {
+   "footman": {
+    "light": {
+     "power": 13,
+     "health": 25
+    },
+    "medium": {
+     "power": 20,
+     "health": 40
+    },
+    "heavy": {
+     "power": 30,
+     "health": 65
+    }
+   },
+   "archer": {
+    "light": {
+     "power": 20,
+     "health": 16
+    },
+    "medium": {
+     "power": 30,
+     "health": 30
+    },
+    "heavy": {
+     "power": 55,
+     "health": 40
+    }
+   },
+   "cavalry": {
+    "light": {
+     "power": 18,
+     "health": 25
+    },
+    "medium": {
+     "power": 28,
+     "health": 40
+    },
+    "heavy": {
+     "power": 50,
+     "health": 65
+    }
+   }
+  },
+  "UNREST": {
+   "TAX_PENALTY": 0.25,
+   "PRODUCTION_PENALTY": 0.25
+  },
+  "VACATION_DAYS_PER_ERA": 20,
+  "VACATION_PRODUCTION_FACTOR": 0.2,
+  "VACATION_REATTACK_COOLDOWN_HOURS": 18,
+  "VACATION_RESEARCH_FACTOR": 0.3,
+  "VACATION_RETURN_SHIELD_HOURS": 1,
+  "VACATION_RETURN_SHIELD_MIN_HOURS": 6,
+  "VACATION_TAX_FACTOR": 0.5,
+  "WALLS_BANDS": [
+   [
+    0.5,
+    0.5,
+    0
+   ],
+   [
+    0.3,
+    0.7,
+    0
+   ],
+   [
+    0.25,
+    0.625,
+    0.125
+   ],
+   [
+    0.25,
+    0.625,
+    0.125
+   ]
+  ],
+  "WALLS_COST": {
+   "BASE_GOODS": 4000,
+   "GOLD_SHARE": 1.25,
+   "RATE": 2.8
+  },
+  "WALLS_COST_CURVE": {
+   "kind": "expr",
+   "formula": "2.8 ^ (x - 1)"
+  },
+  "WALLS_SCORE_CURVE": {
+   "kind": "polynomial",
+   "coefficients": [
+    0,
+    0,
+    100
+   ]
+  },
+  "WALL_BREACH_PIVOT": 0.5,
+  "WALL_EDGE": {
+   "BASE": 0.5,
+   "TROOPS_PER_GRAPPLE": 10,
+   "TROOPS_PER_LADDER": 30,
+   "TROOPS_PER_TOWER": 100
+  },
+  "WALL_HP_CURVE": {
+   "kind": "polynomial",
+   "coefficients": [
+    0,
+    0,
+    30000
+   ]
+  },
+  "WALL_REPAIR_COST_FACTOR": 0.5,
+  "WALL_STORES": {
+   "POTS_PER_ENGINE": 10,
+   "FIRE_POTS_PER_WALL_LEVEL": 200,
+   "ROCKS_PER_WALL_LEVEL": 200,
+   "BOILING_OIL_PER_WALL_LEVEL": 3,
+   "HOARDINGS_PER_WALL_LEVEL": 10,
+   "FORK_POLES_PER_WALL_LEVEL": 2
+  },
+  "WAR": {
+   "DAMAGE_BONUS": 1,
+   "NET_REGULAR_KILLS_TO_WIN": 2000,
+   "XP_TRANSFER": 0.05,
+   "TRIBUTE_RATE": 0.2,
+   "LOSER_LOOKBACK_HOURS": 24,
+   "HISTORY_KEPT": 10,
+   "NO_REDECLARE_HOURS": 48,
+   "STALE_HOURS": 72,
+   "TRIBUTE_TURNS": 144
+  },
+  "WARWORKS_BONUS_PER_LEVEL": 0.05,
+  "WARWORKS_COST": {
+   "BASE": {
+    "gold": 20000,
+    "wood": 2000,
+    "stone": 2000,
+    "ore": 6000
+   },
+   "RATE": 1.7
+  },
+  "WARWORKS_COST_CURVE": {
+   "kind": "expr",
+   "formula": "1.7 ^ (x - 1)"
+  },
+  "WAR_FOUNDRY_LADDER": [
+   {
+    "level": 1,
+    "side": "offense",
+    "name": "Ropes & Grapples",
+    "gearKey": "ropes"
+   },
+   {
+    "level": 1,
+    "side": "defense",
+    "name": "Rocks",
+    "counters": "ropes"
+   },
+   {
+    "level": 2,
+    "side": "defense",
+    "name": "Fork Poles",
+    "counters": "ladders"
+   },
+   {
+    "level": 3,
+    "side": "offense",
+    "name": "Ladders",
+    "gearKey": "ladders"
+   },
+   {
+    "level": 3,
+    "side": "defense",
+    "name": "Boiling Oil",
+    "counters": "rams"
+   },
+   {
+    "level": 4,
+    "side": "defense",
+    "name": "Hoardings",
+    "counters": "ballistae"
+   },
+   {
+    "level": 5,
+    "side": "offense",
+    "name": "Battering Ram",
+    "gearKey": "rams"
+   },
+   {
+    "level": 6,
+    "side": "defense",
+    "name": "Fire Pots",
+    "counters": "siege_towers"
+   },
+   {
+    "level": 7,
+    "side": "offense",
+    "name": "Ballista",
+    "gearKey": "ballistae"
+   },
+   {
+    "level": 7,
+    "side": "offense",
+    "name": "Siege Tower",
+    "gearKey": "siege_towers"
+   },
+   {
+    "level": 8,
+    "side": "defense",
+    "name": "Springalds"
+   },
+   {
+    "level": 9,
+    "side": "offense",
+    "name": "Trebuchet",
+    "gearKey": "trebuchets"
+   },
+   {
+    "level": 10,
+    "side": "defense",
+    "name": "Tower Catapults",
+    "counters": "trebuchets"
+   }
+  ],
+  "WITHDRAW_MULTIPLE": 3,
+  "WONDER_CLOCK_MIN_HEALTH": 0.7,
+  "WONDER_DISCOUNT_PER_LEVEL": 0.1,
+  "WONDER_REQUIRES_STORAGE": {
+   "1": 4,
+   "2": 7,
+   "3": 10
+  },
+  "WONDER_RESEARCH_DISCOUNT_PER_LEVEL": 0.02,
+  "WORKER_FOOD_PER_TURN": 5,
+  "WORKER_OUTPUT_CURVE": {
+   "kind": "linear",
+   "base": 0,
+   "perX": 10
+  },
+  "WORK_QUEUE_CAP": 3,
+  "YIELD": {
+   "WORTH_ADVANTAGE": 1.4,
+   "WALL_SHARE": 0.5
+  },
+  "RETIRED_RULE": 7
+ }
+}

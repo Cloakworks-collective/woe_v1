@@ -17,6 +17,7 @@
 import {
   ACTION_TURNS,
   RESEARCH_DOUBT,
+  UNREST,
   SPY_TURNS,
   FOOD_UPKEEP_PER_PERSON,
   WORKER_FOOD_PER_TURN,
@@ -35,7 +36,7 @@ import {
   TICKS_PER_HOUR,
   researchCost,
   SCHOLARSHIP,
-  EFFECT_PER_LEVEL,
+  researchEffect,
   MAX_FIELD_LEVEL,
 } from "../constants";
 import { returnFromVacation } from "./vacation";
@@ -58,7 +59,9 @@ import {
   type WorkerRole,
 } from "./types";
 
-const PRODUCTION: {
+/** The four production lines: who works where, what it yields, and the
+ *  research that quickens it. The tick and every projection read this one. */
+export const PRODUCTION: {
   role: WorkerRole;
   building: BuildingId;
   resource: Resource;
@@ -82,7 +85,7 @@ const PRODUCTION: {
  * (who pay for high taxes with lost output, see productionPerWorker).
  */
 export function taxIncomePerTurn(p: Player): number {
-  const statecraft = 1 + researchLevel(p, "statecraft") * EFFECT_PER_LEVEL;
+  const statecraft = 1 + researchLevel(p, "statecraft") * researchEffect("statecraft");
   let income = civilians(p) * GOLD_PER_CIVILIAN_AT_FULL_TAX * p.taxRate * statecraft;
   if (p.onVacation) income *= VACATION_TAX_FACTOR;
   return Math.floor(income); // gold is whole — see ROUNDING at the top of this file
@@ -154,8 +157,12 @@ export function processTurnTick(input: Player, opts: TickOptions = {}): EngineRe
   // whether or not this one player was cloned, and no save happens on a throw.
   const p = opts.unsafeInPlace ? input : structuredClone(input);
   const events: EngineResult["events"] = [];
-  // Incite Unrest (espionage.md): tax and production −25% while it lasts.
-  const unrestMult = unrestActive(p, currentTick) ? 0.75 : 1;
+  // Incite Unrest (espionage.md): tax and production are cut while it lasts,
+  // each by its own figure in UNREST. Research is the Collegium's production,
+  // so it takes the production cut.
+  const unrest = unrestActive(p, currentTick);
+  const unrestTaxMult = unrest ? 1 - UNREST.TAX_PENALTY : 1;
+  const unrestMult = unrest ? 1 - UNREST.PRODUCTION_PENALTY : 1;
   // Vacation: the town goes dormant, but not evenly. The yards go quiet (−80%)
   // while the Collegium reads on (−70%), because study is the one thing a ruler
   // can meaningfully leave running while they are away. Tax is scaled inside
@@ -210,7 +217,7 @@ export function processTurnTick(input: Player, opts: TickOptions = {}): EngineRe
     // their number to the regulars of the same arm and pays them off the moment
     // those regulars die (see settleMercenaries). They cost gold to GET, not to
     // KEEP, and losing your own soldiers is still what loses them.
-    p.gold += Math.floor(taxIncomePerTurn(p) * unrestMult);
+    p.gold += Math.floor(taxIncomePerTurn(p) * unrestTaxMult);
 
     // 3. Production. Workers are UNCAPPED — the building level lifts each
     //    worker's output (5/turn at L1 → 50 at L10; economy.md).
@@ -220,7 +227,7 @@ export function processTurnTick(input: Player, opts: TickOptions = {}): EngineRe
       if (n === 0) continue;
       const per = productionPerWorker(p, building, hallPenaltyFactor) * unrestMult * vacationMult;
       if (per === 0) continue; // no building, no output
-      const fieldMult = 1 + researchLevel(p, field) * EFFECT_PER_LEVEL;
+      const fieldMult = 1 + researchLevel(p, field) * researchEffect(field);
       // A bombarded production building yields proportionally less. Floored:
       // the harvest is whole sacks, and a partial one is not a sack.
       p.resources[resource] += Math.floor(

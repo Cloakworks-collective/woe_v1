@@ -240,7 +240,7 @@ export function settleVictory(world: World, winner: Clan, loser: Clan, end: WarE
   noteWarResult(winner, { ...result, clanId: loser.id, clanName: loser.name, won: true, kills: end.kills, losses: end.losses });
   noteWarResult(loser, { ...result, clanId: winner.id, clanName: winner.name, won: false, kills: end.losses, losses: end.kills });
 
-  const hours = WAR.TRIBUTE_TURNS / TICKS_PER_HOUR;
+  const hours = WAR.TRIBUTE_HOURS;
   const share = Math.round(WAR.TRIBUTE_RATE * 100);
   const tally = `${whole(end.kills)} regulars killed to ${whole(end.losses)}`;
   tellClans(

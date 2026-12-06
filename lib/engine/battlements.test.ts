@@ -48,7 +48,7 @@ import { emptySiegeCounters, emptySiegeGear, fullCounterIntegrity, fullGearInteg
  * direct a siege on both sides.
  */
 function empire(id: string, mods: (p: Player) => void = () => {}): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = { ...p.buildings, muster_hall: 9000, hearthstead: 7000, war_foundry: 10 };
   p.army.footmen = { light: 0, medium: 0, heavy: 0 };
   p.army.stamina = 100;

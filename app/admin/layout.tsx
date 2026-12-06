@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 // globals.css) rather than the game's carpentry: dense tables, real inputs,
 // and rooms you can reach in one click. Same palette, none of the woodwork.
 const ROOMS: { href: string; label: string; hint: string }[] = [
-  { href: "/admin", label: "Overview", hint: "Vitals, the world clock, dev tools" },
+  { href: "/admin", label: "Overview", hint: "Vitals, the world clock, maintenance" },
+  { href: "/admin/ages", label: "Ages", hint: "Open, change, end and delete ages; each age's rules" },
   { href: "/admin/empires", label: "Empires", hint: "The ledger: ban, grant, enter as" },
   { href: "/admin/bots", label: "AI rulers", hint: "Each bot's character, kind and last session" },
   { href: "/admin/heartbeat", label: "Heartbeat", hint: "Tick history and health" },

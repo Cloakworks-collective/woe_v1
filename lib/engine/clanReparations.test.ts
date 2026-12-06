@@ -114,11 +114,11 @@ describe("paying", () => {
 
     expect(reparationsOwedBy(clans, "l", 1100).map((x) => x.to.id)).toEqual(["w1", "w2"]);
     expect(reparationsPaidBy(clans, "ll", 1100)).toHaveLength(2);
-    expect(reparationsEndAt(clans, "l", 1100)).toBe(1050 + WAR.TRIBUTE_TURNS);
+    expect(reparationsEndAt(clans, "l", 1100)).toBe(1050 + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR);
     // The first is over; the second still holds the gate shut.
-    expect(liveReparations(one, 1000 + WAR.TRIBUTE_TURNS)).toEqual([]);
-    expect(reparationsEndAt(clans, "l", 1000 + WAR.TRIBUTE_TURNS)).toBe(1050 + WAR.TRIBUTE_TURNS);
-    expect(reparationsEndAt(clans, "l", 1050 + WAR.TRIBUTE_TURNS)).toBeUndefined();
+    expect(liveReparations(one, 1000 + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR)).toEqual([]);
+    expect(reparationsEndAt(clans, "l", 1000 + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR)).toBe(1050 + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR);
+    expect(reparationsEndAt(clans, "l", 1050 + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR)).toBeUndefined();
     expect(reparationsPaidBy(clans, "nobody", 1100)).toEqual([]);
   });
 });

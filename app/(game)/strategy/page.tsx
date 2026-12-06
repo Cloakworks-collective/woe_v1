@@ -8,7 +8,7 @@ import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { StandingOrder } from "@/components/StandingOrder";
-import { MERCENARIES, SALLY_ORDERS, SCOUT_ORDERS, SORTIE } from "@/lib/constants";
+import { MERCENARIES, SALLY_ORDERS, SCOUT_ORDERS, SORTIE, SPYING } from "@/lib/constants";
 import { troopTotal } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 
@@ -169,7 +169,7 @@ export default async function StrategyPage({
                 <>
                   Your {fmt(p.army.scouts + p.army.mercenaries.scouts)} scouts are always on watch:
                   they make enemy spies need larger parties and lose more people. A focus counts them
-                  twice against the missions it names and a fifth less against the rest. An enemy who
+                  {SPYING.WATCH.FOCUS}× against the missions it names and {Math.round((1 - SPYING.WATCH.OFF_FOCUS) * 100)}% less against the rest. An enemy who
                   scouts your standing orders will see this one.{" "}
                   <Link href="/guide#shadows">How the watch works</Link>
                 </>

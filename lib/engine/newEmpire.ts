@@ -2,7 +2,7 @@
 // lib/constants/balance.ts (THE tuning file).
 
 import { ACTION_TURNS, DEFAULT_TAX_RATE, NEWCOMER_SHIELD_HOURS, SPY_TURNS, TICKS_PER_HOUR } from "../constants";
-import { START } from "../constants/balance";
+import { HOUSING_PER_HEARTHSTEAD, LATE_START, START, TROOPS_PER_MUSTER_HALL } from "../constants/balance";
 import type { Race } from "../constants/races";
 import { emptyMercForce, emptySiegeCounters, emptySiegeGear, fullCounterIntegrity, fullGearIntegrity, type Player } from "./types";
 
@@ -11,14 +11,12 @@ export function newEmpire(opts: {
   name: string;
   race: Race;
   joinedAtTick?: number;
-  isBot?: boolean;
 }): Player {
   const joinedAtTick = opts.joinedAtTick ?? 0;
   return {
     id: opts.id,
     name: opts.name,
     race: opts.race,
-    isBot: opts.isBot,
     clanDepartures: 0,
 
     idlePeasants: START.IDLE_PEASANTS,
@@ -79,4 +77,44 @@ export function newEmpire(opts: {
     battlesWon: 0,
     battlesLost: 0,
   };
+}
+
+/** Whole days between the age opening and this founding, capped where the
+ *  head start stops growing. */
+export function daysLate(foundedAtTick: number, ageStartedAtTick: number, turnsPerDay: number): number {
+  const days = Math.floor((foundedAtTick - ageStartedAtTick) / turnsPerDay);
+  return Math.max(0, Math.min(LATE_START.MAX_DAYS, days));
+}
+
+/**
+ * The late joiner's head start (spec/ages.md §13): a SHARE of what a steady
+ * player builds per day late, as people and an endowment of gold and goods.
+ *
+ * The people come in the starting empire's own proportions — a fifth of them
+ * light footmen, so the garrison stays above the scatter line — and with the
+ * Hearthsteads and Muster Halls to house them at the start's own spare room.
+ * The gold and goods go into `endowment`, which only the realm's own works can
+ * draw on. Nothing else: no buildings beyond housing, no research, no veterans.
+ * A no-op when SHARE is 0 or the ruler is on time.
+ */
+export function grantLateStart(p: Player, days: number): Player {
+  const share = LATE_START.SHARE;
+  if (share <= 0 || days <= 0) return p;
+  const people = Math.round(share * days * LATE_START.PEOPLE_PER_DAY);
+  const troopShare = START.LIGHT_FOOTMEN / (START.LIGHT_FOOTMEN + START.IDLE_PEASANTS);
+  const troops = Math.round(people * troopShare);
+  p.idlePeasants += people - troops;
+  p.army.footmen.light += troops;
+
+  // Housing at the start's own ratio of beds to people.
+  const bedsPerPeasant = ((START.BUILDINGS.hearthstead ?? 0) * HOUSING_PER_HEARTHSTEAD) / Math.max(1, START.IDLE_PEASANTS);
+  const hearths = Math.ceil((p.idlePeasants * bedsPerPeasant) / HOUSING_PER_HEARTHSTEAD);
+  p.buildings.hearthstead = Math.max(p.buildings.hearthstead ?? 0, hearths);
+  const halls = Math.ceil(p.army.footmen.light / TROOPS_PER_MUSTER_HALL);
+  p.buildings.muster_hall = Math.max(p.buildings.muster_hall ?? 0, halls);
+
+  const gold = Math.round(share * days * LATE_START.GOLD_PER_DAY);
+  const each = Math.round(share * days * LATE_START.RESOURCES_PER_DAY);
+  p.endowment = { gold, resources: { food: each, wood: each, stone: each, ore: each } };
+  return p;
 }

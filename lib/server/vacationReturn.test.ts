@@ -66,7 +66,7 @@ describe("cmd:vacation — the coming-home shield", () => {
     w.players.B = newEmpire({ id: "B", name: "Beta", race: "human" });
     w.players.B.shieldUntilTick = 0;
     w.players.B.onVacation = true;
-    w.meta.eraStartedAtTick = -100_000; // the era peace is not what we are testing
+    w.meta.eraStartedAtTick = -100_000; // an age long open
 
     for (const op of ["map_siege", "torch_stores"]) {
       const r = applyOneCommand(w, "A", "covert", { targetId: "B", op, agents: 5, turns: 20 }).result;

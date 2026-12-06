@@ -43,7 +43,6 @@ import {
   gold,
   goldReserve,
   inClan,
-  inPeace,
   isAlly,
   isClanmate,
   isEnemy,
@@ -58,6 +57,7 @@ import { canPay } from "./economy";
 import { garrisonShort } from "./housekeeping";
 import { did, int, NO, play, text } from "./kit";
 import { holdingShield } from "./setup";
+import { onRulesChange, rebuiltOnRules } from "../../lib/constants/rules";
 
 // ── Thresholds (placeholders for the owner to tune) ─────────────────────────
 
@@ -92,7 +92,10 @@ const ASSUMED_SCOUTS_ON_WATCH = 25;
 /** Extra scouts sent over the estimate, for the Lodge, research and Beacon the bot cannot see. */
 const WATCH_MARGIN = 1.25;
 /** Spies get this multiple of their minimum turns. At the game's maximum (triple) nobody is caught. */
-export const SPY_TURN_MULTIPLE = SPYING.PATIENCE.MAX_MULTIPLE;
+export let SPY_TURN_MULTIPLE = SPYING.PATIENCE.MAX_MULTIPLE;
+onRulesChange(() => {
+  SPY_TURN_MULTIPLE = SPYING.PATIENCE.MAX_MULTIPLE;
+});
 /** Spy turns a spy mission leaves in the pool, so a scout can still ride before a strike. */
 const SPY_TURN_RESERVE = 20;
 /** The same wrecking mission is not repeated on one target inside this many ticks (6 hours). */
@@ -122,7 +125,6 @@ export function outOfReach(ctx: Ctx, targetId: string, how: "army" | "spy" | "sc
   if (row.you) return "that is the bot itself";
   if (isClanmate(ctx.b, targetId)) return "a clanmate";
   if (swornTogether(ctx.b, targetId)) return "sworn to the same banner";
-  if (inPeace(ctx.b)) return "the era peace holds";
   if (row.shielded) return "under a shield";
   if (row.onVacation) return "away from the world";
   if (how !== "scout") {
@@ -751,14 +753,14 @@ function recruitsWanted(ctx: Ctx, arm: "scout" | "spy"): number {
   return Math.max(0, Math.min(short, spare, CORPS_BATCH));
 }
 
-const CORPS_PRICE = { scout: TRAINING_COSTS.scout.gold, spy: TRAINING_COSTS.spy.gold } as const;
+const CORPS_PRICE = rebuiltOnRules(() => ({ scout: TRAINING_COSTS.scout.gold, spy: TRAINING_COSTS.spy.gold } as const));
 
 // ── The playbooks ───────────────────────────────────────────────────────────
 
 export const intel: Playbook[] = [
   play(32, {
     want: (ctx) => {
-      if (inPeace(ctx.b) || (holdingShield(ctx) && !atWar(ctx.b))) return 0;
+      if (holdingShield(ctx) && !atWar(ctx.b)) return 0;
       const saved = ctx.db.get<{ tick: number } | null>(ctx.bot.botId, "shortlist", null);
       if (saved && tick(ctx.b) - saved.tick < SHORTLIST_STALE_TICKS) return 0;
       return shortlist(ctx, 1).length ? 32 : 0;

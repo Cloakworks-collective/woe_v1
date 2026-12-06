@@ -3,7 +3,6 @@ import { Art } from "@/components/Art";
 import { Panel } from "@/components/Panel";
 import {
   BLACK_MARKET,
-  ERA_PEACE_DAYS,
   HOLD_CLOCKS,
   MARKET_FEE,
   MARKET_PRICE_MAX,
@@ -32,6 +31,7 @@ import {
   WONDER_DISCOUNT_PER_LEVEL,
   WONDER_MAX_LEVEL,
   WONDER_REQUIRES_STORAGE,
+  wonderStorageNeed,
   WONDER_RESEARCH_DISCOUNT_PER_LEVEL,
   beaconGraceHours,
   clanStorageHolds,
@@ -40,6 +40,7 @@ import {
   withdrawTaxAtWonder,
   GOLD_PER_CIVILIAN_AT_FULL_TAX,
   REVENGE_WINDOW_HOURS,
+  ACTION_TURNS,
   CASUALTY_SPLIT,
   HEARTHSWORN,
   LINE_HOLD,
@@ -83,6 +84,31 @@ import {
   caravanDeliveryTurnsAt,
   goldShelterAtLevel,
   storageShelterAtLevel,
+  maxLevel,
+  BUILDING_INTEGRITY_FLOOR,
+  CHURN,
+  CLAN_REPAIR_COST_FACTOR,
+  COUNTER_DUEL,
+  DEFAULT_TAX_RATE,
+  FOOD_UPKEEP_PER_PERSON,
+  HOARDING,
+  LUCK_SWING,
+  MARKET_RECALL_LOSS,
+  MAX_BUILDING_LEVEL,
+  MERCHANTS_CHARTER,
+  NEWCOMER_SHIELD_HOURS,
+  PARAPET,
+  RESEARCH_SWITCH_LOSS,
+  SIEGE_FIRE,
+  TRAINER_LEVEL_FOR_TIER,
+  TURN_MINUTES,
+  UNIT_STATS,
+  VACATION_PRODUCTION_FACTOR,
+  VACATION_RESEARCH_FACTOR,
+  VACATION_RETURN_SHIELD_MIN_TICKS,
+  VACATION_RETURN_SHIELD_TICKS,
+  VACATION_TAX_FACTOR,
+  WALL_STORES,
 } from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
 import { AGENTS_PER_HUMAN_CLAN, LETTERS_TO_AGENT_PER_DAY } from "@/lib/server/agentRules";
@@ -103,7 +129,7 @@ const SHADOW_FIELDS = RESEARCH_FIELDS.filter((f) => !f.ranked);
 
 // The guard line, as a whole percent: below this share of troops to civilians
 // the peasants scatter at dawn, and a discharge may not take you under it.
-const GUARD_PCT = Math.round(SCATTERING.TROOP_RATIO * 100);
+const GUARD_PCT = () => Math.round(SCATTERING.TROOP_RATIO * 100);
 
 
 /** Scouts a realm of `people` needs at a given watch, with no Lodge of your
@@ -114,12 +140,58 @@ const scoutsFor = (people: number, watch = 1) =>
     Math.max(SCOUTING.SCOUTS_AT_LEAST, (SCOUTING.SCOUTS_AT_MOST * people) / (people + SCOUTING.POP_HALF)) * watch - 1e-9,
   );
 const WATCH_FULL =
-  1 +
+  () => 1 +
   SCOUTING.WATCH.SCOUTS_MAX +
   SCOUTING.LODGE_LEVELS_COUNTED * SCOUTING.WATCH.PER_LODGE_LEVEL +
   MAX_FIELD_LEVEL * SCOUTING.WATCH.PER_RESEARCH_LEVEL;
 const HARDEST = Math.max(...SCOUT_OPS.map((o) => o.level));
 const pc = (x: number) => `${Math.round(x * 1000) / 10}%`;
+/** A multiple, as the manual writes one: ×2, ×1.9. */
+const times = (x: number) => `×${Math.round(x * 100) / 100}`;
+/** "4, 7 and 10". */
+const listed = (xs: readonly (string | number)[]) =>
+  xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
+// Everything below is DERIVED from the balance files, so that a figure the
+// manual quotes moves when the constant behind it does.
+
+/** Action turns banked in a day. */
+const ACTION_TURNS_PER_DAY = () => TURNS_PER_DAY * ACTION_TURNS.PER_GAME_TURN;
+
+/** The garrison's share of settlers: the most it can add, and the ladder up to
+ *  it ("+4 at 20% troops-to-civilians, +8 at 25%, +10 at 30%"). */
+const SAFETY_MAX = () => POP_GROWTH.SAFETY_TIERS.reduce((sum, t) => sum + t.add, 0);
+const SAFETY_STEPS = () => POP_GROWTH.SAFETY_TIERS.map((t, i) => {
+  const upTo = POP_GROWTH.SAFETY_TIERS.slice(0, i + 1).reduce((sum, x) => sum + x.add, 0);
+  return `+${upTo} at ${pc(t.ratio)}${i === 0 ? " troops-to-civilians" : ""}`;
+}).join(", ");
+
+/** What Tradecraft is worth at mastery: the factor on a spy's work, and the
+ *  divisor on the share caught. */
+const TRADECRAFT_FULL = () => 1 + SPYING.TRADECRAFT_PER_LEVEL * MAX_FIELD_LEVEL;
+
+/** Patience at its ceiling (spyPatience): the power factor, and the share of
+ *  the caught it spares. */
+const PATIENCE_FULL_POWER = () => 1 + SPYING.PATIENCE.POWER * (SPYING.PATIENCE.MAX_MULTIPLE - 1);
+const PATIENCE_FULL_SPARED = () => SPYING.PATIENCE.DEATHS * (SPYING.PATIENCE.MAX_MULTIPLE - 1);
+
+// The experience matchup ladder, read off EXPERIENCE.MATCHUP: the flat band an
+// even fight sits in, what punching up pays from and to, and the size at or
+// under which the multiplier stops being positive.
+const XP_EVEN_ROWS = () => EXPERIENCE.MATCHUP.filter((m) => m.mult === 1);
+const XP_EVEN_TOP = () => Math.max(...XP_EVEN_ROWS().map((m) => m.ratio));
+const XP_EVEN_BAND = () => XP_EVEN_TOP() - 1;
+const XP_UP_FROM = () => EXPERIENCE.MATCHUP.find((m) => m.ratio > XP_EVEN_TOP())?.mult ?? 1;
+const XP_UP_TO = () => EXPERIENCE.MATCHUP[EXPERIENCE.MATCHUP.length - 1].mult;
+const XP_BULLY_RATIO = () => Math.max(...EXPERIENCE.MATCHUP.filter((m) => m.mult <= 0).map((m) => m.ratio));
+
+/** A heavy against a light of the same arm, power and health averaged over the
+ *  three arms. */
+const HEAVY_VS_LIGHT = () => {
+  const arms = Object.values(UNIT_STATS);
+  const sum = arms.reduce((n, a) => n + a.heavy.power / a.light.power + a.heavy.health / a.light.health, 0);
+  return Math.round((sum / (arms.length * 2)) * 10) / 10;
+};
 
 /** What one spy does on a mission, as the guide's table words it. `learned`
  *  is the Tradecraft factor: 1 with none, 2 at level 5. */
@@ -274,7 +346,7 @@ export default function GuidePage() {
         <h4>What the ranking score measures — the visible empire</h4>
         <p>
           Your score is what a besieger outside your gate could see. <b>It counts:</b> civilian
-          population, regular troops (by tier, and scaled by your race), <b>sellswords</b> at half
+          population, regular troops (by tier, and scaled by your race), <b>sellswords</b> at {pc(SCORE.MERC_POWER_FACTOR)} of
           that, spies and scouts, engineers, your <b>manned Tower Catapults and Springalds</b>, the Hoardings
           your wall has room for, wall level scaled by integrity, army veterancy, and the{" "}
           <b>{RANKED_FIELDS.length} ranked research fields</b> of {FIELD_COUNT}.
@@ -293,16 +365,16 @@ export default function GuidePage() {
 
       <Guide id="grow" title="🌱 How to Grow — economy, population, research" illo="workers/farmers">
         <p>
-          One turn is <b>10 minutes</b>; a full day is <b>{TURNS_PER_DAY} turns</b>. Everything below
+          One turn is <b>{TURN_MINUTES} minutes</b>; a full day is <b>{TURNS_PER_DAY} turns</b>. Everything below
           runs every turn while you&apos;re offline.
         </p>
         <h4>Peasants → workers or soldiers</h4>
         <p>
-          New settlers arrive every dawn — <b>10/day up to 100/day</b>, and the four things that
-          decide it are all yours to change: a flat <b>+10 base</b>, up to <b>+10</b> for a garrison
-          that makes people feel safe (+4 at 20% troops-to-civilians, +8 at 25%, +10 at 30%), up to{" "}
-          <b>+40</b> for the four resource buildings (work to be had — storage does not count), and
-          up to <b>+40</b> for walls (+4 a level, scaled by how intact they are). Arrivals that find
+          New settlers arrive every dawn — <b>{POP_GROWTH.MIN}/day up to {POP_GROWTH.MAX}/day</b>, and the four things that
+          decide it are all yours to change: a flat <b>+{POP_GROWTH.BASE} base</b>, up to <b>+{SAFETY_MAX()}</b> for a garrison
+          that makes people feel safe ({SAFETY_STEPS()}), up to{" "}
+          <b>+{POP_GROWTH.PROSPERITY_MAX}</b> for the four resource buildings (work to be had — storage does not count), and
+          up to <b>+{POP_GROWTH.WALLS_PER_LEVEL * maxLevel("walls")}</b> for walls (+{POP_GROWTH.WALLS_PER_LEVEL} a level, scaled by how intact they are). Arrivals that find
           no vacant bed walk on and are lost, so build Hearthsteads ahead of growth. The breakdown
           is on your <Link href="/">Command View</Link>. On the{" "}
           <Link href="/train">Workers &amp; Levy</Link> page you assign peasants
@@ -314,13 +386,13 @@ export default function GuidePage() {
           <li>
             Tax runs <b>0–100%</b>. Higher tax = more gold, but your producers make fewer resources
             (they&apos;re the same workers). Around{" "}
-            <b>{fmt(GOLD_PER_CIVILIAN_AT_FULL_TAX * 0.5 * TURNS_PER_DAY)} gold per citizen per
-            day</b> at the 50% default. Set it on the <Link href="/">Command View</Link>.
+            <b>{fmt(GOLD_PER_CIVILIAN_AT_FULL_TAX * DEFAULT_TAX_RATE * TURNS_PER_DAY)} gold per citizen per
+            day</b> at the {pc(DEFAULT_TAX_RATE)} default. Set it on the <Link href="/">Command View</Link>.
           </li>
           <li>
             <b>Coin is plentiful; goods are not.</b> A worker digs{" "}
             <b>{fmt(workerOutputAtLevel(1))}/turn at building level 1</b>, rising to{" "}
-            <b>{fmt(workerOutputAtLevel(10))}</b> at level 10 — while your treasury fills far
+            <b>{fmt(workerOutputAtLevel(MAX_BUILDING_LEVEL))}</b> at level {MAX_BUILDING_LEVEL} — while your treasury fills far
             faster. So the binding question is rarely &ldquo;can I afford it&rdquo; and almost
             always <b>&ldquo;can I get the materials&rdquo;</b>. That makes the{" "}
             <Link href="/market">Bazaar</Link> and the{" "}
@@ -335,7 +407,7 @@ export default function GuidePage() {
         </ul>
         <h4>Food is life</h4>
         <p>
-          Your people eat <b>0.1 food each per turn</b>. If food hits zero,{" "}
+          Your people eat <b>{FOOD_UPKEEP_PER_PERSON} food each per turn</b>. If food hits zero,{" "}
           <b>everything freezes</b> — production, research, taxes, growth, even attacking — until
           they&apos;re fed. Keep farmers ahead of your population, and buy food at the{" "}
           <Link href="/market">Bazaar</Link> in a pinch.
@@ -344,20 +416,20 @@ export default function GuidePage() {
         <p>
           On the <Link href="/buildings">Buildings</Link> page: production buildings raise output,
           storage buildings <b>shelter resources from raids</b> ({fmt(storageShelterAtLevel(1))} of
-          each good at level 1, nearly doubling with every level; the Counting House starts at{" "}
+          each good at level 1, {times(storageShelterAtLevel(2) / storageShelterAtLevel(1))} with every level; the Counting House starts at{" "}
           {fmt(goldShelterAtLevel(1))} gold), housing
           drives population growth, and knowledge/trade/military buildings unlock research, the
           market, and higher troop tiers. Builds are instant if you can afford them.
         </p>
         <h4>Research — the Collegium</h4>
         <p>
-          <Link href="/research">The Collegium</Link> has <b>{FIELD_COUNT} fields × 5 levels</b>. Any field is
+          <Link href="/research">The Collegium</Link> has <b>{FIELD_COUNT} fields × {MAX_FIELD_LEVEL} levels</b>. Any field is
           researchable at any time — the Collegium only sets the <b>speed</b> (its level lifts how
           much research each of your scholars banks per turn). But every level you earn, in{" "}
           <i>any</i> field, makes the <b>next one costlier</b> — a single global, escalating price —
           so the <b>order you research is the strategy</b>, and you can never master all {FIELD_COUNT}.
           Assign researchers on the <Link href="/train">Workers</Link> page; switching fields
-          forfeits <b>half</b> the progress banked toward the current one. {RANKED_FIELDS.length}{" "}
+          forfeits <b>{pc(RESEARCH_SWITCH_LOSS)}</b> of the progress banked toward the current one. {RANKED_FIELDS.length}{" "}
           fields also raise your ranking score; the {SHADOW_FIELDS.length} that do not are{" "}
           <b>{SHADOW_FIELDS.map((f) => f.name).join(", ")}</b> — it would be a strange ladder that
           advertised how deep your spy service runs. <b>Statecraft</b> multiplies your{" "}
@@ -365,7 +437,7 @@ export default function GuidePage() {
         </p>
         <p className="guide-tip">
           💡 Early game: raise housing + production, keep food positive, pick <b>one</b> research
-          lane, and stay under a shield or the era peace while you build a base.
+          lane, and stay under your shield while you build a base.
         </p>
       </Guide>
 
@@ -398,7 +470,7 @@ export default function GuidePage() {
         <h4>Mercenaries — rented muscle</h4>
         <p>
           Hire mercs on <Link href="/troops">The Army</Link> in the same arms and tiers as your own
-          troops — a heavy-cavalry sellsword needs Knights&rsquo; Stables 3, just like the
+          troops — a heavy-cavalry sellsword needs Knights&rsquo; Stables {TRAINER_LEVEL_FOR_TIER.heavy}, just like the
           real thing. They cost <b>only gold</b> (no peasants) and are a shield for your
           veterans <b>within their own arm</b>. Damage walks light → medium → heavy and a whole
           rank dies before the next is touched, so sellswords in a <i>cheaper</i> rank take
@@ -409,13 +481,13 @@ export default function GuidePage() {
           <b>{Math.round(MERCENARIES.CAP_RATIO * 100)}% of the regulars of their own arm</b>, they
           take a Muster Hall bed like anyone else, and they are{" "}
           <b>paid off the moment too few of your own remain to command them</b>. They score{" "}
-          <b>half</b> what a regular does on the ladder and never count toward the army floors.
+          <b>{pc(SCORE.MERC_POWER_FACTOR)}</b> of what a regular does on the ladder and never count toward the army floors.
         </p>
         <h4 id="veterancy">Veterancy &amp; stamina</h4>
         <ul>
           <li>
             Veterancy is an <b>uncapped ledger of experience points</b>, not a bar that fills. Every{" "}
-            <b>{fmt(EXPERIENCE.POINTS_PER_STEP)} points</b> is another <b>+2%</b> to the{" "}
+            <b>{fmt(EXPERIENCE.POINTS_PER_STEP)} points</b> is another <b>+{pc(EXPERIENCE.POINTS_PER_STEP / EXPERIENCE.POINTS_FOR_DOUBLE)}</b> to the{" "}
             <i>power and the health</i> of your regulars, so{" "}
             <b>{fmt(EXPERIENCE.POINTS_FOR_DOUBLE)}</b> is +100% and nothing stops it there. You earn
             it by killing and <b>spend it by dying</b> — veterancy lives in the veterans. Sellswords
@@ -425,14 +497,14 @@ export default function GuidePage() {
           <li>
             Fighting drains <b>stamina</b>, and the drain scales with the damage you{" "}
             <i>dealt</i> — swinging hard tires an army, holding a line does not. Low stamina weakens
-            attack and defence alike. Rest costs turns + food, or it recovers passively at 1/turn.
+            attack and defence alike. Rest costs turns + food, or it recovers passively at {STAMINA.PASSIVE_RECOVERY_PER_TURN}/turn.
           </li>
         </ul>
       </Guide>
 
       <Guide id="battle" title="🔥 Battle Strategies — attack modes, phases, warfare" illo="units/cavalry">
         <p>
-          Every attack costs <b>10 action turns</b> (you earn 2 per game turn, start with 200). Find
+          Every attack costs <b>{ACTION_TURNS.ATTACK_COST} action turns</b> (you earn {ACTION_TURNS.PER_GAME_TURN} per game turn, start with {ACTION_TURNS.START}). Find
           targets on the <Link href="/rankings">ladder</Link> — there&apos;s no map — and launch
           straight from each empire&apos;s row there — <b>⚔ Attack</b>, <b>🏹 Scout</b> and{" "}
           <b>🗡 Spy</b> each have their own button, and the sidebar&apos;s <b>Take Action</b> group
@@ -442,7 +514,7 @@ export default function GuidePage() {
         <ul>
           <li>
             <b>Raid</b> — steal goods left <i>outside</i> storage (never gold): a rolled share, at
-            most <b>{Math.round(LOOT.PEACE_CEILING * 100)}%</b> in peace and all of it in a clan
+            most <b>{Math.round(LOOT.PEACE_CEILING * 100)}%</b> in peace and {LOOT.WAR_SHARE >= 1 ? "all of it" : pc(LOOT.WAR_SHARE)} in a clan
             war. Field army vs field army: no walls, no siege phase. The bread-and-butter income
             raid.
           </li>
@@ -452,7 +524,7 @@ export default function GuidePage() {
             Gold only: goods are the raid&rsquo;s job.
           </li>
           <li>
-            <b>Revenge</b> — to <b>kill troops</b>. Opens for 18h after you&apos;re attacked; ignores
+            <b>Revenge</b> — to <b>kill troops</b>. Opens for {REVENGE_WINDOW_HOURS}h after you&apos;re attacked; ignores
             low stamina and broken walls, gives the defender <b>no chance to yield</b>, and{" "}
             <b>chains</b> (revenge re-arms the victim&apos;s window). It does <i>not</i> reach someone
             on vacation — but nobody may depart while owing you one, so the door was never open.
@@ -485,7 +557,7 @@ export default function GuidePage() {
             the wall first and you take their fire unanswered to breach sooner. Either way the
             tower shoots first: your trebuchets answer only with what the catapults left
             standing, so an even duel goes to the defender. Of the stones
-            that miss the Battlements, half strike the wall beneath them; stones that miss the
+            that miss the Battlements, {pc(SIEGE_FIRE.MISS_ONTO_WALL)} strike the wall beneath them; stones that miss the
             wall are lost. You keep <b>two lists</b>: one for a castle attack or a revenge, one
             for a bombardment. A bombardment shoots the wall only down to the breach and sends
             everything left into the town, where you may tell it to look for{" "}
@@ -511,16 +583,16 @@ export default function GuidePage() {
             footmen are held <b>{LINE_HOLD.FOOTMEN} each</b> by theirs and{" "}
             <b>{LINE_HOLD.CAVALRY_VS_FOOTMEN} each</b> by their horse — counted in <i>men</i>, so a
             screen protects a siege train by being NUMEROUS. Whatever gets past is in among the
-            engines, and splits in two: half wrecks them, at{" "}
-            <b>{SORTIE.ENGINE_WRECK}×</b>, and half fights the archers and engineers standing
-            there, who are caught out of their element and die as light footmen. That even split
+            engines, and splits in two: {pc(SORTIE.ENGINE_SHARE)} wrecks them, at{" "}
+            <b>{SORTIE.ENGINE_WRECK}×</b>, and the rest fights the archers and engineers standing
+            there, who are caught out of their element and die as light footmen. That split
             is the default order, <b>Both</b>; you can instead send the riders at the{" "}
             <b>Engines and crews</b> or at the{" "}
             <b>Archers</b> alone (the engines and crews are spared while any archer is left). The
             besieger answers with an order of their own: archers who <b>stand</b> share the blow
-            and so shield the engineers; archers who <b>fall back</b> take half as much, fight
+            and so shield the engineers; archers who <b>fall back</b> take {pc(SORTIE.ARCHER_STEP)} as much, fight
             nobody, and leave the engineers to take the rest. Against a sally at the engines and
-            crews, standing archers are hit at half and archers who fall back at a quarter: a sally
+            crews, standing archers are hit at {pc(SORTIE.ARCHER_STEP)} and archers who fall back at {pc(SORTIE.ARCHER_STEP ** 2)}: a sally
             never spares them outright. There is
             no falling back from a sally aimed at the archers, or with no engine or engineer left
             to cover them.
@@ -533,8 +605,9 @@ export default function GuidePage() {
         <p>
           An attack is <b>a single exchange</b>. There are no rounds and nobody &ldquo;breaks&rdquo;:
           the two hosts trade blows once, down a fixed order of battle, and then you both go home
-          and count the dead. That is deliberate. You draw <b>{TURNS_PER_DAY * 2} action turns a
-          day</b> and an attack costs <b>10</b>, so a serious aggressor throws twenty-odd strikes at
+          and count the dead. That is deliberate. You draw <b>{ACTION_TURNS_PER_DAY()} action turns a
+          day</b> and an attack costs <b>{ACTION_TURNS.ATTACK_COST}</b>, so a serious aggressor throws up to{" "}
+          {Math.floor(ACTION_TURNS_PER_DAY() / ACTION_TURNS.ATTACK_COST)} strikes at
           the same target — <b>the campaign is the unit of war</b>, and one attack is a blow inside
           it. What used to be settled by grinding through rounds is now settled by coming back
           tomorrow.
@@ -555,7 +628,7 @@ export default function GuidePage() {
           <b>Who wins:</b> whoever lost the <i>smaller share</i> of the health they marched in with.
           Not who is left standing, not who did more damage in absolute terms — the proportion. A
           tie goes to the defender, and a defender wiped out loses whatever the arithmetic says.
-          Every battle carries <b>±10% luck</b> on each side.
+          Every battle carries <b>±{pc(LUCK_SWING)} luck</b> on each side.
         </p>
         <h4>When a defender lays down arms</h4>
         <p>
@@ -623,7 +696,7 @@ export default function GuidePage() {
           <b>{Math.round(SALVAGE.GOLD_SHARE * 100)}% of the gold</b> that hired the fallen
           sellswords and <b>{Math.round(SALVAGE.ORE_SHARE * 100)}% of the ore</b> that armed the
           fallen regulars. It comes off bodies, not out of storehouses, so it is{" "}
-          <b>on top of the haul</b>, it is never halved by a surrender, and{" "}
+          <b>on top of the haul</b>, it is never cut to {pc(LOOT.YIELD_FACTOR)} by a surrender, and{" "}
           <b>a revenge that loots nothing still comes home with it</b>. Engineers are not stripped,
           and a bombard has no salvage at all, even when the garrison sallies.
         </p>
@@ -631,7 +704,7 @@ export default function GuidePage() {
         <p>
           Killing <b>regular troops kills actual population</b> — the worst blow you can land (and
           hard, since mercs die first). And <b>scattering</b>: if a defender&apos;s troops fall below{" "}
-          <b>{GUARD_PCT}% of their civilians</b> at the daily reset, unprotected peasants flee down to that
+          <b>{GUARD_PCT()}% of their civilians</b> at the daily reset, unprotected peasants flee down to that
           line. Bombard + revenge to scatter a leader&apos;s people is the classic{" "}
           <b>anti-Overlord</b> play — it cuts their score and can freeze their victory clock.
         </p>
@@ -660,24 +733,24 @@ export default function GuidePage() {
             hour come of age together.
           </li>
           <li>
-            Sending veterans home costs <b>half</b> the share that losing them would. The newest
+            Sending veterans home costs <b>{pc(EXPERIENCE.DISCHARGE_FACTOR)}</b> of the share that losing them would. The newest
             recruits are sent first, and cost nothing.
           </li>
           <li>
             Then the whole thing is multiplied by <b>the matchup</b> — their ranking score against
-            yours. An even fight (within roughly ±25%) pays <b>×1</b>. Punching up pays{" "}
-            <b>×2 rising to ×3</b> as you approach the refusal line. Attacking somebody{" "}
-            <b>half your size or less the multiplier goes NEGATIVE</b>: massacring a minnow does not
+            yours. An even fight (within roughly ±{pc(XP_EVEN_BAND())}) pays <b>×1</b>. Punching up pays{" "}
+            <b>×{XP_UP_FROM()} rising to ×{XP_UP_TO()}</b> as you approach the refusal line. Attacking somebody{" "}
+            <b>{pc(XP_BULLY_RATIO())} of your size or less the multiplier goes NEGATIVE</b>: massacring a minnow does not
             merely teach your army nothing, it costs you points, and it costs more the more
             thoroughly you do it.
           </li>
           <li>
             <b>Revenge never counts as bullying</b> — answering a blow you did not choose is floored
-            at ×1 however small they are.
+            at ×{EXPERIENCE.REVENGE_MATCHUP_FLOOR} however small they are.
           </li>
           <li>
             One battle pays at most <b>{Math.round(EXPERIENCE.CAP_SHARE * 100)}% of the experience
-            you already hold</b>, and never less than <b>{fmt(EXPERIENCE.CAP_FLOOR)} points</b>, ±10%
+            you already hold</b>, and never less than <b>{fmt(EXPERIENCE.CAP_FLOOR)} points</b>, ±{pc(EXPERIENCE.LUCK)}
             luck. There is no limit on what a battle can cost you.
             Anyone <b>{Math.round((ATTACK_REFUSAL_RATIO - 1) * 100)}%+ stronger</b> than you, your
             troops simply refuse to march.
@@ -685,7 +758,7 @@ export default function GuidePage() {
         </ul>
         <p className="guide-tip">
           💡 Combo play: raid to drain stamina → bombard to breach walls → siege for the gold. And
-          keep your own troops above {GUARD_PCT}% of civilians, always.
+          keep your own troops above {GUARD_PCT()}% of civilians, always.
         </p>
       </Guide>
 
@@ -700,10 +773,10 @@ export default function GuidePage() {
           <b>{pc(COVERT_CAPS.PER_ARM)}</b>; hired ones sit on top, in proportion to your own. Reports
           from both arms are kept for <b>{COVERT_LOG_DAYS} days</b>.
         </p>
-        <h4>The ten spy missions</h4>
+        <h4>The {SPY_OPS.length} spy missions</h4>
         <p>
           One mission for each level of your <b>Shadow Guild</b>. Each spy costs{" "}
-          {SPYING.TURNS_PER_LEVEL} spy turns per mission level, double a scout.
+          {SPYING.TURNS_PER_LEVEL} spy turns per mission level, {times(SPYING.TURNS_PER_LEVEL / SCOUTING.TURNS_PER_LEVEL)} a scout.
         </p>
         <table className="tbl">
           <thead>
@@ -741,25 +814,26 @@ export default function GuidePage() {
             share of it. Sending more than is needed adds work, since the work is per spy.
           </li>
           <li>
-            <b>Turns above the least they will go for</b> add power and save lives: half again the
-            power and half the spies caught at double, twice the power and{" "}
-            <b>nobody caught</b> at three times. Turns beyond that are not taken.
+            <b>Turns above the least they will go for</b> add power and save lives: +{pc(SPYING.PATIENCE.POWER)}{" "}
+            power and {pc(SPYING.PATIENCE.DEATHS)} fewer spies caught at double, {times(PATIENCE_FULL_POWER())} the power and{" "}
+            <b>{PATIENCE_FULL_SPARED() >= 1 ? "nobody caught" : `${pc(PATIENCE_FULL_SPARED())} fewer caught`}</b> at{" "}
+            {times(SPYING.PATIENCE.MAX_MULTIPLE)}. Turns beyond that are not taken.
           </li>
         </ul>
         <h4>How many are caught</h4>
         <ul>
           <li>
             <b>At full strength:</b> {pc(SPYING.DEATHS.PER_LEVEL)} of the party per mission level,
-            so {pc(SPYING.DEATHS.PER_LEVEL)} on {SPY_OPS[0].name} and {pc(SPYING.DEATHS.PER_LEVEL * 10)} on{" "}
-            {SPY_OPS[9].name}. A bigger party never takes it lower.
+            so {pc(SPYING.DEATHS.PER_LEVEL * SPY_OPS[0].level)} on {SPY_OPS[0].name} and {pc(SPYING.DEATHS.PER_LEVEL * SPY_OPS[SPY_OPS.length - 1].level)} on{" "}
+            {SPY_OPS[SPY_OPS.length - 1].name}. A bigger party never takes it lower.
           </li>
           <li>
             <b>Short of full strength:</b> {pc(SPYING.DEATHS.SHORTFALL / 10)} more for every tenth
             you are short.
           </li>
           <li>
-            <b>Tradecraft</b> divides it, to half at level 5. <b>A clan war</b> multiplies it by{" "}
-            {SPYING.DEATHS.WAR}. <b>A watch set to hunt</b> doubles it.
+            <b>Tradecraft</b> divides it, to {pc(1 / TRADECRAFT_FULL())} at level {MAX_FIELD_LEVEL}. <b>A clan war</b> multiplies it by{" "}
+            {SPYING.DEATHS.WAR}. <b>A watch set to hunt</b> multiplies it by {SPYING.WATCH.HUNT}.
           </li>
           <li>
             <b>A caught spy is dead.</b> While a hired spy is in the party, the one caught is hired{" "}
@@ -788,19 +862,19 @@ export default function GuidePage() {
         <h4>What one spy does</h4>
         <p>
           Your <b>Shadow Guild</b> level sets it, and each level of <b>Tradecraft</b> adds{" "}
-          {pc(SPYING.TRADECRAFT_PER_LEVEL)}, doubling it at level 5. Multiply by the spies you send.
+          {pc(SPYING.TRADECRAFT_PER_LEVEL)}, {times(TRADECRAFT_FULL())} at level {MAX_FIELD_LEVEL}. Multiply by the spies you send.
         </p>
         <table className="tbl">
           <thead>
-            <tr><th>Mission</th><th>Guild just unlocked</th><th>Guild 10</th><th>Guild 10, Tradecraft 5</th></tr>
+            <tr><th>Mission</th><th>Guild just unlocked</th><th>Guild {MAX_BUILDING_LEVEL}</th><th>Guild {MAX_BUILDING_LEVEL}, Tradecraft {MAX_FIELD_LEVEL}</th></tr>
           </thead>
           <tbody>
             {SPY_OPS.map((o) => (
               <tr key={o.name}>
                 <td><b>{o.name}</b></td>
                 <td className="num">{spyDoes(o.id, o.level, 1)}</td>
-                <td className="num">{spyDoes(o.id, 10, 1)}</td>
-                <td className="num">{spyDoes(o.id, 10, 2)}</td>
+                <td className="num">{spyDoes(o.id, MAX_BUILDING_LEVEL, 1)}</td>
+                <td className="num">{spyDoes(o.id, MAX_BUILDING_LEVEL, TRADECRAFT_FULL())}</td>
               </tr>
             ))}
           </tbody>
@@ -809,7 +883,7 @@ export default function GuidePage() {
           <li>
             <b>Goods and gold:</b> spies take what lies outside the storehouses and the vault first.
             What is inside takes {SPYING.BANKED_SPIES} times the spies, so storing your goods cuts
-            your losses to a third but does not end them.
+            your losses to {pc(1 / SPYING.BANKED_SPIES)} but does not end them.
           </li>
           <li>
             <b>The wall</b> can never be brought below {pc(SPYING.WALL_FLOOR)} of its health by spies.
@@ -836,7 +910,7 @@ export default function GuidePage() {
             hold.
           </li>
           <li>
-            <b>A clan war</b> doubles wall and engine damage. It changes nothing else a spy does.
+            <b>A clan war</b> multiplies wall and engine damage by {SPYING.WAR_DAMAGE}. It changes nothing else a spy does.
           </li>
         </ul>
         <h4>Your scouts are your guard</h4>
@@ -897,8 +971,8 @@ export default function GuidePage() {
           the report from its own page.
         </p>
         <p>
-          Spies and scouts <b>count on the ladder</b>: {SCORE.PER_AGENT} points each, twice an
-          engineer, and half that for hired ones. Tradecraft and Pathfinding score nothing.
+          Spies and scouts <b>count on the ladder</b>: {SCORE.PER_AGENT} points each,{" "}
+          {times(SCORE.PER_AGENT / SCORE.PER_ENGINEER)} an engineer, and {SCORE.PER_MERC_AGENT} for hired ones. Tradecraft and Pathfinding score nothing.
         </p>
       </Guide>
 
@@ -909,7 +983,7 @@ export default function GuidePage() {
           <b>how many scouts</b> to send, and <b>how many spy turns</b> to give them. Scouts are{" "}
           <b>never caught</b>, and the target is never told.
         </p>
-        <h4>The ten missions</h4>
+        <h4>The {SCOUT_OPS.length} missions</h4>
         <table className="tbl">
           <thead>
             <tr><th>Mission</th><th>Lodge level</th><th>Turns for each scout</th><th>What it shows</th></tr>
@@ -933,7 +1007,7 @@ export default function GuidePage() {
             than {SCOUTING.SCOUTS_AT_MOST} before its watch is counted.
           </li>
           <li>
-            <b>Their watch raises the scouts, up to double.</b> Their own scouts add up to{" "}
+            <b>Their watch raises the scouts, up to {times(WATCH_FULL())}.</b> Their own scouts add up to{" "}
             {pc(SCOUTING.WATCH.SCOUTS_MAX)} (the first {SCOUTING.WATCH.SCOUTS_HALF} give half of that, and each one
             after gives less). Their Ranger&apos;s Lodge adds {pc(SCOUTING.WATCH.PER_LODGE_LEVEL)} a level and
             their Pathfinding {pc(SCOUTING.WATCH.PER_RESEARCH_LEVEL)} a level. If they are in a clan
@@ -952,8 +1026,8 @@ export default function GuidePage() {
           </li>
           <li>
             <b>Extra turns stand in for scouts.</b> Give a party twice the least it will ride for
-            and it does the work of a party {pc(SCOUTING.EXTRA_TURNS_RELIEF)} larger than it is. Turns beyond
-            double are not taken.
+            and it does the work of a party {pc(SCOUTING.EXTRA_TURNS_RELIEF)} larger than it is. Turns beyond{" "}
+            {times(SCOUTING.TURNS_CAP_MULTIPLE)} the least are not taken.
           </li>
         </ul>
         <h4>A rough idea of the numbers</h4>
@@ -975,7 +1049,7 @@ export default function GuidePage() {
           <tbody>
             {[500, 1500, 3000, 5000, 10000].map((people) => {
               const least = scoutsFor(people);
-              const most = scoutsFor(people, WATCH_FULL);
+              const most = scoutsFor(people, WATCH_FULL());
               const turns = (scouts: number, difficulty: number) =>
                 Math.ceil(scouts * SCOUTING.TURNS_PER_LEVEL * difficulty - 1e-9);
               return (
@@ -992,7 +1066,7 @@ export default function GuidePage() {
         </table>
         <p>
           A Lodge at level {SCOUTING.LODGE_LEVELS_COUNTED} takes {pc(SCOUTING.LODGE_RELIEF * SCOUTING.LODGE_LEVELS_COUNTED)} off the scouts
-          in this table, and Pathfinding 5 takes {pc(SCOUTING.RESEARCH_RELIEF * 5)} off the turns.
+          in this table, and Pathfinding {MAX_FIELD_LEVEL} takes {pc(SCOUTING.RESEARCH_RELIEF * MAX_FIELD_LEVEL)} off the turns.
         </p>
         <h4>What can go wrong</h4>
         <ul>
@@ -1026,7 +1100,7 @@ export default function GuidePage() {
             other order, and a wrong list has two neighbours swapped.
           </li>
           <li>
-            <b>At {pc(SCOUTING.MIN_RELIABILITY)}</b>, four orders in ten are wrong and you cannot tell which.
+            <b>At {pc(SCOUTING.MIN_RELIABILITY)}</b>, {pc(1 - SCOUTING.MIN_RELIABILITY)} of orders are wrong and you cannot tell which.
             Treat such a report as a rumour.
           </li>
         </ul>
@@ -1088,8 +1162,8 @@ export default function GuidePage() {
         <p>
           <b>Joining.</b> You petition; the Leader or Vice admits or refuses. A refusal is final
           unless they later invite you. <b>Leaving</b>, or being removed, leaves everything you gave
-          in Storage, takes back the reports you shared, and bars you from any clan for 48 hours.
-          Two departures in an age and no clan will have you until the next.
+          in Storage, takes back the reports you shared, and bars you from any clan for {CHURN.REJOIN_COOLDOWN_HOURS} hours.{" "}
+          {CHURN.MAX_DEPARTURES_PER_ERA} departures in an age and no clan will have you until the next.
         </p>
 
         <h4>The four works</h4>
@@ -1106,7 +1180,7 @@ export default function GuidePage() {
           <tbody>
             <tr>
               <td><b>Storage</b></td><td className="num">{CLAN_STORAGE.MAX_LEVEL}</td>
-              <td>The shared pool. Pays for the other works. Levels 4, 7 and 10 unlock Wonder 1, 2 and 3.</td>
+              <td>The shared pool. Pays for the other works. Levels {listed(Object.values(WONDER_REQUIRES_STORAGE))} unlock Wonder {listed(Object.keys(WONDER_REQUIRES_STORAGE))}.</td>
               <td>It holds less. What is inside stays; nothing more goes in.</td>
             </tr>
             <tr>
@@ -1171,7 +1245,7 @@ export default function GuidePage() {
             </tr>
           </thead>
           <tbody>
-            {[0, 1, 2, 3].map((l) => {
+            {Array.from({ length: WONDER_MAX_LEVEL + 1 }, (_, l) => l).map((l) => {
               const cost = clanWorkCost("wonder", l);
               return (
                 <tr key={l}>
@@ -1180,7 +1254,7 @@ export default function GuidePage() {
                   <td className="num">{l === 0 ? "—" : `−${Math.round(WONDER_RESEARCH_DISCOUNT_PER_LEVEL * l * 100)}%`}</td>
                   <td className="num">{Math.round(giftTaxAtWonder(l) * 100)}%</td>
                   <td className="num">{Math.round(withdrawTaxAtWonder(l) * 100)}%</td>
-                  <td className="num">{l === 0 ? "—" : WONDER_REQUIRES_STORAGE[l as 1 | 2 | 3]}</td>
+                  <td className="num">{l === 0 ? "—" : wonderStorageNeed(l)}</td>
                   <td>{cost ? `${fmt(cost.gold)} gold + ${fmt(cost.each)} each` : "—"}</td>
                 </tr>
               );
@@ -1199,7 +1273,7 @@ export default function GuidePage() {
             <tr><th>Level</th><th>Grace when war is declared on you</th><th>Members&apos; watch</th><th>Cost</th></tr>
           </thead>
           <tbody>
-            {[0, 1, 2, 3].map((l) => {
+            {Array.from({ length: CLAN_BEACON.MAX_LEVEL + 1 }, (_, l) => l).map((l) => {
               const cost = clanWorkCost("beacon", l);
               return (
                 <tr key={l}>
@@ -1245,7 +1319,7 @@ export default function GuidePage() {
               <td>
                 Each day you may send {fmt(OUTSIDE_AID.PER_ERA_DAY)} of a resource for every day the era
                 has run ({fmt(OUTSIDE_AID.PER_ERA_DAY * 10)} on day 10, {fmt(OUTSIDE_AID.PER_ERA_DAY * 30)} on
-                day 30), and twice that in gold. Nobody may be sent more than {fmt(OUTSIDE_AID.ERA_TOTAL)} of
+                day 30), and {OUTSIDE_AID.GOLD_MULTIPLE} times that in gold. Nobody may be sent more than {fmt(OUTSIDE_AID.ERA_TOTAL)} of
                 a resource, or {fmt(OUTSIDE_AID.ERA_TOTAL * OUTSIDE_AID.GOLD_MULTIPLE)} gold, from outside
                 their clan in an era, whoever sends it.
               </td>
@@ -1280,7 +1354,7 @@ export default function GuidePage() {
               <td><b>At war</b></td>
               <td>A Leader or Vice declares. No consent is asked.</td>
               <td>
-                Once each side&apos;s grace is spent: double damage both ways, raids take everything left
+                Once each side&apos;s grace is spent: {times(1 + WAR.DAMAGE_BONUS)} damage both ways, raids take everything left
                 outside the storehouses, and clan works can be bombarded.
               </td>
               <td>
@@ -1329,7 +1403,7 @@ export default function GuidePage() {
             experience. It is added together and <b>split equally</b> among the winning members.
           </li>
           <li>
-            <b>Reparations.</b> For {WAR.TRIBUTE_TURNS / TICKS_PER_HOUR} hours,{" "}
+            <b>Reparations.</b> For {WAR.TRIBUTE_HOURS} hours,{" "}
             {Math.round(WAR.TRIBUTE_RATE * 100)}% of what each loser&apos;s realm makes each turn goes
             into the winner&apos;s Clan Storage, even when it is full. It is taken from loose goods
             first, then the vault.
@@ -1416,18 +1490,18 @@ export default function GuidePage() {
         <h4>Bombarding a clan&apos;s works</h4>
         <ul>
           <li>Only in a war, and only after the enemy clan&apos;s Beacon grace is spent. Any member may fire, from the War Front.</li>
-          <li>It costs 10 action turns and needs crewed trebuchets. Nothing shoots back.</li>
+          <li>It costs {ACTION_TURNS.CLAN_BOMBARD_COST} action turns and needs crewed trebuchets. Nothing shoots back.</li>
           <li>
             A clan work has <b>{CLAN_BUILDING_HEALTH_MULTIPLE} times the health</b> of a ruler&apos;s
-            building of its level, so it takes many engines or many members. No work can be taken below
-            half health.
+            building of its level, so it takes many engines or many members. No work can be taken below{" "}
+            {pc(BUILDING_INTEGRITY_FLOOR)} health.
           </li>
           <li>
             Each bombardment hands their clan <b>{CLAN_REVENGES_PER_BOMBARD} revenges</b> for{" "}
             {REVENGE_WINDOW_HOURS} hours. Any of them who were members when the stones fell may deliver
             one, on any member of your clan. They never hold more than {CLAN_REVENGES_PER_BOMBARD} at once.
           </li>
-          <li>A cracked work cannot be raised until it is repaired, at half its level&apos;s cost times the share that is damaged.</li>
+          <li>A cracked work cannot be raised until it is repaired, at {pc(CLAN_REPAIR_COST_FACTOR)} of its level&apos;s cost times the share that is damaged.</li>
         </ul>
 
         <h4>Shared reports and pinned notices</h4>
@@ -1499,13 +1573,13 @@ export default function GuidePage() {
             your wall fights a siege with, in three kinds. <b>Wall Engines</b> are crewed by
             engineers: <b>Tower Catapults</b> shoot the besieger&rsquo;s trebuchets, ballistae and
             siege towers (which first is your standing order), <b>Springalds</b> are bolt-throwers
-            that rake the attacking host. Ground below a quarter of their health, a Wall Engine&rsquo;s crew stands down
-            until you mend it. <b>Wall Works</b> need no crew: five <b>Hoardings</b> shelter your
+            that rake the attacking host. Ground below {pc(COUNTER_DUEL.SILENCE_FLOOR)} of their health, a Wall Engine&rsquo;s crew stands down
+            until you mend it. <b>Wall Works</b> need no crew: {Math.round(1 / HOARDING.BALLISTAE_SHELTERED)} <b>Hoardings</b> shelter your
             garrison from one ballista, and are worn away by the fire they stop; each{" "}
-            <b>Fork Pole</b> pushes one ladder off the wall and kills a tenth of the troops on it.{" "}
-            <b>Wall Stores</b> are ammunition, spent when thrown: ten <b>Fire Pots</b> burn one
-            siege tower or ram, every five <b>Rocks</b> kill a soldier climbing a rope, and each
-            cauldron of <b>Boiling Oil</b> scalds a tenth of the troops pushing the rams. Fire
+            <b>Fork Pole</b> pushes one ladder off the wall and kills {pc(PARAPET.PUSHED_KILLED)} of the troops on it.{" "}
+            <b>Wall Stores</b> are ammunition, spent when thrown: {WALL_STORES.POTS_PER_ENGINE} <b>Fire Pots</b> burn one
+            siege tower or ram, every {PARAPET.ROCKS_PER_KILL} <b>Rocks</b> kill a soldier climbing a rope, and each
+            cauldron of <b>Boiling Oil</b> scalds {pc(COUNTER_DUEL.OIL_SCALD_PER_CAULDRON)} of the troops pushing the rams. Fire
             Pots, Boiling Oil, Fork Poles and Rocks are worked by your footmen and cavalry, not your
             engineers,
             and a wall can only bring so many to bear in one attack. Troops who do get over — by
@@ -1517,23 +1591,25 @@ export default function GuidePage() {
             castle attack takes loose gold; what&apos;s sheltered is safe from both.
           </li>
           <li>
-            <b>Keep troops above {GUARD_PCT}% of civilians</b> so your people never scatter at the
+            <b>Keep troops above {GUARD_PCT()}% of civilians</b> so your people never scatter at the
             reset. Sitting exactly on the line is risky: one bad night puts you under it.
           </li>
           <li>
             <b>Vacation</b> is an option (Command View): <b>nothing reaches you at all</b> — no
             attack, no revenge, no ranger, no spy — but you can&apos;t attack either, your tax
-            halves, your production drops to a fifth and your research to a third.
+            falls to {pc(VACATION_TAX_FACTOR)}, your production to {pc(VACATION_PRODUCTION_FACTOR)} and your research to{" "}
+            {pc(VACATION_RESEARCH_FACTOR)}.
             Recruitment is the one thing that doesn&apos;t suffer: settlers keep arriving at the full
             rate, so <b>raise extra Hearthsteads before you go</b> or your town fills up and the
-            intake stops. Come home after <b>6 hours or more away</b> and you get a <b>1-hour
-            shield</b> to set your house in order; a shorter hop earns nothing. Don&apos;t confuse
+            intake stops. Come home after{" "}
+            <b>{VACATION_RETURN_SHIELD_MIN_TICKS / TICKS_PER_HOUR} hours or more away</b> and you get a{" "}
+            <b>{VACATION_RETURN_SHIELD_TICKS / TICKS_PER_HOUR}-hour shield</b> to set your house in order; a shorter hop earns nothing. Don&apos;t confuse
             any of it with <b>yielding</b> — a yield is decided for you on the battlefield when
             you&apos;re outmatched, and it saves your soldiers but not your stores.
           </li>
           <li>
-            New empires get a <b>72-hour shield</b>, and the first <b>{ERA_PEACE_DAYS} days</b> of
-            every era are total peace — use that time to build.
+            Every new empire gets a <b>{NEWCOMER_SHIELD_HOURS}-hour shield</b> from the moment it is founded:
+            nobody can attack, scout or spy on it, and it drops early only if you attack. Use that time to build.
           </li>
         </ul>
       </Guide>
@@ -1542,7 +1618,7 @@ export default function GuidePage() {
         <h4>The first days</h4>
         <ul>
           <li>
-            <b>Grow first, fight later.</b> Under your shield (and the era peace), raise housing and
+            <b>Grow first, fight later.</b> Under your shield, raise housing and
             production so more settlers arrive each dawn — aim to lift your daily recruitment steadily.
           </li>
           <li>
@@ -1564,8 +1640,8 @@ export default function GuidePage() {
           </li>
           <li>
             <b>Chase quality experience.</b> An even fight pays full points and a bold one — up to
-            the {Math.round((ATTACK_REFUSAL_RATIO - 1) * 100)}% refusal line — pays double or
-            treble. <b>Attacking somebody half your size or less costs you points outright</b>, and
+            the {Math.round((ATTACK_REFUSAL_RATIO - 1) * 100)}% refusal line — pays ×{XP_UP_FROM()} to
+            ×{XP_UP_TO()}. <b>Attacking somebody {pc(XP_BULLY_RATIO())} of your size or less costs you points outright</b>, and
             pays less loot too. Bullying is priced, not just discouraged.
           </li>
           <li>
@@ -1573,7 +1649,7 @@ export default function GuidePage() {
             walls, rest your own army to full — <i>then</i> launch the castle attack for the gold.
           </li>
           <li>
-            <b>Field the heaviest troops you can</b> — one heavy has roughly two and a half times
+            <b>Field the heaviest troops you can</b> — one heavy has roughly {times(HEAVY_VS_LIGHT())}{" "}
             the power and health of a light but fills a single barracks bed, so heavy armies pack more punch into the same housing.
           </li>
         </ul>
@@ -1670,7 +1746,7 @@ export default function GuidePage() {
           <b>Regular troops are real population.</b> Every regular is a citizen who counts toward
           your score and the victory population floor, carries hard-won <b>experience</b>, and{" "}
           <b>cannot be re-bought</b> — kill one and it&apos;s gone for good, experience and all.
-          Mercenaries are the opposite: pure gold, worth half as much on the ladder, endlessly
+          Mercenaries are the opposite: pure gold, worth {pc(SCORE.MERC_POWER_FACTOR)} as much on the ladder, endlessly
           replaceable.
           The whole endgame turns on this asymmetry.
         </p>
@@ -1693,7 +1769,7 @@ export default function GuidePage() {
           </li>
           <li>
             <b>Discharge only with a bed free.</b> Sending a soldier home needs an empty Hearthstead
-            bed and holds the {GUARD_PCT}% guard line — the Army page shows how many are safe to discharge.
+            bed and holds the {GUARD_PCT()}% guard line — the Army page shows how many are safe to discharge.
           </li>
         </ul>
         <h4>Killing the enemy&apos;s regulars</h4>
@@ -1709,7 +1785,7 @@ export default function GuidePage() {
           <li>
             <b>The reward is permanent.</b> Each regular you kill is population they can never
             re-buy: their score drops, their army loses experience, and if you push them below{" "}
-            <b>{GUARD_PCT}% troops-to-civilians</b>, the rest of their peasants <b>scatter</b> at the next
+            <b>{GUARD_PCT()}% troops-to-civilians</b>, the rest of their peasants <b>scatter</b> at the next
             dawn — a score collapse that can freeze a victory clock.
           </li>
         </ul>
@@ -1723,8 +1799,8 @@ export default function GuidePage() {
         <h4>1 · Build the score</h4>
         <p>
           Ranking score is the empire a besieger would see: <b>civilians</b> ({SCORE.PER_CIVILIAN}{" "}
-          each), <b>regular troops</b> by their power, race and veterancy, <b>sellswords</b> at
-          half, <b>engineers</b> ({SCORE.PER_ENGINEER}), <b>spies and scouts</b> ({SCORE.PER_AGENT}),{" "}
+          each), <b>regular troops</b> by their power, race and veterancy, <b>sellswords</b> at{" "}
+          {pc(SCORE.MERC_POWER_FACTOR)}, <b>engineers</b> ({SCORE.PER_ENGINEER}), <b>spies and scouts</b> ({SCORE.PER_AGENT}),{" "}
           <b>walls</b> (level² × integrity), manned <b>Tower Catapults and Springalds</b>,{" "}
           <b>Hoardings</b>, and the <b>{RANKED_FIELDS.length} ranked research fields</b>. Your siege
           train, ammunition, gold, resources, buildings and the {SHADOW_FIELDS.length} shadow
@@ -1798,7 +1874,7 @@ export default function GuidePage() {
           </li>
           <li>
             <b>Anti-Overlord combo:</b> revenge the leader repeatedly to drop their regulars below
-            the <b>{GUARD_PCT}%-of-civilians</b> guard line; their peasants then scatter at dawn, crashing
+            the <b>{GUARD_PCT()}%-of-civilians</b> guard line; their peasants then scatter at dawn, crashing
             the score and freezing the victory clock. This is how a pack pulls down a runaway #1.
           </li>
         </ul>
@@ -1821,7 +1897,7 @@ export default function GuidePage() {
           <li>
             <b>Caravans travel before they sell.</b> Goods don&apos;t hit the Bazaar the instant you
             dispatch — the road takes <b>{caravanDeliveryTurnsAt(1)} turns at Market Square level 1, down to{" "}
-            {caravanDeliveryTurnsAt(10)} at level 10</b>.
+            {caravanDeliveryTurnsAt(MAX_BUILDING_LEVEL)} at level {MAX_BUILDING_LEVEL}</b>.
             The market page shows each caravan&apos;s journey and ETA; en-route goods aren&apos;t
             buyable and don&apos;t count toward price or supply yet.
           </li>
@@ -1835,11 +1911,11 @@ export default function GuidePage() {
           </li>
           <li>
             A <b>{Math.round(MARKET_FEE * 100)}% fee on every sale is burned</b> — the gold sink that keeps
-            prices meaningful. The Merchants&rsquo; Charter research cuts it, to nothing at mastery.
+            prices meaningful. The Merchants&rsquo; Charter research cuts it, to {pc(Math.max(0, MARKET_FEE - MERCHANTS_CHARTER.FEE_PER_LEVEL * MAX_FIELD_LEVEL))} at mastery.
           </li>
           <li>
-            <b>Recalling costs you half the load.</b> You can turn a caravan around at any point and
-            the merchant is freed, but only <b>50%</b> of the remaining goods reach your stores. The
+            <b>Recalling costs you {pc(MARKET_RECALL_LOSS)} of the load.</b> You can turn a caravan around at any point and
+            the merchant is freed, but only <b>{pc(1 - MARKET_RECALL_LOSS)}</b> of the remaining goods reach your stores. The
             road is not a safe-deposit box: goods parked there to dodge a raid cost you more than
             the raid would have.
           </li>

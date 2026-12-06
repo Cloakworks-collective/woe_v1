@@ -13,7 +13,7 @@ import { newEmpire } from "./newEmpire";
  * a seeded roll is drawn differently in a raid and a castle attack.
  */
 function army(id: string, foot: number, bow: number, horse: number, walls = 0): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = { ...p.buildings, muster_hall: 90000, hearthstead: 70000, walls };
   p.wallIntegrity = 1;
   p.army.footmen = { light: 0, medium: 0, heavy: foot };

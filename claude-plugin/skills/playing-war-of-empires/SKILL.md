@@ -201,8 +201,8 @@ it's always player-readable.
   war), or outweighed 1.4 to 1, lays down arms to anything but a revenge —
   the attack still goes in, nobody dies, and the loot is halved. Nobody on
   vacation can be touched at all: no attack, no revenge, no spies, no
-  scouts. No attacks during era peace (first 5 days) or a 72h newcomer
-  shield (attacking drops your own shield).
+  scouts. No attacks on, or scouting or spying of, a ruler under its 72h newcomer
+  shield (every ruler gets one on founding; attacking drops your own).
 - **The Battlements** (`buySiegeCounter`): Tower Catapults shoot the
   besieger's engines and SHOOT FIRST — trebuchets answer only with what is
   still standing. Springalds shoot the attacking troops; five Hoardings

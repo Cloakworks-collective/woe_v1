@@ -5,10 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { TICKS_PER_HOUR, TURNS_PER_DAY } from "../constants";
 import { runOneTick, seedWorld } from "./world";
+import { foundCast } from "../testing/players";
 
 describe("the world tick", () => {
   it("pays settlers at dawn, once a day, on the global clock for a ruler who never moved theirs", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const p = Object.values(world.players)[0];
     p.buildings.hearthstead = 200; // beds to spare
     p.starving = false;
@@ -34,7 +35,7 @@ describe("the world tick", () => {
   });
 
   it("records a market price for every good each hour", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     world.priceHistory = undefined;
     world.meta.tickNumber -= world.meta.tickNumber % TICKS_PER_HOUR;
     for (let i = 0; i < TICKS_PER_HOUR * 3; i++) runOneTick(world);

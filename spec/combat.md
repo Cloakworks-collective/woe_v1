@@ -208,8 +208,11 @@ from a distance — so `SALVAGE` never applies to it.
 
 ### Protection
 
-- **Era peace** — nobody may be attacked in the opening days of an age.
-- **Newcomer shield** — 72h for anyone joining mid-era. Attacking drops your own.
+- **Newcomer shield** — every empire is shielded for `NEWCOMER_SHIELD_HOURS`
+  (72h) from founding: no attack, scout or spy. Attacking drops your own. It is
+  the only opening protection: the age-wide era peace was removed on
+  2026-12-05, since a shield on everyone who founds on day one already is one,
+  and it was never in effect (the old dev world started past it).
 - **The refusal band** — your captains refuse a target ranked ≥1.75× your score.
   This applies to **bombard** as well as assaults: its job is to stop a small
   account making itself a permanent nuisance to a large one with nothing to

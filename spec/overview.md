@@ -264,8 +264,9 @@ assembles all tables as `ElderTable[]`, rendered through the Elder Ages'
 
 - Winner declared → era closes; final ladder is frozen and archived; the age's
   **Annals are sealed** into the history books.
-- Next era: fresh world, named after the winner. The first **5 days are at
-  peace** — no attacks while everyone rebuilds (`combat.md`).
+- Next era: fresh world, named after the winner. Every ruler founds under the
+  **72-hour newcomer shield** — no attack, scout or spy — while they build
+  (`combat.md`). There is no age-wide peace.
 
 **What persists across eras:** player accounts and titles, era history
 (winners' names **and the sealed Annals of every past age**), clan identities
@@ -293,7 +294,7 @@ NOT balance: types, display text, and structural identity.
 
 | § | Section | What you tune there |
 |---|---------|---------------------|
-| 1 | Time & pacing | turn length, turns/day, era peace days, newcomer shield |
+| 1 | Time & pacing | turn length, turns/day, newcomer shield |
 | 2 | Starting empire | `START`: gold, resources, peasants, footmen, founding buildings |
 | 3 | Population & growth | growth curve (settlers/day), housing/bed, wall settler penalty, scattering, settlement titles |
 | 4 | Economy | tax gold rate, worker-output curve, food upkeep, vacation factors, merc price/cap/upkeep, storage shelter |

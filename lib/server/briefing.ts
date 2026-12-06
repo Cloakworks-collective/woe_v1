@@ -41,7 +41,8 @@ import { AGENTS_PER_HUMAN_CLAN, agentJoinProblem, agentsIn, isAgent } from "./ag
 import { listedPlayers } from "./ladder";
 import { stateView } from "./stateView";
 import { dmChannel, type World } from "./store";
-import { ERA_PEACE_TICKS, MS_PER_HOUR, REVENGE_WINDOW_TICKS, clanHold, isOnline, overlordHold } from "./world";
+import { MS_PER_HOUR, REVENGE_WINDOW_TICKS, clanHold, isOnline, overlordHold } from "./world";
+import { currentRules, diffRules, rulesInForce } from "../constants/rules";
 
 const RESOURCES: Resource[] = ["food", "wood", "stone", "ore"];
 const CLAN_RESOURCES: ClanResource[] = ["gold", "food", "wood", "stone", "ore"];
@@ -209,7 +210,6 @@ function ladderPart(world: World, p: Player, tick: number) {
       // Public on the War Ledger: when it was last struck. A realm nobody has
       // touched in a while is the likeliest to have goods lying outside.
       lastAttackedTick: q.lastAttackedAtTick ?? null,
-      seeded: Boolean(q.isBot),
       troops: troopStrengthLabel(q),
       population: totalPopulation(q),
       score: rankingScore(q),
@@ -277,12 +277,15 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
     since,
     self,
     clanRecord: clan ?? null,
+    /** The age's rules where they differ from the compiled defaults
+     *  (spec/ages.md §3). A bot puts them in force before it plans, so its
+     *  rehearsals run the age's numbers. `key` is null under the defaults. */
+    rules: { key: rulesInForce(), values: rulesInForce() ? diffRules(currentRules()) : {} },
     time: {
       serverNowMs: Date.now(),
       lastTickAtMs: Date.parse(world.meta.lastTickAt),
       tickMs: TURN_MINUTES * 60 * 1000,
       eraStartedAtTick: world.meta.eraStartedAtTick,
-      peaceUntilTick: world.meta.eraStartedAtTick + ERA_PEACE_TICKS,
     },
     you: {
       isAgent: isAgent(p),

@@ -13,10 +13,11 @@ import {
   totalPopulation,
   troopTotal,
   vacantHousing,
+  wallsGrowth,
   type Player,
 } from "@/lib/engine";
 import type { BuildingId } from "@/lib/constants/buildings";
-import { CASUALTY_SPLIT, HOUSING_PER_HEARTHSTEAD, MERCENARIES, SCATTERING } from "@/lib/constants";
+import { CASUALTY_SPLIT, HOUSING_PER_HEARTHSTEAD, MERCENARIES, POP_GROWTH, SCATTERING, WALL_REPAIR_COST_FACTOR } from "@/lib/constants";
 
 const STORE_NAMES: { id: BuildingId; name: string }[] = [
   { id: "counting_house", name: "Counting House" },
@@ -128,9 +129,10 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: "the walls are breached",
       body: (
         <>
-          {theWallName(p)} is battered to <b>{Math.round(p.wallIntegrity * 100)}%</b> — its defence
-          bonus is gutted and the rubble frightens off up to half your daily settlers. A repair costs
-          only half the damage in materials; send the masons before the next assault.
+          {theWallName(p)} is battered to <b>{Math.round(p.wallIntegrity * 100)}%</b> — and the
+          rubble frightens off settlers: whole and fully manned it would draw{" "}
+          <b>{wallLvl * POP_GROWTH.WALLS_PER_LEVEL}</b> a day, and today it draws <b>{wallsGrowth(p)}</b>. A repair costs
+          only {Math.round(WALL_REPAIR_COST_FACTOR * 100)}% of the damage in materials; send the masons before the next assault.
         </>
       ),
       ctas: [

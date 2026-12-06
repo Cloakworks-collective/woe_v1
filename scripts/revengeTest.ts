@@ -61,7 +61,7 @@ const crewNeeded = (g: ReturnType<typeof train>) =>
   (Object.keys(g) as (keyof typeof g)[]).reduce((n, t) => n + g[t] * SIEGE_GEAR[t].crew, 0);
 
 function host(id: string, arm: Arm, size: number): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = {
     ...p.buildings,
     muster_hall: 900, hearthstead: 700, forge: 3, armoury: 3,

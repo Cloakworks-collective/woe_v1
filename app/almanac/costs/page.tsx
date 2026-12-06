@@ -12,8 +12,10 @@ import {
   UNIT_STATS,
   SIEGE_GEAR,
   SIEGE_COUNTERS,
+  SCORE,
   maxLevel,
 } from "@/lib/constants";
+import { WARWORKS_BONUS_PER_LEVEL } from "@/lib/constants/balance";
 import { wallBonusAtLevel, wallHealthAtLevel, workerOutputAtLevel } from "@/lib/constants/derived";
 import type { RefTable } from "@/lib/balance/catalog";
 import type { BuildingId } from "@/lib/constants/buildings";
@@ -94,7 +96,7 @@ export default function CostsPage() {
       "stores",
       "The Five Storehouses — Granary · Timberyard · Mason's Yard · Ironhold · Counting House",
       "granary",
-      "All five share one ladder, twelve levels deep. What a store is made of does not change as it grows — it is the same building, deeper.",
+      `All five share one ladder, ${maxLevel("granary")} levels deep. What a store is made of does not change as it grows — it is the same building, deeper.`,
     ),
   ];
 
@@ -135,7 +137,7 @@ export default function CostsPage() {
       "warworks",
       "The War-Works — Forge · Armoury",
       "forge",
-      "Identically priced, ore-heavy, ten levels each. The Forge adds +5% attack per level to every regular you field; the Armoury adds +5% defence.",
+      `Identically priced, ore-heavy, ${maxLevel("forge")} levels each. The Forge adds +${Math.round(WARWORKS_BONUS_PER_LEVEL * 100)}% attack per level to every regular you field; the Armoury adds +${Math.round(WARWORKS_BONUS_PER_LEVEL * 100)}% defence.`,
     ),
     {
       ...buildingTable(
@@ -223,7 +225,7 @@ export default function CostsPage() {
       key: "sellswords",
       title: "The Sellswords — hire price by arm and tier",
       group: "",
-      desc: "Gold only, no peasants — then multiplied by your race's mercenary factor and any Clan Wonder discount. They fight as their type and tier, die before your matching regulars, and are not population. On the ladder they score half what a regular does.",
+      desc: `Gold only, no peasants — then multiplied by your race's mercenary factor and any Clan Wonder discount. They fight as their type and tier, die before your matching regulars, and are not population. On the ladder they score ${Math.round(SCORE.MERC_POWER_FACTOR * 100)}% of what a regular does.`,
       headers: ["Arm", "Light", "Medium", "Heavy"],
       rows: [
         ...ARMS.map(([id, label]) => [

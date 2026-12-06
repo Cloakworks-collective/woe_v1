@@ -96,12 +96,15 @@ export function scoutMinimumTurns(op: CovertOpMeta, scouts: number, scout: Playe
 /**
  * Scouts a fully reliable report takes. `turnsOver` is how far the turns given
  * run past the minimum, as a share of it (0 = the bare minimum, 1 = double);
- * the surplus stands in for scouts, up to EXTRA_TURNS_RELIEF.
+ * the surplus stands in for scouts, reaching EXTRA_TURNS_RELIEF in full at the
+ * cap on turns (SCOUTING.TURNS_CAP_MULTIPLE).
  */
 export function scoutsNeeded(target: Player, scout: Player, turnsOver = 0, beacon = 0): number {
   const size = realmNeed(target);
   const lodge = 1 - SCOUTING.LODGE_RELIEF * lodgeLevels(scout);
-  const patience = 1 - SCOUTING.EXTRA_TURNS_RELIEF * Math.min(1, Math.max(0, turnsOver));
+  const room = SCOUTING.TURNS_CAP_MULTIPLE - 1; // how far past the minimum turns are taken
+  const used = room > 0 ? Math.min(1, Math.max(0, turnsOver) / room) : 0;
+  const patience = 1 - SCOUTING.EXTRA_TURNS_RELIEF * used;
   return Math.max(1, up(size * scoutWatch(target, beacon) * lodge * patience));
 }
 
@@ -184,9 +187,9 @@ const fill = (text: string, fields: Record<string, string | number>) =>
 /** The scoutmaster's own verdict on a report, by how reliable it is. */
 export function scoutTrust(reliability: number): { band: "sure" | "good" | "rough" | "poor"; line: string } {
   const pct = Math.round(reliability * 100);
-  if (pct >= 100) return { band: "sure", line: "We stake our lives on every word." };
-  if (pct >= 85) return { band: "good", line: "We are sure of most of this." };
-  if (pct >= 70) return { band: "rough", line: "Take this as a rough guide and no more." };
+  if (pct >= Math.round(SCOUTING.TRUST_BANDS.SURE * 100)) return { band: "sure", line: "We stake our lives on every word." };
+  if (pct >= Math.round(SCOUTING.TRUST_BANDS.GOOD * 100)) return { band: "good", line: "We are sure of most of this." };
+  if (pct >= Math.round(SCOUTING.TRUST_BANDS.ROUGH * 100)) return { band: "rough", line: "Take this as a rough guide and no more." };
   return { band: "poor", line: "We saw little and guessed much. Do not trust this." };
 }
 
@@ -441,8 +444,8 @@ export function scoutMission(
     };
   }
 
-  // Turns past double the minimum buy nothing, so they are not taken.
-  const given = Math.min(turns, minimum * 2);
+  // Turns past the cap buy nothing, so they are not taken.
+  const given = Math.min(turns, minimum * SCOUTING.TURNS_CAP_MULTIPLE);
   const needed = scoutsNeeded(target, scout, given / minimum - 1, beacon);
   const swing = (rng() * 2 - 1) * SCOUTING.SWING;
   const reliability = Math.min(1, sent / needed + swing);

@@ -24,7 +24,7 @@ import { BLACK_MARKET, HOUSING_PER_HEARTHSTEAD, STORAGE_BUILDING } from "../../l
 import type { BuildingId } from "../../lib/constants";
 import { buildingCost, level, shelterCapacity, type Player, type Resource } from "../../lib/engine";
 import type { Ctx, Playbook } from "../types";
-import { DAY, freeBeds, gold, goldReserve, inClan, inPeace, me, RESOURCES, revengesAgainst, settlersPerDay, shielded, stock, tick } from "../view";
+import { DAY, freeBeds, gold, goldReserve, inClan, me, RESOURCES, revengesAgainst, settlersPerDay, shielded, stock, tick } from "../view";
 import { army, armyShort, canBuy, canTrain, fillScreen, muster, nextTierUp, raiseWithin, reserved, type Purse } from "./army";
 import { deposit } from "./clanMember";
 import { bankAllGold, nextCost, roomToRaise } from "./common";
@@ -185,7 +185,7 @@ export const spend: Playbook[] = [
 
       // The siege train and the parapet, each by its own playbook's rules.
       if (!done()) note((await runOf(army, 23, ctx)).note);
-      if (!done() && !inPeace(ctx.b) && !shielded(ctx.b)) {
+      if (!done() && !shielded(ctx.b)) {
         note((await runOf(defence, 26, ctx)).note);
         // Sellswords cost gold alone, and stand in front of the regulars.
         if (!done() && excess(me(ctx.b), "gold") > 0) {

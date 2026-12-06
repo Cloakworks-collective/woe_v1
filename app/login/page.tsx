@@ -6,7 +6,8 @@ import type { Race, RaceModifiers } from "@/lib/constants/races";
 import { devVerify } from "@/app/actions";
 import { FoundingForm, RaiseButton } from "@/components/auth/FoundingForm";
 import { SignInButtons } from "@/components/auth/SignInButtons";
-import { NEWCOMER_SHIELD_HOURS } from "@/lib/constants";
+import { NEWCOMER_SHIELD_HOURS, TURN_MINUTES } from "@/lib/constants";
+import { START } from "@/lib/constants/balance";
 import { devOpenAdmin } from "@/lib/server/admin";
 import { currentPlayerId } from "@/lib/server/auth";
 import { devAuthEnabled, sessionActor } from "@/lib/server/identity";
@@ -142,6 +143,18 @@ export default async function LoginPage({
         </h1>
         <p className="mst-tagline">Raise a banner at first light. Race for the throne.</p>
 
+        {(world.meta.betweenAges || world.meta.endedAt) && (
+          <div className="mst-flash">
+            <Flash
+              err={
+                world.meta.betweenAges
+                  ? "No age is open. The next one has not begun — come back when it dawns."
+                  : `${world.meta.eraName} has ended. Its final ladder stands; the next age has not begun.`
+              }
+            />
+          </div>
+        )}
+
         {/* The founding: race muster + charter, one form. */}
         <FoundingForm>
           <fieldset className="mst-muster" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -222,7 +235,8 @@ export default async function LoginPage({
                 ) : (
                   <>
                     No account, no email — the throne is yours the moment you click. You begin with
-                    5,000 gold, 1,000 of each resource, 100 souls, and a {NEWCOMER_SHIELD_HOURS}-hour
+                    {START.GOLD.toLocaleString("en-US")} gold, {START.RESOURCES_EACH.toLocaleString("en-US")} of each resource,{" "}
+                    {(START.IDLE_PEASANTS + START.LIGHT_FOOTMEN).toLocaleString("en-US")} souls, and a {NEWCOMER_SHIELD_HOURS}-hour
                     shield. A guest&apos;s kingdom lasts those {NEWCOMER_SHIELD_HOURS} hours:{" "}
                     <b>save it</b> with Google, Discord or email at any point to keep it and step
                     into the wider realm.
@@ -275,7 +289,7 @@ export default async function LoginPage({
         )}
 
         <p className="mst-colophon">
-          One turn every ten minutes · settlers arrive at dawn · the ladder is the world.
+          One turn every {TURN_MINUTES} minutes · settlers arrive at dawn · the ladder is the world.
           {" · "}
           <a href="/spectate">🔭 Watch the realm live →</a>
         </p>

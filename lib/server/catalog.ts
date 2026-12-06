@@ -3,6 +3,9 @@
 // guide. It is hand-kept beside the pipeline; `catalog.test.ts` fails if a
 // command in it is not one the pipeline knows.
 
+import { BUILD_BATCH_MAX, CHAT, CLAN_ORDERS, MERCENARIES, TURNS_PER_DAY } from "../constants";
+import { rebuiltOnRules } from "../constants/rules";
+
 export interface CatalogEntry {
   name: string;
   group: string;
@@ -17,6 +20,20 @@ const ARM = "footman|archer|cavalry";
 const TIER = "light|medium|heavy";
 const WORK = "storage|hall|wonder|beacon";
 
+/** The sellsword cap as "3 for every 7": the smallest whole pair that says
+ *  MERCENARIES.CAP_RATIO, or a percentage where no small pair does. */
+const MERC_CAP = (() => {
+  const ratio = MERCENARIES.CAP_RATIO;
+  for (let own = 1; own <= 20; own++) {
+    const hired = ratio * own;
+    if (Math.abs(hired - Math.round(hired)) < 1e-9) return `${Math.round(hired)} for every ${own}`;
+  }
+  return `${Math.round(ratio * 100)} for every 100`;
+})();
+/** "one day", "2 days". */
+const ORDER_DEFAULT =
+  () => CLAN_ORDERS.ORDER_DEFAULT_DAYS === 1 ? "one day" : `${CLAN_ORDERS.ORDER_DEFAULT_DAYS} days`;
+
 const e = (group: string, name: string, args: Record<string, string> = {}, note?: string): CatalogEntry => ({
   name,
   group,
@@ -24,17 +41,17 @@ const e = (group: string, name: string, args: Record<string, string> = {}, note?
   note,
 });
 
-export const CATALOG: CatalogEntry[] = [
+export const CATALOG: CatalogEntry[] = rebuiltOnRules(() => ([
   e("economy", "setTax", { rate: "0..1" }),
   e("economy", "assignWorkers", { role: "farmers|quarrymen|miners|lumberjacks|merchants|researchers", count: "int" }),
   e("economy", "recallWorkers", { role: "farmers|quarrymen|miners|lumberjacks|merchants|researchers", count: "int" }),
   e("economy", "bank", { amount: "int (negative withdraws)" }),
   e("economy", "bankRes", { what: RES, amount: "int (negative withdraws)" }),
-  e("economy", "setRecruitHour", { offset: "0..143 ticks after the age's dawn" }),
+  e("economy", "setRecruitHour", { offset: `0..${TURNS_PER_DAY - 1} ticks after the age's dawn` }),
   e("economy", "vacation", { away: "true|false" }, "Queued while a revenge is open against you."),
 
   e("economy", "examAnswer", { index: "question number, in order from 0", choice: "option number" }, "The Collegium examination: a one-time endowment once passed."),
-  e("build", "build", { id: "building id", "count?": "1..50" }),
+  e("build", "build", { id: "building id", "count?": `1..${BUILD_BATCH_MAX}` }),
   e("build", "repairWalls"),
   e("build", "repairBuilding", { id: "building id" }),
   e("research", "setResearch", { field: "research field id" }),
@@ -47,7 +64,7 @@ export const CATALOG: CatalogEntry[] = [
   e("army", "dischargeSpies", { count: "int" }),
   e("army", "dischargeScouts", { count: "int" }),
   e("army", "dischargeEngineers", { count: "int" }),
-  e("army", "buyMercs", { type: `${ARM}|engineer|spy|scout`, tier: TIER, count: "int" }, "Capped at 3 for every 7 of your own of the same arm."),
+  e("army", "buyMercs", { type: `${ARM}|engineer|spy|scout`, tier: TIER, count: "int" }, `Capped at ${MERC_CAP} of your own of the same arm.`),
   e("army", "dismissMercs", { type: `${ARM}|engineer|spy|scout`, tier: TIER, count: "int" }),
   e("army", "rest", { points: "stamina points to buy back with food" }),
 
@@ -77,7 +94,7 @@ export const CATALOG: CatalogEntry[] = [
   e("market", "blackMarketBuy", { resource: RES, amount: "int" }),
   e("market", "blackMarketSell", { resource: RES, amount: "int" }),
 
-  e("talk", "chat", { channel: "clan|dm:<empireId>", body: "text, 800 characters at most" }),
+  e("talk", "chat", { channel: "clan|dm:<empireId>", body: `text, ${CHAT.MAX_LENGTH} characters at most` }),
   e("talk", "blockRuler", { targetId: "empire id" }),
   e("talk", "unblockRuler", { targetId: "empire id" }),
 
@@ -117,7 +134,7 @@ export const CATALOG: CatalogEntry[] = [
     "targetId?": "empire id",
     "atTick?": "tick to act on",
     "text?": "300 characters at most",
-    "forTicks?": "how long it stands; one day by default",
+    "forTicks?": `how long it stands; ${ORDER_DEFAULT()} by default`,
   }, "Leadership only."),
   e("clan-orders", "clanOrderAnswer", { orderId: "order id", answer: "accepted|declined|done" }),
   e("clan-orders", "clanOrderCancel", { orderId: "order id" }),
@@ -128,7 +145,7 @@ export const CATALOG: CatalogEntry[] = [
     "targetId?": "empire id",
     "atTick?": "tick",
     "text?": "300 characters at most",
-    "forTicks?": "how long it stands; one day by default",
-  }, "Any member. Three open requests at most."),
+    "forTicks?": `how long it stands; ${ORDER_DEFAULT()} by default`,
+  }, `Any member. ${CLAN_ORDERS.OPEN_ASKS_EACH} open requests at most.`),
   e("clan-orders", "clanAskAnswer", { askId: "request id", "close?": "1 to close it" }),
-];
+]));

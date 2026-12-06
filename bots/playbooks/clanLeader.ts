@@ -14,7 +14,7 @@ import { clanBuildFunding, repairClanBuilding, worksLevel, type Clan } from "../
 import { peaceable } from "../character";
 import { clanNameFor } from "../founder";
 import type { Briefing, Ctx } from "../types";
-import { gold, inClan, inPeace, ladderRow, leadsBotClan, me, tick } from "../view";
+import { gold, inClan, ladderRow, leadsBotClan, me, tick } from "../view";
 import { CLAN_REVENGE, WORK_RES, give, myId, nextWork, obeyDeposit, softTargets, workCost, type Order } from "./clanMember";
 import { clanOf } from "./common";
 import { did, int, NO, play, text } from "./kit";
@@ -238,7 +238,7 @@ const standingPosture = (ctx: Ctx): Order | undefined => myOrders(ctx).find((o) 
 
 /** The enemy member the clan should look at next: the thinnest garrison that no scouting order already names. */
 function scoutTarget(ctx: Ctx, c: ClanView) {
-  if (inPeace(ctx.b) || myOrders(ctx).some((o) => o.kind === "scout")) return undefined;
+  if (myOrders(ctx).some((o) => o.kind === "scout")) return undefined;
   return c.wars.filter((w) => w.truce === "none").flatMap((w) => softTargets(ctx, w.clanId))[0];
 }
 

@@ -10,7 +10,7 @@ import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
-import { ACTION_INFO, ALLIANCE, REVENGE_WINDOW_HOURS, TICKS_PER_HOUR, TRUCE, TRUST, WAR } from "@/lib/constants";
+import { ACTION_INFO, ACTION_TURNS, ALLIANCE, BUILDING_INTEGRITY_FLOOR, LOOT, REVENGE_WINDOW_HOURS, TICKS_PER_HOUR, TRUCE, TRUST, WAR } from "@/lib/constants";
 import {
   clanRevengeAgainst,
   liveReparations,
@@ -258,10 +258,10 @@ export default async function ClanWarPage({
       ) : (
         <Panel title="No wars">
           <p style={{ fontSize: 14.5 }}>
-            {clan.name} fights no one. In a clan war both sides deal double damage and raids take everything left
+            {clan.name} fights no one. In a clan war both sides deal +{Math.round(WAR.DAMAGE_BONUS * 100)}% damage and raids take {Math.round(LOOT.WAR_SHARE * 100)}% of what is left
             outside the storehouses. The first clan to kill {fmt(WAR.NET_REGULAR_KILLS_TO_WIN)} more regulars in its
             attacks than the other wins: the losers give up {Math.round(WAR.XP_TRANSFER * 100)}% of their experience
-            and pay reparations for {WAR.TRIBUTE_TURNS / TICKS_PER_HOUR} hours.
+            and pay reparations for {WAR.TRIBUTE_HOURS} hours.
           </p>
         </Panel>
       )}
@@ -283,8 +283,8 @@ export default async function ClanWarPage({
       {enemyClans.length > 0 && (
         <Panel title="War Front — break the enemy's works" info={ACTION_INFO.clanBombard} guide="/guide#clans">
           <p className="panel-lede">
-            Any member may fire, once the enemy&apos;s Beacon grace is spent. A bombardment costs 10 action turns
-            and crewed trebuchets, and cracks the work toward its 50% floor.
+            Any member may fire, once the enemy&apos;s Beacon grace is spent. A bombardment costs {ACTION_TURNS.CLAN_BOMBARD_COST} action turns
+            and crewed trebuchets, and cracks the work toward its {Math.round(BUILDING_INTEGRITY_FLOOR * 100)}% floor.
           </p>
           <ClanBombardTargets mine={clan} enemies={enemyClans} tick={tick} turnsAvailable={p.turnsAvailable} path="/clan/war" />
         </Panel>
@@ -318,7 +318,7 @@ export default async function ClanWarPage({
             </select>
             <ReqTip
               heading="Declare war"
-              body={`Open a clan war on the chosen banner. Once each side's Beacon grace is spent, blows land double and raids take everything left outside the storehouses. ${ACTION_INFO.clanWarWon}`}
+              body={`Open a clan war on the chosen banner. Once each side's Beacon grace is spent, blows land +${Math.round(WAR.DAMAGE_BONUS * 100)}% harder and raids take ${Math.round(LOOT.WAR_SHARE * 100)}% of what is left outside the storehouses. ${ACTION_INFO.clanWarWon}`}
               note="Leader and Vice only. It ends by victory, by a truce that holds, or by going quiet."
             >
               <Btn className="btn" style={{ background: "linear-gradient(var(--warn),var(--warn))", borderColor: "#511207" }}>

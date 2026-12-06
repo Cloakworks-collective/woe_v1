@@ -16,6 +16,7 @@ import {
   RESEARCH_GUIDE,
   RESEARCH_INFO,
   WORK_QUEUE_CAP,
+  maxLevel,
   researchCost,
   researchOutputAtLevel,
 } from "@/lib/constants";
@@ -183,7 +184,7 @@ export default async function ResearchPage({
           <b>Every field is researchable at any time</b> — the Collegium sets only the <b>speed</b>,
           not the ceiling: a small library still learns anything, it just crawls. Scholars are{" "}
           <b>unlimited</b>, and each Collegium level lifts how much research every one of them makes
-          ({researchOutputAtLevel(1)}/turn at L1 up to {researchOutputAtLevel(10)} at L10). But research grows <b>progressively dearer</b> — each
+          ({researchOutputAtLevel(1)}/turn at L1 up to {researchOutputAtLevel(maxLevel("collegium"))} at L{maxLevel("collegium")}). But research grows <b>progressively dearer</b> — each
           level you earn, in any field, makes the next cost more — so the{" "}
           <b>order you research in is the strategy</b>.
           Scholars study one field at a time, and{" "}

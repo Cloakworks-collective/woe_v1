@@ -9,7 +9,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
 import { ResIcon } from "@/components/ResIcon";
-import { researchOutputAtLevel, workerOutputAtLevel, TRAINING_COSTS, UNIT_GUIDE, UNIT_INFO, CARAVAN_CAPACITY_PER_MARKET_LEVEL } from "@/lib/constants";
+import { maxLevel, researchOutputAtLevel, workerOutputAtLevel, TRAINING_COSTS, UNIT_GUIDE, UNIT_INFO, CARAVAN_CAPACITY_PER_MARKET_LEVEL } from "@/lib/constants";
 import {
   caravanDeliveryTurns,
   covertCap,
@@ -23,7 +23,7 @@ import {
   type WorkerRole,
   wonderDiscount,
 } from "@/lib/engine";
-import { COVERT_CAPS, MERCENARIES } from "@/lib/constants";
+import { COVERT_CAPS, MERCENARIES, SCORE, SPYING } from "@/lib/constants";
 import { getGame } from "@/lib/server/session";
 
 export const metadata = { title: "Workers & Levy" };
@@ -208,7 +208,7 @@ export default async function TrainPage({
       <div id="workers">
       <Panel
         title="The Assignment Hall"
-        info={`Worker assignment is free and reversible. EVERY worker is UNLIMITED — you only need the building. Its level raises how effective each worker is: farmers, quarrymen, miners and lumberjacks make ${workerOutputAtLevel(1)}/turn at L1 up to ${workerOutputAtLevel(10)} at L10, while scholars make ${researchOutputAtLevel(1)} up to ${researchOutputAtLevel(10)} research a turn; each Market Square level lets every caravan carry another ${CARAVAN_CAPACITY_PER_MARKET_LEVEL.toLocaleString("en-US")} goods AND shortens the road to the Bazaar (${caravanDeliveryTurns(1)} turns at L1 down to ${caravanDeliveryTurns(10)} at L10).`}
+        info={`Worker assignment is free and reversible. EVERY worker is UNLIMITED — you only need the building. Its level raises how effective each worker is: farmers, quarrymen, miners and lumberjacks make ${workerOutputAtLevel(1)}/turn at L1 up to ${workerOutputAtLevel(maxLevel("grange"))} at L${maxLevel("grange")}, while scholars make ${researchOutputAtLevel(1)} up to ${researchOutputAtLevel(maxLevel("collegium"))} research a turn; each Market Square level lets every caravan carry another ${CARAVAN_CAPACITY_PER_MARKET_LEVEL.toLocaleString("en-US")} goods AND shortens the road to the Bazaar (${caravanDeliveryTurns(1)} turns at L1 down to ${caravanDeliveryTurns(maxLevel("market_square"))} at L${maxLevel("market_square")}).`}
         guide="/guide#grow"
       >
         {/* The number every decision on this page is made against. It was only
@@ -270,7 +270,7 @@ export default async function TrainPage({
       <div id="shadows" />
       <Panel
         title="The Muster — spies &amp; scouts"
-        info="Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — three for every seven of your own (so about 30% of the whole host) — . On a spy mission the hired go first, and nine caught in ten are hired while any are in the party. Both count on the ladder: 60 points for each of your own, 30 for each hired."
+        info={`Your whole covert corps in one place: raise your own, or hire sellswords of the same arm. Neither costs population or a barracks bed — agents live in town — and hired ones are capped against your own — ${pct(MERCENARIES.CAP_RATIO)} of your own (so about ${pct(MERCENARIES.CAP_RATIO / (1 + MERCENARIES.CAP_RATIO))} of the whole host) — . On a spy mission the hired go first, and ${pct(SPYING.DEATHS.HIRED_SHARE)} of those caught are hired while any are in the party. Both count on the ladder: ${SCORE.PER_AGENT} points for each of your own, ${SCORE.PER_MERC_AGENT} for each hired.`}
         guide="/guide#shadows"
       >
         <div className="card-grid">

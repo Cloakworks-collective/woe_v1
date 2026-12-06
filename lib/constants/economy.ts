@@ -27,3 +27,18 @@ export {
  *  combat rule (regulars of an arm gate its hirelings) rather than an economic
  *  one. Re-exported here so economy callers keep one import. */
 export { MERCENARIES } from "./battleBalance";
+
+/** Limits and ladders moved out of the code (spec/ages.md §10). */
+export {
+  MAX_BUILDING_LEVEL,
+  MAX_TIERED_LEVEL,
+  COST_BAND_TOP_LEVELS,
+  TRAINER_LEVEL_FOR_TIER,
+  TROOP_COST_FLOOR,
+  BUILD_BATCH_MAX,
+  ONBOARDING,
+  STRENGTH_BANDS,
+  CLAN_ORDERS,
+  BOT_PLAN,
+  AGENT_RATE,
+} from "./balance";

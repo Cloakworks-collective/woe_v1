@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Cinzel } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
+import { RulesInForce } from "@/components/RulesInForce";
+import { rulesInPlay } from "@/lib/server/ages";
 
 /** Medieval display face for headings — body text stays Georgia for reading. */
 const cinzel = Cinzel({
@@ -21,9 +23,15 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = (await cookies()).get("woe_theme")?.value === "dark" ? "dark" : "light";
+  // The age's rules, put in force here on the server and handed to the
+  // browser's copy of the engine (spec/ages.md §3).
+  const rules = await rulesInPlay();
   return (
     <html lang="en" data-theme={theme} className={cinzel.variable}>
-      <body>{children}</body>
+      <body>
+        <RulesInForce rulesKey={rules.key} values={rules.values} />
+        {children}
+      </body>
     </html>
   );
 }

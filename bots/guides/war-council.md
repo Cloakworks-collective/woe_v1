@@ -16,7 +16,7 @@ For the leader of an all-bot clan only. Declares wars, names timed strikes and w
    - Otherwise, ahead by 500 or more in a war past its grace with no truce: `press`.
    - Cancel the standing posture (`clanOrderCancel {orderId}`), then `clanOrder {kind: "posture", toId: "all", what, forTicks: 144}`.
    - The council never orders `stand_down`; a posture stands until it lapses or is replaced.
-3. Name a scout target: outside the opening peace, and only when no scouting order stands, the enemy member with the thinnest garrison label, then the lowest score, in a war with no truce: `clanOrder {kind: "scout", toId: "all", targetId, forTicks: 144}`.
+3. Name a scout target: only when no scouting order stands, the enemy member with the thinnest garrison label, then the lowest score, in a war with no truce: `clanOrder {kind: "scout", toId: "all", targetId, forTicks: 144}`.
 
 ## What goes wrong
 - Grace: blows land at peacetime rates for 6 hours plus 6 per level of the enemy's Beacon.

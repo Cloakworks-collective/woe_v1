@@ -8,7 +8,7 @@ import type { ResearchField } from "../constants/research";
 import type { ArcherOrder, CatapultOrder, FirePotTarget,
   ParapetPiece, SallyOrder, TownAim, TrebuchetTarget } from "../constants/battleBalance";
 import type { ScoutOrder } from "../constants/covertBalance";
-import { EFFECT_PER_LEVEL, EXPERIENCE, MAX_FIELD_LEVEL, RESEARCH_EFFECT_PER_LEVEL, shelterAtLevel } from "../constants";
+import { EXPERIENCE, MAX_FIELD_LEVEL, researchEffect, shelterAtLevel } from "../constants";
 
 export type Resource = "food" | "wood" | "stone" | "ore";
 export type Tier = "light" | "medium" | "heavy";
@@ -251,8 +251,8 @@ export interface Player {
   race: Race;
   /**
    * An AI ruler: an empire played by an agent through the command API
-   * (spec/ai_bots.md). Shown to every player. NOT the same as `isBot`, which
-   * marks the seeded passive targets that never act.
+   * (spec/ai_bots.md). Shown to every player. Otherwise an AI ruler is an
+   * empire like any other, under the same rules.
    */
   isAgent?: boolean;
   /** Agents only: the bot clan this bot is reserved for. A spoken-for bot can
@@ -264,7 +264,6 @@ export interface Player {
   agentWindow?: { startMs: number; count: number; total: number };
   /** Agents only: recent idempotency keys and what each command answered. */
   agentReplies?: { key: string; result: { ok: boolean; message?: string } }[];
-  isBot?: boolean;
   /**
    * The ACCOUNT that founded this empire — the person, as opposed to the empire
    * they are running this age.
@@ -339,6 +338,14 @@ export interface Player {
    *  capacity × integrity (a wrecked store spills). Manual for everyone;
    *  Charter holders auto-vault each tick. Absent on old saves = all zeros. */
   bankedResources?: Record<Resource, number>;
+  /**
+   * The late joiner's head start (spec/ages.md §13, LATE_START): gold and goods
+   * only this realm can spend, on its own building, training, siege gear,
+   * sellswords and repairs — drawn before the purse. Nothing else can touch
+   * it: it is not loose, not vaulted, not lootable, stealable, giftable,
+   * depositable or saleable. Absent for everyone who founds on time.
+   */
+  endowment?: { gold: number; resources: Record<Resource, number> };
   turnsAvailable: number; // action turns — the army's clock
   /** The covert clock. Accrues at half the action-turn rate and caps far
    *  lower, and BOTH spies and scouts spend from it — so every turn spent
@@ -541,7 +548,7 @@ export type TurnYield = Record<ClanResource, number>;
 
 /**
  * Reparations owed to a clan that won a war. Held by the WINNER. For
- * WAR.TRIBUTE_TURNS, every payer hands over WAR.TRIBUTE_RATE of what their
+ * WAR.TRIBUTE_HOURS, every payer hands over WAR.TRIBUTE_RATE of what their
  * realm makes each turn, and never less than that share of `payers[id]`.
  */
 export interface Reparation {
@@ -1303,6 +1310,35 @@ export function spendGold(p: Player, amount: number): boolean {
   return true;
 }
 
+/** What the realm may spend on its OWN works (building, training, siege gear,
+ *  sellswords, repairs): the purse plus the late joiner's endowment. Trade,
+ *  gifts, clan dues and tribute read the purse alone. */
+export function worksGold(p: Player): number {
+  return purseGold(p) + (p.endowment?.gold ?? 0);
+}
+export function worksRes(p: Player, r: Resource): number {
+  return purseRes(p, r) + (p.endowment?.resources[r] ?? 0);
+}
+
+/** Pay for the realm's own works: the endowment first, then the purse (loose
+ *  first). False, and nothing taken, when the two together fall short. */
+export function spendOnWorksGold(p: Player, amount: number): boolean {
+  if (amount <= 0) return true;
+  if (worksGold(p) < amount) return false;
+  const e = p.endowment;
+  const fromGift = e ? Math.min(e.gold, amount) : 0;
+  if (e) e.gold -= fromGift;
+  return spendGold(p, amount - fromGift);
+}
+export function spendOnWorksRes(p: Player, r: Resource, amount: number): boolean {
+  if (amount <= 0) return true;
+  if (worksRes(p, r) < amount) return false;
+  const e = p.endowment;
+  const fromGift = e ? Math.min(e.resources[r], amount) : 0;
+  if (e) e.resources[r] -= fromGift;
+  return spendRes(p, r, amount - fromGift);
+}
+
 /** Vaulted goods, defaulting to zeros for empires saved before banking. */
 export function bankedRes(p: Player): Record<Resource, number> {
   return p.bankedResources ?? { food: 0, wood: 0, stone: 0, ore: 0 };
@@ -1339,7 +1375,7 @@ export function researchLevel(p: Player, field: ResearchField): number {
  */
 export function shelterCapacity(p: Player, building: BuildingId): number {
   const base = shelterAtLevel(building, level(p, building));
-  const perLevel = RESEARCH_EFFECT_PER_LEVEL.granarycraft ?? EFFECT_PER_LEVEL;
+  const perLevel = researchEffect("granarycraft");
   return base * (1 + researchLevel(p, "granarycraft") * perLevel);
 }
 

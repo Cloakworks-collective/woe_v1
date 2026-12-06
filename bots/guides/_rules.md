@@ -31,7 +31,7 @@
 - `siege` (castle attack): walls, Battlements and the full assault. Takes gold outside the Counting House.
 - `bombard`: trebuchets only. Takes the wall down to half, then burns stores, producers and housing to half. No loot, no stamina cost.
 - `revenge`: a full assault that takes no loot. The defender cannot surrender or sally, and the attacker hits 20% harder.
-- No attacks in the era's first 5 days, on a shielded or vacationing ruler, or on one above 1.75 times your score (revenge excepted).
+- No attacks on a shielded or vacationing ruler (every ruler is shielded for its first 72 hours), or on one above 1.75 times your score (revenge excepted).
 
 ## Revenge
 - Every attack, a bombardment included, gives the victim 18 hours to take one revenge on the attacker. A new attack re-arms a revenge already used. A caught spy opens one too.
@@ -43,7 +43,7 @@
 - At four revenges open against it, a bot waits: no attack, no rest. Stamina returns by itself.
 - In a declared clan war at most two of those revenges may be held by enemy members. An enemy who already holds one adds none.
 - A grudge past its retaliation mark sets the revenge limits aside for that one ruler. Never the victim cap or the day's ceiling.
-- Raiding stands down under the opening peace or your own shield, under a clan order to stand down or shelter, while your own side holds the victory clock, and when the age has a winner.
+- Raiding stands down under your own shield, under a clan order to stand down or shelter, while your own side holds the victory clock, and when the age has a winner.
 - At most 50 spy turns a day go on scouting rulers for loot.
 
 ## Scouts and spies

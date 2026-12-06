@@ -332,9 +332,10 @@ server; the game never sees it.
   replayed; a store outside that commit could record a command that never
   landed, or miss one that did.
 - Command counts and last-seen are recorded for the admin page.
-- **`agent` is not `isBot`.** `isBot` marks the seeded passive targets and is
-  special-cased on the assumption they never act. An agent acts, and takes the
-  ordinary rules except where the table below says otherwise.
+- **An agent is a player.** It is marked `isAgent` so everyone can see it is
+  an AI ruler, and takes the ordinary rules except where the table below says
+  otherwise. (There are no seeded empires: the dev seed and its `isBot` flag
+  were removed on 2026-12-05.)
 
 **Agents play by the ordinary rules, and may win the age (DECIDED).** An
 agent empire is ranked, accrues the hold-clocks and can take the crown like
@@ -346,7 +347,7 @@ are settled here:
 | Question | Recommendation |
 |---|---|
 | Bots per operator | Capped on the operator row (`bot_cap`) |
-| Retire | The key is revoked and the empire stands unmanned until the age ends, a passive target like a seeded bot |
+| Retire | The key is revoked and the empire stands unmanned until the age ends, like any ruler who stops playing |
 | Briefing and catalog | The catalog is public; the briefing is open to agent keys only, each for its own empire (DECIDED, `ai_bots.md`) |
 | Who may be an operator | The admin only. The tables do not assume it |
 | Watching a bot | A read-only variant of the admin console's impersonation, which today is read-write |

@@ -17,24 +17,30 @@
 //   turns/hours/days · durations            pts · ranking score points
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { ATTACK_HISTORY_HOURS } from "./battleBalance";
 import type { BuildingId } from "./buildings";
 import type { Curve } from "./curves";
 import type { Race, RaceModifiers } from "./races";
 
 // ─── 1 · TIME & PACING ──────────────────────────────────────────────────────
 
-export const TURN_MINUTES = 10; // minutes of real time per game turn
-export const TURNS_PER_DAY = 144; // one game "day" (dawn to dawn)
-export const TICKS_PER_HOUR = 6;
+/** Minutes of real time per game turn. FIXED for every age (spec/ages.md):
+ *  the heartbeat cron runs on it, and catch-up caps are counted in turns. The
+ *  day and the hour below are derived from it, never typed. */
+export const TURN_MINUTES = 10;
+export const TICKS_PER_HOUR = 60 / TURN_MINUTES; // 6
+export const TURNS_PER_DAY = 24 * TICKS_PER_HOUR; // 144 — one game "day" (dawn to dawn)
 
 /** How many game days the FULL report of a battle can be opened for. After
  *  that only its one-line entry in the chronicles remains. */
-export const BATTLE_REPORT_DAYS = 5; // days
+export let BATTLE_REPORT_DAYS = 5; // days
 
-/** No attacks of any kind during the first N days of an era. */
-export const ERA_PEACE_DAYS = 5; // days
-/** Attack immunity for players joining mid-era. */
-export const NEWCOMER_SHIELD_HOURS = 72; // hours
+/** How long a newly founded empire cannot be attacked, scouted or spied on,
+ *  from the turn it is founded. The only opening protection: there is no
+ *  age-wide peace (removed 2026-12-05) — everyone who founds on the first day
+ *  is shielded together. Attacking drops your own shield. A guest's whole life
+ *  is this long too (spec/auth.md). */
+export let NEWCOMER_SHIELD_HOURS = 72; // hours
 
 // ─── 2 · STARTING EMPIRE ────────────────────────────────────────────────────
 
@@ -60,9 +66,35 @@ export const START = {
   } as Partial<Record<BuildingId, number>>,
 };
 
+/**
+ * THE LATE JOINER'S HEAD START (spec/ages.md §13). Someone founding N whole
+ * days after the age opened gets, on top of START, a SHARE of what a steady
+ * player builds in that time: more people, and an ENDOWMENT of gold and goods.
+ *
+ * The endowment is a purse only its owner can spend, on the realm's own
+ * building, training, research and repairs. Nothing can loot it, steal it,
+ * gift it, deposit it or sell it — so an unplayed second account holds nothing
+ * worth farming. The extra people come housed and guarded, or the first dawn
+ * would scatter them.
+ *
+ * The per-day figures describe a steady player, measured by the bot sandbox
+ * (`pnpm bots:sim`, spec/ages.md §13). SHARE 0 is the rule before this
+ * existed: everyone starts from START alone.
+ */
+export const LATE_START = {
+  /** How much of a steady player's growth is handed over (0–1). */
+  SHARE: 0,
+  PEOPLE_PER_DAY: 31,
+  GOLD_PER_DAY: 90_000,
+  /** Of each of food, wood, stone and ore. */
+  RESOURCES_PER_DAY: 50_000,
+  /** The grant stops growing after this many days late. */
+  MAX_DAYS: 30,
+};
+
 // ─── 3 · POPULATION & GROWTH ────────────────────────────────────────────────
 
-export const HOUSING_PER_HEARTHSTEAD = 10; // beds per hearthstead
+export let HOUSING_PER_HEARTHSTEAD = 10; // beds per hearthstead
 
 /**
  * DAILY SETTLER INTAKE — four things people look at before moving in.
@@ -164,9 +196,9 @@ export const SETTLEMENT_TITLES = [
  * the swing. Re-derive with `SIM_ONLY=buildings pnpm sim` — the slider section
  * prints this trade-off level by level for a range of candidate values.
  */
-export const GOLD_PER_CIVILIAN_AT_FULL_TAX = 50; // gold/turn
+export let GOLD_PER_CIVILIAN_AT_FULL_TAX = 50; // gold/turn
 
-export const DEFAULT_TAX_RATE = 0.5; // frac
+export let DEFAULT_TAX_RATE = 0.5; // frac
 
 /**
  * The production model: workers are UNLIMITED; each building level lifts every
@@ -205,7 +237,7 @@ export const WORKER_OUTPUT_CURVE: Curve = { kind: "linear", base: 0, perX: 10 };
 export const RESEARCH_OUTPUT_CURVE: Curve = { kind: "linear", base: 0, perX: 10 };
 
 /** Food consumed per person (civilians + regular troops) per turn. */
-export const FOOD_UPKEEP_PER_PERSON = 0.1; // food/turn
+export let FOOD_UPKEEP_PER_PERSON = 0.1; // food/turn
 
 /**
  * WORKING costs more than living. Every ASSIGNED worker eats this on top of the
@@ -227,7 +259,7 @@ export const FOOD_UPKEEP_PER_PERSON = 0.1; // food/turn
  * Farmers are the counterweight — an L10 human farmer grows 62.5/turn and so
  * carries roughly twelve other workers. That ratio IS the food economy.
  */
-export const WORKER_FOOD_PER_TURN = 5; // food/turn per assigned worker
+export let WORKER_FOOD_PER_TURN = 5; // food/turn per assigned worker
 
 // Vacation — stepping away from the age entirely. Not to be confused with a
 // battlefield yield (see YIELD below): vacation is a standing state you choose
@@ -248,13 +280,14 @@ export const WORKER_FOOD_PER_TURN = 5; // food/turn per assigned worker
 // long absence from being a dead loss — but it is still a real cut, so nobody
 // treats vacation as a research strategy. It runs on food like everything else:
 // a STARVING empire researches nothing, away or not (see processTurnTick).
-export const VACATION_TAX_FACTOR = 0.5; // × on tax income
-export const VACATION_PRODUCTION_FACTOR = 0.2; // × on resource production (−80%)
-export const VACATION_RESEARCH_FACTOR = 0.3; // × on research points (−70%)
-export const VACATION_DAYS_PER_ERA = 20; // days, cumulative per era
-export const VACATION_TICKS_PER_ERA = VACATION_DAYS_PER_ERA * TURNS_PER_DAY;
+export let VACATION_TAX_FACTOR = 0.5; // × on tax income
+export let VACATION_PRODUCTION_FACTOR = 0.2; // × on resource production (−80%)
+export let VACATION_RESEARCH_FACTOR = 0.3; // × on research points (−70%)
+export let VACATION_DAYS_PER_ERA = 20; // days, cumulative per era
+export let VACATION_TICKS_PER_ERA = VACATION_DAYS_PER_ERA * TURNS_PER_DAY; // derived
 /** After returning from vacation, no fresh attacks for this long (revenge exempt). */
-export const VACATION_REATTACK_COOLDOWN_TICKS = 18 * TICKS_PER_HOUR;
+export let VACATION_REATTACK_COOLDOWN_HOURS = 18; // hours
+export let VACATION_REATTACK_COOLDOWN_TICKS = VACATION_REATTACK_COOLDOWN_HOURS * TICKS_PER_HOUR; // derived
 
 // Coming home. The moment vacation lifts you are a target again, and a ruler
 // who logs in to a raid already in their inbox has been punished for coming
@@ -266,9 +299,11 @@ export const VACATION_REATTACK_COOLDOWN_TICKS = 18 * TICKS_PER_HOUR;
 // rolling immunity, and it is gated behind a MINIMUM absence so that hopping
 // out and back for a minute earns nothing at all.
 /** You must have been away at least this long for the return shield to apply. */
-export const VACATION_RETURN_SHIELD_MIN_TICKS = 6 * TICKS_PER_HOUR; // 6 hours
-/** How long that shield lasts — 6 turns, one hour. */
-export const VACATION_RETURN_SHIELD_TICKS = 1 * TICKS_PER_HOUR;
+export let VACATION_RETURN_SHIELD_MIN_HOURS = 6; // hours
+export let VACATION_RETURN_SHIELD_MIN_TICKS = VACATION_RETURN_SHIELD_MIN_HOURS * TICKS_PER_HOUR; // derived
+/** How long that shield lasts — one hour. */
+export let VACATION_RETURN_SHIELD_HOURS = 1; // hours
+export let VACATION_RETURN_SHIELD_TICKS = VACATION_RETURN_SHIELD_HOURS * TICKS_PER_HOUR; // derived
 
 // Mercenaries — instant strength you rent. They cost no population and no
 // training time, which is their whole appeal; everything else about them is
@@ -286,7 +321,7 @@ export const VACATION_RETURN_SHIELD_TICKS = 1 * TICKS_PER_HOUR;
  * of the same arm and pays them off the instant those regulars fall. They cost
  * gold to GET, not to KEEP.
  */
-export const MERC_UPKEEP_GOLD_PER_TURN = 0; // gold/turn — retired, see above
+export let MERC_UPKEEP_GOLD_PER_TURN = 0; // gold/turn — retired, see above
 
 /**
  * Up-front gold for ONE sellsword of each arm, at light tier — the mercenary
@@ -309,7 +344,7 @@ export const MERC_UPKEEP_GOLD_PER_TURN = 0; // gold/turn — retired, see above
  * Clan Wonder discount and Free Companies — see mercPrice() in commands.ts,
  * which is the ONE place that arithmetic lives.
  */
-export const MERC_PRICE_MULTIPLE = 6; // × the arm's raised gold cost
+export let MERC_PRICE_MULTIPLE = 6; // × the arm's raised gold cost
 
 export const MERC_PRICE_BY_ARM = {
   footman: 600, // 100 raised
@@ -416,13 +451,13 @@ export const PRODUCER_COST = {
 /** Cost MULTIPLIER for a producer as a curve of x = target level. */
 export const PRODUCER_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${PRODUCER_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${PRODUCER_COST.RATE} ^ (x - 1)`; },
 };
 
 /** Cost MULTIPLIER for a storehouse as a curve of x = target level. */
 export const STORAGE_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${STORAGE_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${STORAGE_COST.RATE} ^ (x - 1)`; },
 };
 
 // ─── 5 · BUILDING COSTS ─────────────────────────────────────────────────────
@@ -431,7 +466,7 @@ export const STORAGE_COST_CURVE: Curve = {
 
 /** Cost MULTIPLIER as a curve of x = target level. Default: ×1.5 per level. */
 export const BUILDING_COST_CURVE: Curve = { kind: "expr", formula: "1.5 ^ (x - 1)" };
-export const GOLD_COST_SHARE = 0.5; // frac of the resource cost, paid in gold
+export let GOLD_COST_SHARE = 0.5; // frac of the resource cost, paid in gold
 
 export const BASE_COSTS = {
   /**
@@ -557,7 +592,7 @@ export const WALLS_COST = {
  *  is float dust a reader of the Codex should never see. */
 export const WALLS_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${WALLS_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${WALLS_COST.RATE} ^ (x - 1)`; },
 };
 
 /**
@@ -592,17 +627,17 @@ export const HOUSING_COSTS = {
   muster_hall: { gold: 3000, wood: 500, stone: 700, ore: 0 },
 } as const;
 
-export const TROOPS_PER_MUSTER_HALL = 10; // beds per hall
+export let TROOPS_PER_MUSTER_HALL = 10; // beds per hall
 
 /** Wall repair: damagedFraction × wall build cost × this factor. */
-export const WALL_REPAIR_COST_FACTOR = 0.5; // frac
+export let WALL_REPAIR_COST_FACTOR = 0.5; // frac
 
 // ─── 6 · RESEARCH ───────────────────────────────────────────────────────────
 
 export const MAX_FIELD_LEVEL = 5; // levels per field
 
 /** The DEFAULT per-level effect: +20%, so a maxed field is +100%. */
-export const EFFECT_PER_LEVEL = 0.2; // frac
+export let EFFECT_PER_LEVEL = 0.2; // frac
 
 /**
  * Per-field overrides. One global rate stopped being workable once fields
@@ -655,7 +690,7 @@ export const RESEARCH_COST_CURVE: Curve = { kind: "expr", formula: "1000 * 1.2 ^
 
 /** Fraction of the CURRENT field's banked progress LOST when the scholars are
  *  re-pointed to a different field. */
-export const RESEARCH_SWITCH_LOSS = 0.5; // frac, before Scholarship
+export let RESEARCH_SWITCH_LOSS = 0.5; // frac, before Scholarship
 
 /**
  * SCHOLARSHIP — endowed chairs, a standing faculty, and a library that keeps
@@ -769,8 +804,9 @@ export const ACTION_TURNS = {
   PER_GAME_TURN: 2, // regained each game turn — 288/day
   START: 200,
   CAP: 500,
-  ATTACK_COST: 10,
-  REST_COST: 5,
+  ATTACK_COST: 10, // resting the army costs food, not turns
+  /** One bombardment of an enemy clan's work (clans.md). */
+  CLAN_BOMBARD_COST: 10,
 };
 
 // Everything that decides a fight now lives in battleBalance.ts, and everything
@@ -781,13 +817,13 @@ export const ACTION_TURNS = {
 // ONE shared power/health scale, and that model needs to be documented as a
 // whole rather than scattered through a general-purpose balance file.
 
-export const ATTACK_HISTORY_TICKS = 72 * TICKS_PER_HOUR;
+export let ATTACK_HISTORY_TICKS = ATTACK_HISTORY_HOURS * TICKS_PER_HOUR; // derived from battleBalance's hours
 
 // ─── 11 · MARKET (the Grand Bazaar) ─────────────────────────────────────────
 
 /** Caravan capacity per merchant = this × Market Square level. 10,000 at level
  *  1 up to 100,000 at level 10 — a caravan is a real shipment, not a cart. */
-export const CARAVAN_CAPACITY_PER_MARKET_LEVEL = 10000; // units
+export let CARAVAN_CAPACITY_PER_MARKET_LEVEL = 10000; // units
 
 /**
  * THE MARKET SQUARE — its own ladder, apart from the other civilian buildings.
@@ -806,7 +842,7 @@ export const MARKET_COST = {
 
 export const MARKET_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${MARKET_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${MARKET_COST.RATE} ^ (x - 1)`; },
 };
 
 /**
@@ -826,7 +862,7 @@ export const COLLEGIUM_COST = {
 
 export const COLLEGIUM_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${COLLEGIUM_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${COLLEGIUM_COST.RATE} ^ (x - 1)`; },
 };
 
 /**
@@ -897,7 +933,8 @@ export const LODGE_COST = {
  */
 export const WARWORKS_COST = {
   BASE: { gold: 20000, wood: 2000, stone: 2000, ore: 6000 },
-  RATE: LODGE_COST.RATE,
+  /** The Lodge's rate, always (see above). */
+  get RATE() { return LODGE_COST.RATE; },
 } as const;
 
 /**
@@ -933,28 +970,28 @@ export const FOUNDRY_COST = {
 
 export const FOUNDRY_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${FOUNDRY_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${FOUNDRY_COST.RATE} ^ (x - 1)`; },
 };
 
 export const WARWORKS_COST_CURVE: Curve = {
   kind: "expr",
-  formula: `${WARWORKS_COST.RATE} ^ (x - 1)`,
+  get formula() { return `${WARWORKS_COST.RATE} ^ (x - 1)`; },
 };
 
 /** Added to the attack (Forge) or defence (Armoury) bonus pool per level.
  *  +50% at level 10 — half what a maxed Art of War or Shieldcraft gives, so
  *  the buildings support the research rather than replacing it. */
-export const WARWORKS_BONUS_PER_LEVEL = 0.05; // frac
+export let WARWORKS_BONUS_PER_LEVEL = 0.05; // frac
 
-export const GUILD_COST_CURVE: Curve = { kind: "expr", formula: `${GUILD_COST.RATE} ^ (x - 1)` };
-export const LODGE_COST_CURVE: Curve = { kind: "expr", formula: `${LODGE_COST.RATE} ^ (x - 1)` };
+export const GUILD_COST_CURVE: Curve = { kind: "expr", get formula() { return `${GUILD_COST.RATE} ^ (x - 1)`; } };
+export const LODGE_COST_CURVE: Curve = { kind: "expr", get formula() { return `${LODGE_COST.RATE} ^ (x - 1)`; } };
 
 /** Delivery time (turns) as a curve of x = Market Square level, floored at
  *  MIN_TURNS by the engine. Default: 110 − 10×level — 100 turns at L1 down to
  *  10 at L10. Goods aren't buyable (and don't count toward price/supply)
  *  until they arrive. */
 export const CARAVAN_DELIVERY_CURVE: Curve = { kind: "linear", base: 66, perX: -6 };
-export const CARAVAN_DELIVERY_MIN_TURNS = 6; // turns floor — level 10 sits on it
+export let CARAVAN_DELIVERY_MIN_TURNS = 6; // turns floor — level 10 sits on it
 
 /**
  * Fee on every sale, paid by the seller, BURNED (the gold sink).
@@ -964,19 +1001,19 @@ export const CARAVAN_DELIVERY_MIN_TURNS = 6; // turns floor — level 10 sits on
  * was too small to notice and too small to sink meaningful gold; a fifth of
  * every sale is a real cost, and buying your way out of it is a real reward.
  */
-export const MARKET_FEE = 0.2; // frac, before The Merchants' Charter
+export let MARKET_FEE = 0.2; // frac, before The Merchants' Charter
 
 /** Ask prices are whole gold per unit, bounded to this band. The band sits
  *  strictly INSIDE the Black Market's spread (see §11b): the system pays
  *  BLACK_MARKET.SELL_PRICE and charges BLACK_MARKET.BUY_PRICE, so player asks
  *  are always better for both sides than dealing with the fence. */
-export const MARKET_PRICE_MIN = 2; // gold
-export const MARKET_PRICE_MAX = 19; // gold
+export let MARKET_PRICE_MIN = 2; // gold
+export let MARKET_PRICE_MAX = 19; // gold
 
 /** Fraction of a recalled caravan's remaining goods LOST on the road home.
  *  Turning a caravan around costs you — it stops the Bazaar being a free
  *  parking space you can pull goods out of the moment a raid is inbound. */
-export const MARKET_RECALL_LOSS = 0.5; // frac, before The Merchants' Charter
+export let MARKET_RECALL_LOSS = 0.5; // frac, before The Merchants' Charter
 
 // ─── 11c · THE TWO TRADE FIELDS ─────────────────────────────────────────────
 //
@@ -1063,7 +1100,7 @@ export const CLAN_STORAGE = {
   DEEP_MULTIPLE: 2, // × from DEEP_FROM_LEVEL up
   GOLD_MULTIPLE: 2, // × for gold, at every level
 };
-export const WITHDRAW_MULTIPLE = 3; // withdrawable = this × lifetime deposits − withdrawn
+export let WITHDRAW_MULTIPLE = 3; // withdrawable = this × lifetime deposits − withdrawn
 
 /** Clan Hall (levels 1–4): member cap, officer seats, tax-penalty shelter. */
 export const HALL = [
@@ -1074,13 +1111,13 @@ export const HALL = [
 ];
 
 /** The Wonder: every benefit scales with its health. */
-export const WONDER_DISCOUNT_PER_LEVEL = 0.1; // frac/level off merc/troop/siege costs
-export const WONDER_RESEARCH_DISCOUNT_PER_LEVEL = 0.02; // frac/level off research costs
+export let WONDER_DISCOUNT_PER_LEVEL = 0.1; // frac/level off merc/troop/siege costs
+export let WONDER_RESEARCH_DISCOUNT_PER_LEVEL = 0.02; // frac/level off research costs
 export const WONDER_REQUIRES_STORAGE = { 1: 4, 2: 7, 3: 10 } as const;
 /** The Wonder's zenith, and the clan victory clock's price of entry. */
 export const WONDER_MAX_LEVEL = 3;
 /** Below this health the Wonder no longer holds the clan clock. It pauses. */
-export const WONDER_CLOCK_MIN_HEALTH = 0.7;
+export let WONDER_CLOCK_MIN_HEALTH = 0.7;
 
 /**
  * What it costs to move goods. All of it is burned.
@@ -1131,18 +1168,18 @@ export const TRUCE = {
 /** Mending a bombarded clan work costs this fraction of its current-level build
  *  cost, scaled by the damage taken (1 − integrity). Mirrors the empire wall
  *  repair factor. */
-export const CLAN_REPAIR_COST_FACTOR = 0.5;
+export let CLAN_REPAIR_COST_FACTOR = 0.5;
 
 /** A clan work has this many times the health of a ruler's building of the same
  *  level, so no one siege train can crack it alone. */
-export const CLAN_BUILDING_HEALTH_MULTIPLE = 20;
+export let CLAN_BUILDING_HEALTH_MULTIPLE = 20;
 /** Revenges a bombardment of a clan work hands the clan, and the most it holds. */
-export const CLAN_REVENGES_PER_BOMBARD = 2;
+export let CLAN_REVENGES_PER_BOMBARD = 2;
 
 /** Shared scout and spy reports a clan keeps, newest first. */
-export const CLAN_REPORTS_KEPT = 50;
+export let CLAN_REPORTS_KEPT = 50;
 /** Chat messages a clan may pin; a new pin pushes out the oldest. */
-export const CLAN_PINS = 2;
+export let CLAN_PINS = 2;
 
 /** Clan build costs — pure data (`each` = wood AND stone AND ore, per level).
  *  hall[1].gold is the solo founding fee. Derived accessors in clans.ts. */
@@ -1177,6 +1214,10 @@ export const CLAN_BEACON = {
   WATCH_PER_LEVEL: 0.1,
 };
 
+/** What founding a clan costs. A clan is founded WITH Hall 1, so this is also
+ *  Hall 1's price below (what its repairs are reckoned from) — one number. */
+export let CLAN_FOUNDING_GOLD = 50000;
+
 export const CLAN_BUILD_COSTS = {
   storagePerLevel: { gold: 100000, each: 50000 },
   /** Dearer than Storage, cheaper than a Wonder: it wins no points on the
@@ -1189,7 +1230,7 @@ export const CLAN_BUILD_COSTS = {
   ],
   hall: [
     null,
-    { gold: 50000, each: 0 }, // L1 — the founding fee
+    { get gold() { return CLAN_FOUNDING_GOLD; }, each: 0 }, // L1 — the founding fee
     { gold: 500000, each: 250000 },
     { gold: 1500000, each: 750000 },
     { gold: 3000000, each: 1500000 },
@@ -1202,8 +1243,6 @@ export const CLAN_BUILD_COSTS = {
   ],
 };
 
-/** What founding a clan costs: the price of Hall 1. */
-export const CLAN_FOUNDING_GOLD = 50000;
 
 export const WAR = {
   DAMAGE_BONUS: 1.0, // frac — +100% damage DEALT by both sides; nobody's health moves
@@ -1216,7 +1255,7 @@ export const WAR = {
   /** Reparations: this share of what each loser's realm makes each turn… */
   TRIBUTE_RATE: 0.2, // frac
   /** …for one day, into the winner's Clan Storage. No ceiling. */
-  TRIBUTE_TURNS: 144,
+  TRIBUTE_HOURS: 24, // hours
   /** Whoever was a member of the losing clan within this long before the
    *  defeat pays with it, wherever they are now. */
   LOSER_LOOKBACK_HOURS: 24,
@@ -1238,6 +1277,7 @@ export const CHURN = {
 /** Chat retention. A clan hall keeps a rolling window of its own talk — older
  *  words are dropped for good. TOTAL is the backstop across every channel. */
 export const CHAT = {
+  MAX_LENGTH: 800, // characters in one letter or one clan-hall message
   CLAN_HISTORY: 200, // messages kept per clan channel
   TOTAL_HISTORY: 2000, // hard cap across all channels combined
 };
@@ -1343,8 +1383,8 @@ export const MEDICINE = {
  * helped; draw something out and you have headroom to help. That is a real
  * constraint on a brand-new clan and the number to loosen if it bites too hard.
  */
-export const AID_SCORE_BAND = 0.3; // frac — ±30% of your ranking score
-export const AID_LEDGER_MULTIPLE = 3; // × — both directions, on the clan ledger
+export let AID_SCORE_BAND = 0.3; // frac — ±30% of your ranking score
+export let AID_LEDGER_MULTIPLE = 3; // × — both directions, on the clan ledger
 
 /**
  * The seed the two-way cap needs to be usable at all.
@@ -1365,7 +1405,7 @@ export const AID_LEDGER_MULTIPLE = 3; // × — both directions, on the clan led
  *
  * Per resource, not in total: gold and grain are different problems.
  */
-export const AID_SEED_ALLOWANCE = 10_000; // units per resource, per member
+export let AID_SEED_ALLOWANCE = 10_000; // units per resource, per member
 
 // ─── 13 · VICTORY & RANKING ─────────────────────────────────────────────────
 
@@ -1553,7 +1593,7 @@ export const RACES: Record<Race, RaceModifiers> = {
 // ─── 15 · PREMIUM (gameplay side only — pricing lives in premium.ts) ────────
 
 /** Cap on standing orders — the "once X, do Y" instructions. */
-export const STEWARD_QUEUE_CAP = 10;
+export let STEWARD_QUEUE_CAP = 10;
 
 /**
  * Cap on the BUILD and RESEARCH queues.
@@ -1565,12 +1605,158 @@ export const STEWARD_QUEUE_CAP = 10;
  * is the most that stays glanceable, and it is about as far ahead as a price
  * that rises with every level can honestly be planned anyway.
  */
-export const WORK_QUEUE_CAP = 3;
+export let WORK_QUEUE_CAP = 3;
 
 // ─── 16 · THE SPECIALIST TUNING FILES ───────────────────────────────────────
 // Battle and espionage grew their own files once they grew their own models.
 // Re-exported here so `lib/constants` stays the one import surface for the
 // engine, and so the Balance Workbench can enumerate everything from one place.
 
+// ─── LIMITS AND LADDERS THAT USED TO LIVE IN THE CODE ───────────────────────
+//
+// Moved here on 2026-12-05 (spec/ages.md §10) so that every rule number an age
+// might change sits in a balance file. Values are unchanged.
+
+/** The top level of every levelled building that is not tiered, counted or a
+ *  storehouse (those have their own caps). The art, the cost bands and the
+ *  Engine Yard ladder are all drawn for ten. */
+export const MAX_BUILDING_LEVEL = 10;
+/** The top level of a tiered trainer: one level per troop tier. */
+export const MAX_TIERED_LEVEL = 3;
+/** The last level of each cost band but the top one: 1–3 / 4–6 / 7–8 / 9–10. */
+export const COST_BAND_TOP_LEVELS = [3, 6, 8];
+/** The trainer level a troop tier needs before it can be trained. */
+export const TRAINER_LEVEL_FOR_TIER = { light: 1, medium: 2, heavy: 3 };
+/** Research may cut the price of regulars this far and no further (frac of
+ *  the base price) — a guard, so a mis-set discount can never make troops free. */
+export let TROOP_COST_FLOOR = 0.01;
+/** The most buildings one `build` command may raise. */
+export let BUILD_BATCH_MAX = 50;
+
+/** The Regent's First Charges — what each opening task pays, and the marks two
+ *  of them are measured against. */
+export const ONBOARDING = {
+  /** The farmer levy the counsel suggests, per Grange level. Advice only. */
+  SUGGESTED_FARMERS_PER_GRANGE_LEVEL: 20,
+  /** "Grow past the village" is done at this many souls. */
+  GROW_POPULATION: 200,
+  /** "Raise your first soldiers" is done once the army is LARGER than this
+   *  (the starting garrison). */
+  MUSTER_TROOPS: 20,
+  REWARDS: {
+    grange: { gold: 500 },
+    workers: { food: 600 },
+    producers: { gold: 800, wood: 400, stone: 400, ore: 400 },
+    collegium: { gold: 1000 },
+    grow: { gold: 1000 },
+    muster: { gold: 800 },
+    walls: { gold: 1200, stone: 500 },
+  },
+};
+
+/** The public word for an army's size, by the military share of the whole
+ *  population. Below WEAK it reads "None"; at HEAVY and over, "Heavy". */
+export const STRENGTH_BANDS = { WEAK: 0.05, MODERATE: 0.15, STRONG: 0.3, HEAVY: 0.5 };
+
+/** Clan orders and requests, and the AI rulers who answer them. */
+export const CLAN_ORDERS = {
+  /** How many AI rulers a human clan may hold. */
+  AGENTS_PER_HUMAN_CLAN: 2,
+  /** Letters one human may send one AI ruler in a game day. */
+  LETTERS_TO_AGENT_PER_DAY: 6,
+  /** How long an order stands when no time is given, in game days. */
+  ORDER_DEFAULT_DAYS: 1,
+  /** The longest an order may stand, in game days. */
+  ORDER_MAX_DAYS: 3,
+  /** Requests one member may hold open at once. */
+  OPEN_ASKS_EACH: 3,
+};
+
+/** The Field Manual exam (lib/constants/exam.ts): the score that passes, out
+ *  of its fixed number of questions, and the endowment for passing — paid once
+ *  per age, never twice. */
+export let EXAM_PASS_MARK = 15;
+export const EXAM_REWARD = {
+  gold: 100_000,
+  /** Per resource — food, wood, stone and ore each. */
+  resources: 20_000,
+};
+
+/** AI rulers (spec/ai_bots.md). How many an age opens with unless the admin
+ *  says otherwise, and how fast one may act. */
+export const BOT_PLAN = { bots: 100, botClans: 2, botClanSize: 16 };
+/** Commands one AI ruler may issue in one window, and the window. */
+export const AGENT_RATE = { commands: 240, windowMs: 10 * 60 * 1000 };
+
 export * from "./battleBalance";
 export * from "./covertBalance";
+
+// ─── AGES (spec/ages.md) ────────────────────────────────────────────────────
+// The single-number rules above are `let`, not `const`, so an age's ruleset can
+// set them: an imported binding follows the module's own. Only
+// lib/constants/rules.ts calls these. Tables are set in place there and need
+// nothing here.
+
+/** Set one of this file's single-number rules. False for a name it does not own. */
+export function __setBalanceRule(name: string, value: number): boolean {
+  switch (name) {
+    case "AID_LEDGER_MULTIPLE": AID_LEDGER_MULTIPLE = value; break;
+    case "AID_SCORE_BAND": AID_SCORE_BAND = value; break;
+    case "AID_SEED_ALLOWANCE": AID_SEED_ALLOWANCE = value; break;
+    case "BATTLE_REPORT_DAYS": BATTLE_REPORT_DAYS = value; break;
+    case "BUILD_BATCH_MAX": BUILD_BATCH_MAX = value; break;
+    case "CARAVAN_CAPACITY_PER_MARKET_LEVEL": CARAVAN_CAPACITY_PER_MARKET_LEVEL = value; break;
+    case "CARAVAN_DELIVERY_MIN_TURNS": CARAVAN_DELIVERY_MIN_TURNS = value; break;
+    case "CLAN_BUILDING_HEALTH_MULTIPLE": CLAN_BUILDING_HEALTH_MULTIPLE = value; break;
+    case "CLAN_FOUNDING_GOLD": CLAN_FOUNDING_GOLD = value; break;
+    case "CLAN_PINS": CLAN_PINS = value; break;
+    case "CLAN_REPAIR_COST_FACTOR": CLAN_REPAIR_COST_FACTOR = value; break;
+    case "CLAN_REPORTS_KEPT": CLAN_REPORTS_KEPT = value; break;
+    case "CLAN_REVENGES_PER_BOMBARD": CLAN_REVENGES_PER_BOMBARD = value; break;
+    case "DEFAULT_TAX_RATE": DEFAULT_TAX_RATE = value; break;
+    case "EFFECT_PER_LEVEL": EFFECT_PER_LEVEL = value; break;
+    case "EXAM_PASS_MARK": EXAM_PASS_MARK = value; break;
+    case "FOOD_UPKEEP_PER_PERSON": FOOD_UPKEEP_PER_PERSON = value; break;
+    case "GOLD_COST_SHARE": GOLD_COST_SHARE = value; break;
+    case "GOLD_PER_CIVILIAN_AT_FULL_TAX": GOLD_PER_CIVILIAN_AT_FULL_TAX = value; break;
+    case "HOUSING_PER_HEARTHSTEAD": HOUSING_PER_HEARTHSTEAD = value; break;
+    case "MARKET_FEE": MARKET_FEE = value; break;
+    case "MARKET_PRICE_MAX": MARKET_PRICE_MAX = value; break;
+    case "MARKET_PRICE_MIN": MARKET_PRICE_MIN = value; break;
+    case "MARKET_RECALL_LOSS": MARKET_RECALL_LOSS = value; break;
+    case "MERC_PRICE_MULTIPLE": MERC_PRICE_MULTIPLE = value; break;
+    case "MERC_UPKEEP_GOLD_PER_TURN": MERC_UPKEEP_GOLD_PER_TURN = value; break;
+    case "NEWCOMER_SHIELD_HOURS": NEWCOMER_SHIELD_HOURS = value; break;
+    case "RESEARCH_SWITCH_LOSS": RESEARCH_SWITCH_LOSS = value; break;
+    case "STEWARD_QUEUE_CAP": STEWARD_QUEUE_CAP = value; break;
+    case "TROOPS_PER_MUSTER_HALL": TROOPS_PER_MUSTER_HALL = value; break;
+    case "TROOP_COST_FLOOR": TROOP_COST_FLOOR = value; break;
+    case "VACATION_DAYS_PER_ERA": VACATION_DAYS_PER_ERA = value; break;
+    case "VACATION_PRODUCTION_FACTOR": VACATION_PRODUCTION_FACTOR = value; break;
+    case "VACATION_REATTACK_COOLDOWN_HOURS": VACATION_REATTACK_COOLDOWN_HOURS = value; break;
+    case "VACATION_RESEARCH_FACTOR": VACATION_RESEARCH_FACTOR = value; break;
+    case "VACATION_RETURN_SHIELD_HOURS": VACATION_RETURN_SHIELD_HOURS = value; break;
+    case "VACATION_RETURN_SHIELD_MIN_HOURS": VACATION_RETURN_SHIELD_MIN_HOURS = value; break;
+    case "VACATION_TAX_FACTOR": VACATION_TAX_FACTOR = value; break;
+    case "WALL_REPAIR_COST_FACTOR": WALL_REPAIR_COST_FACTOR = value; break;
+    case "WARWORKS_BONUS_PER_LEVEL": WARWORKS_BONUS_PER_LEVEL = value; break;
+    case "WITHDRAW_MULTIPLE": WITHDRAW_MULTIPLE = value; break;
+    case "WONDER_CLOCK_MIN_HEALTH": WONDER_CLOCK_MIN_HEALTH = value; break;
+    case "WONDER_DISCOUNT_PER_LEVEL": WONDER_DISCOUNT_PER_LEVEL = value; break;
+    case "WONDER_RESEARCH_DISCOUNT_PER_LEVEL": WONDER_RESEARCH_DISCOUNT_PER_LEVEL = value; break;
+    case "WORKER_FOOD_PER_TURN": WORKER_FOOD_PER_TURN = value; break;
+    case "WORK_QUEUE_CAP": WORK_QUEUE_CAP = value; break;
+    default:
+      return false;
+  }
+  return true;
+}
+
+/** Recompute the values this file derives from its rules. */
+export function __deriveBalance(): void {
+  ATTACK_HISTORY_TICKS = ATTACK_HISTORY_HOURS * TICKS_PER_HOUR;
+  VACATION_REATTACK_COOLDOWN_TICKS = VACATION_REATTACK_COOLDOWN_HOURS * TICKS_PER_HOUR;
+  VACATION_RETURN_SHIELD_MIN_TICKS = VACATION_RETURN_SHIELD_MIN_HOURS * TICKS_PER_HOUR;
+  VACATION_RETURN_SHIELD_TICKS = VACATION_RETURN_SHIELD_HOURS * TICKS_PER_HOUR;
+  VACATION_TICKS_PER_ERA = VACATION_DAYS_PER_ERA * TURNS_PER_DAY;
+}

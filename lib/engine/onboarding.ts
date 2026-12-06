@@ -5,7 +5,9 @@
 // and dismissing the charges grants every remaining reward — an experienced
 // regent who waves the tutorial away still receives the same bounty.
 
+import { ONBOARDING, WALL_EDGE } from "../constants";
 import { level, military, totalPopulation, type Player } from "./types";
+import { rebuiltOnRules } from "../constants/rules";
 
 export type Grant = Partial<Record<"gold" | "food" | "wood" | "stone" | "ore", number>>;
 
@@ -41,23 +43,23 @@ const PRODUCERS: { id: "sawyers_mill" | "masons_quarry" | "deepvein_mine"; name:
 
 /** Suggested opening farmer levy — a UI heuristic only (workers are uncapped):
  *  ~20 farmers per Grange level, capped by the idle peasants on hand. */
-const SUGGESTED_FARMERS_PER_GRANGE_LEVEL = 20;
+const SUGGESTED_FARMERS_PER_GRANGE_LEVEL = () => ONBOARDING.SUGGESTED_FARMERS_PER_GRANGE_LEVEL;
 function suggestFarmers(p: Player): number {
-  const suggested = SUGGESTED_FARMERS_PER_GRANGE_LEVEL * level(p, "grange");
-  return Math.max(1, Math.min(p.idlePeasants, suggested || SUGGESTED_FARMERS_PER_GRANGE_LEVEL));
+  const suggested = SUGGESTED_FARMERS_PER_GRANGE_LEVEL() * level(p, "grange");
+  return Math.max(1, Math.min(p.idlePeasants, suggested || SUGGESTED_FARMERS_PER_GRANGE_LEVEL()));
 }
 
 /** The ordered charges. Each `done` is a pure predicate over live state; the
  *  why/href/cta may be computed so the counsel names real numbers and points to
  *  the exact next step. */
-const CHARGES: Charge[] = [
+const CHARGES: Charge[] = rebuiltOnRules(() => ([
   {
     id: "grange",
     title: "Build the Grange",
-    why: "Go to the Buildings hall and found the Grange (under Production). It opens 20 farmer jobs — and food is life.",
+    why: "Go to the Buildings hall and found the Grange (under Production). It puts your farmers to work — and food is life.",
     href: "/buildings",
     cta: "To the Buildings hall →",
-    reward: { gold: 500 },
+    reward: ONBOARDING.REWARDS.grange,
     done: (p) => level(p, "grange") >= 1,
   },
   {
@@ -69,7 +71,7 @@ const CHARGES: Charge[] = [
         : "Go to the Assignment Hall and assign farmers to the Grange so the harvest begins.",
     href: "/train",
     cta: "To the Assignment Hall →",
-    reward: { food: 600 },
+    reward: ONBOARDING.REWARDS.workers,
     done: (p) => workerCount(p) >= 1,
   },
   {
@@ -83,7 +85,7 @@ const CHARGES: Charge[] = [
     },
     href: "/buildings",
     cta: "To the Buildings hall →",
-    reward: { gold: 800, wood: 400, stone: 400, ore: 400 },
+    reward: ONBOARDING.REWARDS.producers,
     done: (p) =>
       level(p, "sawyers_mill") >= 1 && level(p, "masons_quarry") >= 1 && level(p, "deepvein_mine") >= 1,
   },
@@ -107,18 +109,18 @@ const CHARGES: Charge[] = [
         : p.workers.researchers < 1
           ? "To the Assignment Hall →"
           : "To the Collegium →",
-    reward: { gold: 1000 },
+    reward: ONBOARDING.REWARDS.collegium,
     done: (p) => level(p, "collegium") >= 1 && p.workers.researchers >= 1 && !!p.research.activeField,
   },
   {
     id: "grow",
     title: "Grow past the village",
     why: (p) =>
-      `Keep assigning workers and raising Hearthsteads for housing — reach 200 souls to take root (you stand at ${totalPopulation(p)}).`,
+      `Keep assigning workers and raising Hearthsteads for housing — reach ${ONBOARDING.GROW_POPULATION} souls to take root (you stand at ${totalPopulation(p)}).`,
     href: "/train",
     cta: "Assign & grow →",
-    reward: { gold: 1000 },
-    done: (p) => totalPopulation(p) >= 200,
+    reward: ONBOARDING.REWARDS.grow,
+    done: (p) => totalPopulation(p) >= ONBOARDING.GROW_POPULATION,
   },
   {
     id: "muster",
@@ -127,19 +129,19 @@ const CHARGES: Charge[] = [
       `Go to The Army and train a few light footmen beyond your ${military(p)} — peasants become soldiers straight away now, and unguarded peasants scatter at dawn.`,
     href: "/troops",
     cta: "To The Army →",
-    reward: { gold: 800 },
-    done: (p) => military(p) > 20,
+    reward: ONBOARDING.REWARDS.muster,
+    done: (p) => military(p) > ONBOARDING.MUSTER_TROOPS,
   },
   {
     id: "walls",
     title: "Raise the Walls",
-    why: "Open the Buildings hall's Military tab and found the Walls — even a Timber Palisade adds +10% to every defender and turns raiders away.",
+    why: `Open the Buildings hall's Military tab and found the Walls — even a Timber Palisade adds +${Math.round(WALL_EDGE.BASE * 100)}% to every defender it covers and turns raiders away.`,
     href: "/buildings?tab=military",
     cta: "To the war engines →",
-    reward: { gold: 1200, stone: 500 },
+    reward: ONBOARDING.REWARDS.walls,
     done: (p) => level(p, "walls") >= 1,
   },
-];
+]));
 
 export interface ChargeStatus {
   id: string;

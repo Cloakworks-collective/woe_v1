@@ -28,6 +28,7 @@ import { normalizeMeta, runDueTicks, seedWorld } from "../lib/server/world";
 import { flushBattleDocs } from "../lib/server/store";
 import { deltaBody, deltaSize, diffSections, type Section } from "../lib/server/worldDelta";
 import { writeSpectatorSnapshot } from "../lib/server/analytics";
+import { rulesInPlay } from "../lib/server/ages";
 import { normalizePlayer } from "../lib/engine";
 import type { World } from "../lib/server/store";
 
@@ -295,6 +296,14 @@ setInterval(() => {
     if (dirtySinceSnapshot) writeSnapshot();
   });
 }, SNAPSHOT_MS).unref();
+
+// The age's rules (spec/ages.md): put in force at boot and re-read every
+// minute, so an amendment made in the admin console reaches the single writer.
+// A read failure keeps whatever is in force.
+const refreshRules = () =>
+  rulesInPlay().catch((e) => log(`rules refresh failed: ${e?.message ?? e}`));
+void refreshRules();
+setInterval(() => void refreshRules(), 60_000).unref();
 
 setInterval(() => {
   enqueue(() => {

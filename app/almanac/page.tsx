@@ -2,6 +2,8 @@ import Link from "next/link";
 import "./codex.css";
 import { CurvePanel } from "@/components/CurvePanel";
 import { RefTables } from "@/components/RefTables";
+import { AgeRulesNotice } from "@/components/AgeRulesNotice";
+import { rulesInPlay } from "@/lib/server/ages";
 import {
   CATEGORIES,
   curvesInCategory,
@@ -45,6 +47,7 @@ function reading(s: { value: number; pct?: boolean; unit: string }): { value: st
 
 export default async function AlmanacPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const { c } = await searchParams;
+  await rulesInPlay(); // the figures below are the age's, not the compiled defaults
   const active = CATEGORIES.find((cat) => cat.key === c) ?? CATEGORIES[0];
 
   const curves = curvesInCategory(active.key);
@@ -74,6 +77,8 @@ export default async function AlmanacPage({ searchParams }: { searchParams: Prom
           <Link href="/login">⚔ Enter the realm</Link>
         </nav>
       </header>
+
+      <AgeRulesNotice />
 
       {/* category tabs */}
       <nav className="cat-tabs" aria-label="Balance categories">

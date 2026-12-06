@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
+import { CHURN } from "@/lib/constants";
 import { clanRank, clanRoleOf, officerSeats, type Clan } from "@/lib/engine";
 import type { World } from "@/lib/server/store";
 
@@ -103,7 +104,7 @@ export function ClanManage({ world, clan, viewerId, path }: { world: World; clan
                         <ReqTip
                           heading={`Remove ${m.name}`}
                           body={`Cast ${m.name} out of ${clan.name}. Their deposited resources are forfeit (they stay in the pool).`}
-                          note="Counts toward their per-era departure limit and starts their 48-hour rejoin cooldown. While the clan is paying war reparations the removal waits until they end."
+                          note={`Counts toward their per-era departure limit and starts their ${CHURN.REJOIN_COOLDOWN_HOURS}-hour rejoin cooldown. While the clan is paying war reparations the removal waits until they end.`}
                         >
                           <Btn className="btn btn-mini btn-kick" title="Remove from clan">✕ Kick</Btn>
                         </ReqTip>

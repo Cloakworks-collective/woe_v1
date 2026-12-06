@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Panel } from "@/components/Panel";
+import { STAMINA } from "@/lib/constants";
 import { battleChronicle, buildingName } from "@/lib/engine/chronicle";
 import type { BattleForces, BattleReport, TroopCounts, UnitLosses } from "@/lib/engine";
 import { fmt } from "@/lib/format";
@@ -197,8 +198,8 @@ function ForcesTable({
               <Ico name="fire" size={18} />
               Stamina
             </td>
-            <td className="num">{a.stamina} of 100</td>
-            <td className="num">{d.stamina} of 100</td>
+            <td className="num">{a.stamina} of {STAMINA.MAX}</td>
+            <td className="num">{d.stamina} of {STAMINA.MAX}</td>
           </tr>
         </tbody>
       </table>
@@ -461,8 +462,8 @@ export function BattleReportPanel({
             rows={[
               {
                 label: "Stamina remaining",
-                a: `${report.after.attacker.stamina} of 100`,
-                d: `${report.after.defender.stamina} of 100`,
+                a: `${report.after.attacker.stamina} of ${STAMINA.MAX}`,
+                d: `${report.after.defender.stamina} of ${STAMINA.MAX}`,
                 strong: true,
               },
               {

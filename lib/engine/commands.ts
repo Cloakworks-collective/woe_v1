@@ -8,9 +8,9 @@ import type { MercArm, SiegeGearType } from "./types";
 import {
   HOUSING_PER_HEARTHSTEAD,
   MERCENARIES,
+  SIEGE_STOCK_RATIO,
   MERC_PRICE_BY_ARM,
-  RESEARCH_EFFECT_PER_LEVEL,
-  EFFECT_PER_LEVEL,
+  researchEffect,
   RACES,
   RESEARCH_FIELDS,
   RESEARCH_SWITCH_LOSS,
@@ -66,6 +66,10 @@ import {
   shelterCapacity,
   spendGold,
   spendRes,
+  spendOnWorksGold,
+  spendOnWorksRes,
+  worksGold,
+  worksRes,
   structureIntegrity,
   totalPopulation,
   type EngineResult,
@@ -76,8 +80,9 @@ import {
   type WorkerRole,
 } from "./types";
 import { STORAGE_BUILDING } from "../constants/buildings";
+import { TRAINER_LEVEL_FOR_TIER, TROOP_COST_FLOOR } from "../constants/balance";
 
-const TIER_INDEX: Record<Tier, number> = { light: 1, medium: 2, heavy: 3 };
+const TIER_INDEX: Record<Tier, number> = TRAINER_LEVEL_FOR_TIER;
 
 const TRAINER: Record<TroopType, BuildingId> = {
   footman: "drill_yard",
@@ -101,10 +106,10 @@ const ARMY_KEY: Record<TroopType, "footmen" | "archers" | "cavalry"> = {
  */
 function canAfford(p: Player, cost: Cost): boolean {
   return (
-    purseGold(p) >= cost.gold &&
-    purseRes(p, "wood") >= cost.wood &&
-    purseRes(p, "stone") >= cost.stone &&
-    purseRes(p, "ore") >= cost.ore
+    worksGold(p) >= cost.gold &&
+    worksRes(p, "wood") >= cost.wood &&
+    worksRes(p, "stone") >= cost.stone &&
+    worksRes(p, "ore") >= cost.ore
   );
 }
 
@@ -117,14 +122,14 @@ function canAfford(p: Player, cost: Cost): boolean {
  * never leave the empire short of one line.
  */
 function pay(p: Player, cost: Cost) {
-  if (purseGold(p) < cost.gold) throw new EngineError("gold", "Not enough gold");
-  if (purseRes(p, "wood") < cost.wood) throw new EngineError("wood", "Not enough wood");
-  if (purseRes(p, "stone") < cost.stone) throw new EngineError("stone", "Not enough stone");
-  if (purseRes(p, "ore") < cost.ore) throw new EngineError("ore", "Not enough ore");
-  spendGold(p, cost.gold);
-  spendRes(p, "wood", cost.wood);
-  spendRes(p, "stone", cost.stone);
-  spendRes(p, "ore", cost.ore);
+  if (worksGold(p) < cost.gold) throw new EngineError("gold", "Not enough gold");
+  if (worksRes(p, "wood") < cost.wood) throw new EngineError("wood", "Not enough wood");
+  if (worksRes(p, "stone") < cost.stone) throw new EngineError("stone", "Not enough stone");
+  if (worksRes(p, "ore") < cost.ore) throw new EngineError("ore", "Not enough ore");
+  spendOnWorksGold(p, cost.gold);
+  spendOnWorksRes(p, "wood", cost.wood);
+  spendOnWorksRes(p, "stone", cost.stone);
+  spendOnWorksRes(p, "ore", cost.ore);
 }
 
 /**
@@ -152,7 +157,7 @@ function scale(cost: { gold: number; wood: number; stone: number; ore: number },
  */
 function troopCostFactor(p: Player): number {
   const cut = researchLevel(p, "kings_roads") * KINGS_ROADS.TROOP_COST_PER_LEVEL;
-  return Math.min(1, Math.max(0.01, 1 - cut));
+  return Math.min(1, Math.max(TROOP_COST_FLOOR, 1 - cut));
 }
 
 /** Barracks room left. Sellswords take a bed like any other soldier — hiring
@@ -653,7 +658,7 @@ export function mercPrice(
   const tiered = arm === "footman" || arm === "archer" || arm === "cavalry";
   const freeCompanies =
     researchLevel(p, "free_companies") *
-    (RESEARCH_EFFECT_PER_LEVEL.free_companies ?? EFFECT_PER_LEVEL);
+    researchEffect("free_companies");
   return Math.round(
     MERC_PRICE_BY_ARM[arm] *
       RACES[p.race].mercCost *
@@ -748,7 +753,7 @@ export function hireMercenaries(
   if (mercsOfArm(p, arm) + count > cap) {
     throw new EngineError(
       "merc_cap",
-      `Sellswords are capped at a third of your own ${arm}s — at most ${Math.max(0, cap - mercsOfArm(p, arm))} more.`,
+      `Sellswords are capped at ${Math.round(MERCENARIES.CAP_RATIO * 100)}% of your own ${arm}s — at most ${Math.max(0, cap - mercsOfArm(p, arm))} more.`,
     );
   }
   // Engine crews and line troops need quartering; covert agents live in town.
@@ -757,8 +762,8 @@ export function hireMercenaries(
   }
 
   const price = mercPrice(p, arm, tier, wonderDiscount) * count;
-  if (purseGold(p) < price) throw new EngineError("gold", "Not enough gold");
-  spendGold(p, price);
+  if (worksGold(p) < price) throw new EngineError("gold", "Not enough gold");
+  spendOnWorksGold(p, price);
 
   const m = p.army.mercenaries;
   if (arm === "engineer") m.engineers += count;
@@ -798,7 +803,7 @@ export function buySiegeGear(
   if (count > room) {
     throw new EngineError(
       "crew",
-      `Your engineers can only keep ${room} more ${type.replace("_", " ")} — the train already holds most of what they could man twice over. Raise more crews, or man what you have.`,
+      `Your engineers can only keep ${room} more ${type.replace("_", " ")} — the train already holds most of what they could man ${SIEGE_STOCK_RATIO}× over. Raise more crews, or man what you have.`,
     );
   }
   p.army.siegeGear[type] += count;
@@ -833,7 +838,7 @@ export function buySiegeCounter(
       "crew",
       c.crew === 0
         ? `Your wall has room for only ${room} more ${c.name} — a higher wall holds more.`
-        : `Your engineers can only keep ${room} more ${c.name} — the Battlements already hold most of what they could man twice over. Raise more crews, or man what you have.`,
+        : `Your engineers can only keep ${room} more ${c.name} — the Battlements already hold most of what they could man ${SIEGE_STOCK_RATIO}× over. Raise more crews, or man what you have.`,
     );
   }
   p.army.siegeCounters[type] += count;

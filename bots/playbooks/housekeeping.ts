@@ -22,11 +22,15 @@ import type { Ctx } from "../types";
 import { atWar, DAY, foodNet, foodRunway, freeBeds, guard, me, people, RESOURCES, settlersPerDay, stock, tick } from "../view";
 import { assign, bankAll, bankAllGold, buy, mendBuilding, mendWalls, move, raise, train } from "./common";
 import { did, group, NO, steps } from "./kit";
+import { onRulesChange } from "../../lib/constants/rules";
 
 /** Turns of food the realm should hold: a day, so a missed login starves nobody. */
 const FOOD_HORIZON = DAY;
 /** The guard is kept a little above the line below which peasants walk away. */
-export const GARRISON_TARGET = SCATTERING.TROOP_RATIO + 0.03;
+export let GARRISON_TARGET = SCATTERING.TROOP_RATIO + 0.03;
+onRulesChange(() => {
+  GARRISON_TARGET = SCATTERING.TROOP_RATIO + 0.03;
+});
 
 /** Regulars and engineers the bot musters toward at the least, as a share of its civilians: the 30% garrison that draws the most settlers, with room for a day's arrivals. */
 export const ARMY_SHARE = 0.35;

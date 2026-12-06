@@ -49,16 +49,18 @@ Open, for the user:
 
 To build (after auth and the bots):
 
-- [ ] **A real opening seed.** `seedWorld` is a dev seed: it starts five days
-      in with the peace already lifted, eight hand-made bots, a clan holding
-      220,000 gold and seeded Bazaar asks. An age must open at tick 0 with the
-      peace running and the roster taken from the bot plan.
-- [ ] **`eraReset` says "the five days of peace hold"** while reusing that
-      seed, where the peace is already over. Fixed by the item above.
-- [ ] **Open the beta on a clean world.** The live Supabase row holds the dev
-      world; it must be wiped, not closed (closing would seal it as age one).
-- [ ] **End the beta without sealing it** — an admin action that wipes the
-      world and leaves `chronicleArchive` untouched.
+- [x] **A real opening seed** (2026-12-05). A new world is empty at tick 0:
+      no hand-made empires, clan or Bazaar asks; the dev seed, its `isBot`
+      flag and the admin "Seed rich data" and "Seed a war" tools are gone.
+      Everyone in a world is founded: players, guests, AI rulers (still
+      marked `isAgent`). Testing the beta is done with a few real accounts.
+      The era peace is gone too; the 72h shield is the only opening
+      protection. Tests found their own players (`lib/testing/players.ts`).
+- [ ] **Open the beta on a clean world:** delete The First Dawn (the dev
+      world, now age 1) from `/admin/ages`, then start a draft marked beta
+      and open it. Built 2026-12-06; not yet done on the live project.
+- [x] **End the beta without sealing it** — a beta age is never sealed:
+      ending it leaves no Annals page; deleting it removes it entirely.
 - [ ] **No payment in beta** — `/premium` must not offer a purchase.
 - [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
 - [ ] Terms and privacy pages. Google's consent screen asks for them.
@@ -89,6 +91,69 @@ worth more than the diff:
 - **Nothing watched the heartbeat.** `/api/tick` now checks in to
   `HEARTBEAT_PING_URL` on every healthy beat and hits `<url>/fail` when a run
   threw or the clock is still behind. Needs the check created — see below.
+
+## Per-age rules — numbers only (`spec/ages.md`)
+
+Decided 2026-12-05: the admin edits the parameters and opens a new age with
+them frozen. Code that differs between ages is not being built (§11).
+
+**1 · The seven numbers that ignored their own constant** — fixed 2026-12-05
+
+- [x] Unrest penalty reads `UNREST.TAX_PENALTY` and `.PRODUCTION_PENALTY`.
+- [x] Attack turn cost reads `ACTION_TURNS.ATTACK_COST`.
+- [x] Clan bombard turn cost: new `ACTION_TURNS.CLAN_BOMBARD_COST`.
+- [x] Revenge window reads `REVENGE_WINDOW_HOURS`.
+- [x] Wall quest text reads `WALL_EDGE.BASE`.
+- [x] Tax slider shows the engine's own tax figure, not a formula of its own.
+- [x] Seed ore ask is priced at `MARKET_PRICE_MAX`.
+
+**2 · Clean-up, no behaviour change** — done 2026-12-05
+
+- [x] Rule numbers buried in engine and server code moved into the balance
+      files (13 new constants, listed in `spec/ages.md` §10).
+- [x] Prose reads the constants: about 360 literals across the guide,
+      descriptions, research blurbs, exam, catalog, pages, tooltips and
+      server messages. Not yet looked at in a signed-in browser.
+- [ ] Text still literal because it sits inside the balance files: the
+      `does` lines of `SIEGE_COUNTERS` and `SCOUT_ORDERS`, and the building
+      descriptions in `buildings.ts`.
+- [ ] Text still literal because no constant exists: the tax range, the
+      resource bar's spy-turn notes, the walls advisor's "half your settlers",
+      the 300-character order fields.
+
+**2b · Found by the second audit** (`spec/ages.md` §10, "Second pass")
+
+- [x] Era peace removed; the newcomer shield is the opening knob
+      (2026-12-05).
+- Rules that are code stay code (decided 2026-12-05).
+- [ ] One time base: derive day and hour from `TURN_MINUTES`; name the
+      inline hour counts; replace the raw 144 in `WAR.TRIBUTE_TURNS`.
+- [x] Every research field reads `RESEARCH_EFFECT_PER_LEVEL`, through one
+      `researchEffect(field)` lookup (2026-12-05).
+- [x] One definition each for the rules stated twice (2026-12-05); the
+      sealed clan board now matches the live clan score.
+- [ ] Late-joiner head start (`spec/ages.md` §13): people and resources
+      only, as an endowment only the owner can spend. Sandbox measured
+      2026-12-05 (table in §13). USER picks `SHARE`, the per-day figures and
+      `MAX_DAYS`. To add first: the sandbox reporting what a town has spent
+      by day, a truer baseline than stock in hand.
+
+- [x] Dead `clanWar` field and `REST_COST` deleted; walls advisor and
+      spy-turn notes corrected (2026-12-05).
+- [ ] Decide which shapes stay fixed for every age (max levels, three tiers,
+      the research grid, turn length) and say so in the spec.
+
+**3–6 · Rules as data, ages, the admin's side, proof** — built 2026-12-06
+(`spec/ages.md` §14). Migration 0007 applied; the live world was adopted as
+The First Dawn (age 1, open, on `main`).
+
+- [ ] Look at the game signed in under a changed age: the calculators,
+      tooltips and guide should show the age's numbers.
+- [ ] Late joiner: USER sets `LATE_START` (SHARE and the per-day figures) in
+      the next age's Opening step. Off (SHARE 0) until then. Measured
+      baseline in `spec/ages.md` §13.
+- [ ] Before the beta: open it from `/admin/ages` as a beta (end or delete
+      The First Dawn first — it is the dev world).
 
 ## Auth — to finish (`spec/auth.md` §9)
 
@@ -305,8 +370,8 @@ path to winning an age, not whether they win the same fight.**
 ## Shelved
 
 - [ ] **Per-age rules and feature switches** — planned in `spec/ages.md`, not
-      signed off. Its open questions are at the top of that file. Auth
-      (`spec/auth.md`) is being done first and does not depend on it.
+      signed off. Its open questions are at the top of that file. The codebase
+      audit is done (`spec/ages.md` §10, 2026-12-05).
 
 ## Pending art — `[pixellab]`
 

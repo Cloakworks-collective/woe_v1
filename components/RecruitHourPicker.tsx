@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Info } from "@/components/Info";
+import { TURN_MINUTES } from "@/lib/constants";
 // The engine's OWN scheduler, imported rather than reimplemented. This dialog
 // promises an hour and the move cannot be undone, so the two must agree by
 // construction — a second copy would eventually forget the 24-hour floor.
@@ -192,7 +193,7 @@ export function RecruitHourPicker({
             </option>
           ))}
         </select>
-        <Info tip="Every hour here is YOUR local time. Turns are ten minutes long and the realm's day starts wherever the world did, so the slot nearest the hour you pick may sit a few minutes either side of it — the exact time is shown before you confirm." />
+        <Info tip={`Every hour here is YOUR local time. Turns are ${TURN_MINUTES} minutes long and the realm's day starts wherever the world did, so the slot nearest the hour you pick may sit a few minutes either side of it — the exact time is shown before you confirm.`} />
       </label>
 
       <ConfirmDialog

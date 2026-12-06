@@ -145,18 +145,6 @@ describe("a barrage at 3am costs sleep, not settlers", () => {
     expect(intakeHousing(p)).toBe(vacantHousing(p));
   });
 
-  it("does NOT extend the mercy to bots, which would never wake to lose it", () => {
-    // A bot never acts and never logs in, so the flag would latch on the first
-    // bombard and never clear — making seeded targets permanently immune to the
-    // one thing shelling their housing is for.
-    const p = town();
-    p.idlePeasants = 0;
-    p.isBot = true;
-    p.buildingIntegrity!.hearthstead = 0.5;
-    p.roofDamageUnseen = true;
-    expect(intakeHousing(p)).toBe(vacantHousing(p));
-  });
-
   it("does NOT extend the same mercy to the barracks", () => {
     // Training is something you DO, at a keyboard, while awake. There is no
     // overnight drift to protect against, so a burnt Muster Hall counts at once.

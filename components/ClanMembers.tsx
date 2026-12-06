@@ -21,7 +21,7 @@ import { Art } from "@/components/Art";
 import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
-import { AID_SCORE_BAND, CLAN_MUTE_DAYS, RACE_NAMES, WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
+import { AID_SCORE_BAND, CLAN_MUTE_DAYS, CLAN_TAX, RACE_NAMES, TRUST, WITHDRAW_MULTIPLE, trustTax } from "@/lib/constants";
 import {
   areAllied,
   eraDay,
@@ -220,7 +220,7 @@ export function ClanMembers({
                               note={
                                 member
                                   ? `Only LOOSE goods can be sent. ${pct(giftTax(clan) + trustTax(m.trustPoints ?? 0))} is lost on the way${(m.trustPoints ?? 0) > 0 ? `, ${pct(trustTax(m.trustPoints ?? 0))} of it for their broken truces` : ""}. A Clan Wonder lowers the loss.`
-                                  : `Only LOOSE goods can be sent. ${pct(outsideGiftTax(m, clan))} is lost on the way: half of everything that crosses between clans, plus 1% for every untrustworthy mark they or their clan carry. Both limits count what you send, not what arrives.`
+                                  : `Only LOOSE goods can be sent. ${pct(outsideGiftTax(m, clan))} is lost on the way: ${pct(CLAN_TAX.OUTSIDE_GIFT)} of everything that crosses between clans, plus ${pct(TRUST.TAX_PER_POINT)} for every untrustworthy mark they or their clan carry. Both limits count what you send, not what arrives.`
                               }
                             >
                               <Btn className="btn aid-go">Send</Btn>

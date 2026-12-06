@@ -36,6 +36,7 @@ import {
 import { COUNTER_TYPES, type CounterType } from "../constants/buildings";
 import type { RaceModifiers } from "../constants/races";
 import { crewCounters } from "./combat/duel";
+import { wallManning } from "./dailyReset";
 import { level, military, veterancyBonus, type Player, type TroopCounts } from "./types";
 
 type Arm = "footman" | "archer" | "cavalry";
@@ -187,10 +188,7 @@ export function rankingBreakdown(p: Player, told = true): ScorePart[] {
   });
 
   // Walls — quadratic in level, scaled by integrity, race, and the GARRISON.
-  const manned =
-    wallLvl > 0 && SCORE.WALL_TROOPS_PER_LEVEL > 0
-      ? Math.min(1, military(p) / (wallLvl * SCORE.WALL_TROOPS_PER_LEVEL))
-      : 1;
+  const manned = wallManning(p);
   parts.push({
     label: "Walls",
     points: wallsScoreAtLevel(wallLvl) * n(p.wallIntegrity) * race.walls * manned,

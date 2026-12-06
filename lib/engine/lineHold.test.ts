@@ -16,7 +16,7 @@ import { seededRng } from "./rng";
 const NO_HOLD = { cavalry: Infinity, footmen: Infinity, footmenVsCavalry: Infinity, cavalryVsFootmen: Infinity };
 
 function army(id: string, foot: number, bow: number, horse: number): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = { ...p.buildings, muster_hall: 900, hearthstead: 700 };
   p.army.footmen = { light: 0, medium: 0, heavy: foot };
   p.army.archers = { light: 0, medium: 0, heavy: bow };

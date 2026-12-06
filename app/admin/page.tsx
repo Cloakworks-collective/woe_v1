@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ladderScores } from "@/lib/server/ladder";
 import { COVERT_LOG_DAYS, TICKS_PER_HOUR } from "@/lib/constants";
 import { storeMode } from "@/lib/server/store";
@@ -8,12 +9,9 @@ import { botPlan } from "@/lib/server/agents";
 import { listOperators } from "@/lib/server/operators";
 import {
   adminBackfillStorage,
-  adminCloseAge,
   adminCreateOperator,
   adminForceTicks,
   adminRevokeOperator,
-  adminSeed,
-  adminSeedWar,
   adminSetBotPlan,
 } from "./actions";
 import { fmt } from "@/lib/format";
@@ -88,7 +86,7 @@ export default async function AdminOverview({
           ? "warn"
           : "good";
 
-  const humans = players.filter((p) => !p.isBot);
+  const humans = players.filter((p) => !p.isAgent);
   const active24 = humans.filter((p) => p.lastSeenAtMs && now - p.lastSeenAtMs < 86_400_000).length;
   const banned = players.filter((p) => p.banned).length;
   const starving = players.filter((p) => p.starving).length;
@@ -177,15 +175,14 @@ export default async function AdminOverview({
       </div>
 
       <div className="flat-card">
-        <h3>Close the age</h3>
+        <h3>The age</h3>
         <p className="flat-sub">
-          Seals this age&apos;s Annals for good and opens the next era, named for the current winner.
-          <b> This wipes the world</b> — empires, ladder and in-game chat all reset. The Annals and
-          every account persist.
+          {world.meta.betweenAges
+            ? "No age is open."
+            : `${world.meta.eraName}${world.meta.beta ? " (beta)" : ""}${world.meta.endedAt ? " — ended" : world.meta.winner ? " — won" : ""}.`}{" "}
+          Opening the next age, changing this one&apos;s rules, ending and deleting ages all live under Ages.
         </p>
-        <form action={adminCloseAge}>
-          <button className="flat-btn is-danger" type="submit">Close the age</button>
-        </form>
+        <Link className="flat-btn" href="/admin/ages">Ages →</Link>
       </div>
 
       <div className="flat-card">
@@ -235,46 +232,7 @@ export default async function AdminOverview({
       </div>
 
       <div className="flat-card">
-        <h3>Dev tools</h3>
-        <div className="flat-row" style={{ marginBottom: 10 }}>
-          <form action={adminSeed} className="flat-row" style={{ gap: 8 }}>
-            <select name="playerId" aria-label="Empire to seed">
-              {players.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.isBot ? " (bot)" : ""}
-                </option>
-              ))}
-            </select>
-            <button className="flat-btn is-ghost flat-shrink" type="submit">Seed rich data</button>
-          </form>
-        </div>
-        <p className="flat-hint">
-          Overwrites the chosen empire with a full, screenshot-ready state and refills the market
-          book and price charts.
-        </p>
-        <hr style={{ border: 0, borderTop: "1px solid var(--flat-line)", margin: "14px 0" }} />
-        <div className="flat-row" style={{ marginBottom: 10 }}>
-          <form action={adminSeedWar} className="flat-row" style={{ gap: 8 }}>
-            <select name="playerId" aria-label="Empire to centre the war on">
-              {players.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.isBot ? " (bot)" : ""}
-                </option>
-              ))}
-            </select>
-            <button className="flat-btn is-ghost flat-shrink" type="submit">Seed a war</button>
-          </form>
-        </div>
-        <p className="flat-hint">
-          Tops the roster up to a dozen empires across all six races, then runs raids, castle
-          attacks, bombards, revenges and a full covert campaign — every order through the real
-          command pipeline, so the battle reports and the scout and spy reports fill with genuine data.
-          Reports are backdated across the {COVERT_LOG_DAYS}-day window so the ages spread out.
-          Safe to run more than once; it adds to what is there.
-        </p>
-        <hr style={{ border: 0, borderTop: "1px solid var(--flat-line)", margin: "14px 0" }} />
+        <h3>Maintenance</h3>
         <form action={adminBackfillStorage}>
           <button className="flat-btn is-ghost" type="submit">Backfill storage</button>
         </form>

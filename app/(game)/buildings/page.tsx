@@ -15,9 +15,16 @@ import {
   MILITARY_BUILDINGS,
   WALL_NAMES,
   WORK_QUEUE_CAP,
+  BUILDING_INTEGRITY_FLOOR,
+  TROOPS_PER_MUSTER_HALL,
+  TURNS_PER_DAY,
+  goldShelterAtLevel,
   isCounted,
   maxLevel,
+  storageShelterAtLevel,
+  workerOutputAtLevel,
 } from "@/lib/constants";
+import { WARWORKS_BONUS_PER_LEVEL } from "@/lib/constants/balance";
 import { BUILDING_GUIDE, BUILDING_INFO } from "@/lib/constants";
 import type { BuildingId, BuildingMeta } from "@/lib/constants/buildings";
 import {
@@ -33,6 +40,7 @@ import {
   purseRes,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
+import { rebuiltOnRules } from "../../../lib/constants/rules";
 
 export const metadata = { title: "Buildings" };
 
@@ -71,17 +79,17 @@ const CIV = Object.fromEntries(CIVILIAN_BUILDINGS.map((b) => [b.id, b])) as Reco
 const MIL = Object.fromEntries(MILITARY_BUILDINGS.map((b) => [b.id, b])) as Record<string, BuildingMeta>;
 
 const CIVILIAN_GROUPS: { slug: string; title: string; note: string; ids: string[] }[] = [
-  { slug: "production", title: "🌾 Production — the resource engines", note: "Workers are unlimited — each building level makes every worker produce more (10 × level per turn). Goods are deliberately scarce in this age: coin is what your people are plentiful in, so the Bazaar is where most materials come from. A bombarded producer yields proportionally less until repaired.", ids: ["grange", "masons_quarry", "deepvein_mine", "sawyers_mill"] },
-  { slug: "storage", title: "🏛 Storage — protect the wealth", note: "Protected capacity starts at 20,000 (50,000 gold in the Counting House) and nearly doubles each level; damage cuts it in proportion. What sits above capacity is lootable.", ids: ["granary", "timberyard", "masons_yard", "ironhold", "counting_house"] },
+  { slug: "production", title: "🌾 Production — the resource engines", note: `Workers are unlimited — each building level makes every worker produce more (${workerOutputAtLevel(1)} × level per turn). Goods are deliberately scarce in this age: coin is what your people are plentiful in, so the Bazaar is where most materials come from. A bombarded producer yields proportionally less until repaired.`, ids: ["grange", "masons_quarry", "deepvein_mine", "sawyers_mill"] },
+  { slug: "storage", title: "🏛 Storage — protect the wealth", note: `Protected capacity starts at ${storageShelterAtLevel(1).toLocaleString("en-US")} (${goldShelterAtLevel(1).toLocaleString("en-US")} gold in the Counting House) and grows ${+(storageShelterAtLevel(2) / storageShelterAtLevel(1)).toFixed(2)}× each level; damage cuts it in proportion. What sits above capacity is lootable.`, ids: ["granary", "timberyard", "masons_yard", "ironhold", "counting_house"] },
   { slug: "knowledge", title: "📚 Knowledge & Trade", note: "The Collegium researches slower when cracked, and a cracked Market Square loads smaller caravans. The Guild and Lodge sharpen every spy and scout — and no bombard can touch them.", ids: ["market_square", "collegium", "shadow_guild", "rangers_lodge"] },
   { slug: "housing", title: "🏘 Housing", note: "Settlers arrive at dawn and walk on if no bed is free — build ahead of growth.", ids: ["hearthstead"] },
 ];
 
-const MILITARY_GROUPS: { slug: string; title: string; note: string; ids: string[] }[] = [
-  { slug: "barracks", title: "⚔ Barracks & Tiers", note: "Muster Halls house 10 troops each; each trainer gates its own arm from light → medium → heavy.", ids: ["muster_hall", "drill_yard", "fletchers_range", "knights_stables"] },
-  { slug: "warworks", title: "🔨 The War-Works", note: "The Forge sharpens and the Armoury hardens — +5% attack and defence per level, to every soldier you field, hired or your own.", ids: ["forge", "armoury"] },
+const MILITARY_GROUPS: { slug: string; title: string; note: string; ids: string[] }[] = rebuiltOnRules(() => ([
+  { slug: "barracks", title: "⚔ Barracks & Tiers", note: `Muster Halls house ${TROOPS_PER_MUSTER_HALL} troops each; each trainer gates its own arm from light → medium → heavy.`, ids: ["muster_hall", "drill_yard", "fletchers_range", "knights_stables"] },
+  { slug: "warworks", title: "🔨 The War-Works", note: `The Forge sharpens and the Armoury hardens — +${Math.round(WARWORKS_BONUS_PER_LEVEL * 100)}% attack and defence per level, to every soldier you field, hired or your own.`, ids: ["forge", "armoury"] },
   { slug: "defence", title: "🏰 Siege & Defence", note: "The Walls blunt sieges, and a bombardment must breach them before the town burns; the Engine Yard's ladder lives in the Siege Works.", ids: ["war_foundry", "walls"] },
-];
+]));
 
 // Which tab a building's card lives on, so the repair list can point to it.
 const MILITARY_IDS = new Set<string>(MILITARY_GROUPS.flatMap((g) => g.ids));
@@ -156,7 +164,7 @@ function HearthsteadPlan({ player }: { player: Player }) {
       {spare === 0 && (
         <div className="stead-plan-warn">
           Full — every arrival walks on. Beds bought late barely count: the day&apos;s intake is
-          averaged over all 144 turns.
+          averaged over all {TURNS_PER_DAY} turns.
         </div>
       )}
     </div>
@@ -449,7 +457,7 @@ export default async function BuildingsPage({
       {repairs.length > 0 && (
         <Panel
           title={`🔨 Repairs needed — ${repairs.length} ${repairs.length === 1 ? "structure" : "structures"} damaged`}
-          info="Bombardment cracks buildings down to a floor of 50%, and a wrecked store shelters less, a producer yields less, the Collegium researches slower. Repair each from its card below (the 🔨 Repair button) — it costs a fraction of the building's price, scaled by the damage. Hover the button for the exact cost."
+          info={`Bombardment cracks buildings down to a floor of ${Math.round(BUILDING_INTEGRITY_FLOOR * 100)}%, and a wrecked store shelters less, a producer yields less, the Collegium researches slower. Repair each from its card below (the 🔨 Repair button) — it costs a fraction of the building's price, scaled by the damage. Hover the button for the exact cost.`}
         >
           <ul className="repair-list">
             {repairs.map(({ id, integrity }) => {

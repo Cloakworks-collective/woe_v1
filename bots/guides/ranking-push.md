@@ -5,7 +5,7 @@ Buys score at the lowest cost per point. Only some things score, and some purcha
 ## When
 - Not while the bot's own side holds a victory clock: clock mode buys score then. Not once the age has a winner.
 - Only when something that raises score is affordable within the bot's means.
-- On the rules alone, only outside the opening peace, and only when the bot is in the top quarter of the ladder or anyone at all holds a victory clock. With an LLM it may be chosen at other times too.
+- On the rules alone, only when the bot is in the top quarter of the ladder or anyone at all holds a victory clock. With an LLM it may be chosen at other times too.
 
 ## How
 1. List every purchase that raises score: a building level, mending the wall, regulars of each arm and tier (with the Muster Halls they need), sellswords, spies, scouts, engineers, a wall engine, or the next level of a ranked research field. Try each in batches of 20, or 1 when 20 will not go.

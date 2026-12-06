@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TURN_MINUTES } from "@/lib/constants";
 
 /**
  * A live mm:ss countdown to the next game turn, seeded from the last tick's
@@ -8,7 +9,7 @@ import { useEffect, useState } from "react";
  * 10 minutes elapse), so at zero it reads "any moment" rather than lying
  * with negative time.
  */
-export function TickCountdown({ lastTickAt, turnMinutes = 10 }: { lastTickAt: string; turnMinutes?: number }) {
+export function TickCountdown({ lastTickAt, turnMinutes = TURN_MINUTES }: { lastTickAt: string; turnMinutes?: number }) {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {

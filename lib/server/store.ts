@@ -61,6 +61,20 @@ export interface WorldMeta {
   /** How many AI rulers and bot clans the age is meant to hold. Set by the
    *  admin before an era opens; read by the bot server (spec/ai_bots.md). */
   botPlan?: { bots?: number; botClans?: number; botClanSize?: number };
+  /** The age this world belongs to (spec/ages.md). */
+  ageId?: string;
+  /** A beta age: free, and never sealed into the Annals. */
+  beta?: boolean;
+  /** Set when the admin ends the age. The world stops, as it does on a win. */
+  endedAt?: string;
+  /** No age is open: this is an empty stand-in, never saved. */
+  betweenAges?: boolean;
+}
+
+/** The world has stopped: won, ended by the admin, or no age is open. No
+ *  tick runs and no command but the few in ALLOWED_AFTER_VICTORY lands. */
+export function ageFrozen(world: World): boolean {
+  return Boolean(world.meta.winner || world.meta.endedAt || world.meta.betweenAges);
 }
 
 /** One line in the world's grand chronicle (the Annals of the Age). */
@@ -136,7 +150,8 @@ export interface World {
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const WORLD_FILE = path.join(DATA_DIR, "world.json");
-const WORLD_ROW_ID = "main";
+/** The world row the age that predates the ages table lives in. */
+export const LEGACY_WORLD_ID = "main";
 /** How long a loaded world stays warm in memory before the next getWorld()
  *  re-fetches from Supabase. The world only changes on the 10-minute tick (and
  *  our own writes update this cache in place), so a few seconds of staleness is
@@ -147,6 +162,8 @@ const CACHE_TTL_MS = 10_000;
 const g = globalThis as unknown as {
   __woeWorld?: World;
   __woeWorldLoadedAt?: number;
+  /** Which world row is in play: the open (or last) age's. See setActiveWorld. */
+  __woeWorldId?: string;
   __woeWorldVersions?: WeakMap<World, number>;
   __woeSb?: SupabaseClient;
   /** Full battle reports awaiting their side-store write — see pushBattle. */
@@ -253,6 +270,55 @@ export class WorldConflictError extends Error {
   }
 }
 
+/** The world row in play. Each age keeps its world under its own row
+ *  (spec/ages.md); the age that predates the ages table keeps `main`. */
+export function activeWorldId(): string {
+  return g.__woeWorldId ?? LEGACY_WORLD_ID;
+}
+
+/** Point the store at an age's world row. Changing it drops the cache, so the
+ *  next load reads the new row. */
+export function setActiveWorld(id: string): void {
+  if (g.__woeWorldId === id) return;
+  g.__woeWorldId = id;
+  invalidateWorldCache();
+}
+
+/** The local file a world row lives in when there is no Supabase. */
+function worldFile(): string {
+  const id = activeWorldId();
+  return id === LEGACY_WORLD_ID ? WORLD_FILE : path.join(DATA_DIR, `world-${id.replace(/[^a-zA-Z0-9-]/g, "_")}.json`);
+}
+
+/** Remove a world row and every battle report it still lists. Used when an age
+ *  is deleted. Accounts, keys and other ages are untouched. */
+export async function deleteWorldRow(id: string): Promise<void> {
+  const sb = supabase();
+  const was = activeWorldId();
+  if (sb) {
+    const { data } = await sb.from("world_docs").select("doc").eq("id", id).maybeSingle();
+    const ids = ((data?.doc as World | undefined)?.battles ?? []).map((b) => b.id).filter((b) => SAFE_BATTLE_ID.test(b));
+    for (let i = 0; i < ids.length; i += 100) {
+      await sb.from("world_docs").delete().in("id", ids.slice(i, i + 100).map(battleRowId));
+    }
+    const { error } = await sb.from("world_docs").delete().eq("id", id);
+    if (error) throw new Error(`Supabase delete failed: ${error.message}`);
+  } else {
+    g.__woeWorldId = id;
+    try {
+      const raw = fs.readFileSync(worldFile(), "utf8");
+      for (const b of (JSON.parse(raw) as World).battles ?? []) {
+        if (SAFE_BATTLE_ID.test(b.id)) fs.rmSync(path.join(BATTLES_DIR, `${b.id}.json`), { force: true });
+      }
+    } catch {
+      /* nothing on disk */
+    }
+    fs.rmSync(worldFile(), { force: true });
+    g.__woeWorldId = was;
+  }
+  if (was === id) invalidateWorldCache();
+}
+
 /** Drop the in-process world cache so the next load re-fetches from the store
  *  (and re-reads the authoritative version for the next compare-and-swap).
  *  Worlds already handed out keep their own version tags — they are still an
@@ -276,7 +342,7 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
     const { data, error } = await sb
       .from("world_docs")
       .select("doc, version")
-      .eq("id", WORLD_ROW_ID)
+      .eq("id", activeWorldId())
       .maybeSingle();
     if (error) throw new Error(`Supabase load failed: ${error.message}`);
     if (!data) return null; // no row yet — an untagged world will INSERT
@@ -289,7 +355,7 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
 
   if (!opts.forceReload && g.__woeWorld) return g.__woeWorld;
   try {
-    const raw = fs.readFileSync(WORLD_FILE, "utf8");
+    const raw = fs.readFileSync(worldFile(), "utf8");
     g.__woeWorld = JSON.parse(raw) as World;
     return g.__woeWorld;
   } catch {
@@ -320,6 +386,7 @@ export async function saveWorld(world: World): Promise<void> {
       "saveWorld() is disabled while WORLD_SERVICE_URL is set — route this mutation through runCommand (the single writer, §14.2).",
     );
   }
+  if (world.meta.betweenAges) throw new Error("saveWorld(): no age is open — the stand-in world is never saved.");
   await flushBattleDocs();
   const sb = supabase();
   if (sb) {
@@ -332,7 +399,7 @@ export async function saveWorld(world: World): Promise<void> {
       // create it first — that surfaces as a unique violation → conflict.
       const { error } = await sb
         .from("world_docs")
-        .insert({ id: WORLD_ROW_ID, doc: world, version: nextVersion, updated_at: stamp });
+        .insert({ id: activeWorldId(), doc: world, version: nextVersion, updated_at: stamp });
       if (error) {
         if (isUniqueViolation(error)) throw new WorldConflictError("world row already created");
         throw new Error(`Supabase save failed: ${error.message}`);
@@ -343,7 +410,7 @@ export async function saveWorld(world: World): Promise<void> {
       const { data, error } = await sb
         .from("world_docs")
         .update({ doc: world, version: nextVersion, updated_at: stamp })
-        .eq("id", WORLD_ROW_ID)
+        .eq("id", activeWorldId())
         .eq("version", expected)
         .select("version");
       if (error) throw new Error(`Supabase save failed: ${error.message}`);
@@ -360,9 +427,10 @@ export async function saveWorld(world: World): Promise<void> {
 
   g.__woeWorld = world;
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = WORLD_FILE + ".tmp";
+  const file = worldFile();
+  const tmp = file + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(world));
-  fs.renameSync(tmp, WORLD_FILE);
+  fs.renameSync(tmp, file);
 }
 
 /**
@@ -429,7 +497,7 @@ const BATTLES_DIR = path.join(DATA_DIR, "battles");
  * month of real war. Pruned opportunistically from the same flush that files
  * new reports, at most once a day.
  */
-const BATTLE_DOC_RETENTION_DAYS = BATTLE_REPORT_DAYS;
+const BATTLE_DOC_RETENTION_DAYS = () => BATTLE_REPORT_DAYS;
 
 /** Can this battle's full report still be read? Counted in game days. */
 export function battleReportOnFile(world: World, battleTick: number): boolean {
@@ -441,7 +509,7 @@ async function pruneBattleDocs(): Promise<void> {
   const now = Date.now();
   if (now - lastBattlePruneMs < 24 * 60 * 60 * 1000) return;
   lastBattlePruneMs = now;
-  const cutoff = new Date(now - BATTLE_DOC_RETENTION_DAYS * 86_400_000).toISOString();
+  const cutoff = new Date(now - BATTLE_DOC_RETENTION_DAYS() * 86_400_000).toISOString();
   const sb = supabase();
   if (sb) {
     const { error } = await sb
@@ -455,7 +523,7 @@ async function pruneBattleDocs(): Promise<void> {
   try {
     for (const f of fs.readdirSync(BATTLES_DIR)) {
       const full = path.join(BATTLES_DIR, f);
-      if (fs.statSync(full).mtimeMs < now - BATTLE_DOC_RETENTION_DAYS * 86_400_000) fs.unlinkSync(full);
+      if (fs.statSync(full).mtimeMs < now - BATTLE_DOC_RETENTION_DAYS() * 86_400_000) fs.unlinkSync(full);
     }
   } catch {
     // No battles directory yet — nothing to prune.

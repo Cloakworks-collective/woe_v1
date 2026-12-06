@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
 import { Btn } from "@/components/Btn";
-import { ACTION_TURNS, ATTACK_MODE_INFO, SCOUT_OPS, SPY_OPS } from "@/lib/constants";
+import { ACTION_TURNS, ATTACK_MODE_INFO, SCOUT_OPS, SPY_OPS, SPYING } from "@/lib/constants";
 import {
   allModesBlocked,
   covertBlocked,
@@ -310,7 +310,7 @@ export function WarCouncil({
               />
               <ReqTip
                 heading={`Send spies against ${target.name}`}
-                body="Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over half refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at three times the least, nobody is caught. One caught spy names you and opens their revenge."
+                body={`Pick a mission, a number of spies and a number of spy turns. A bigger or better-watched realm needs more spies for full strength; a thin party does less and loses more, and one that would lose over ${Math.round(SPYING.DEATHS.REFUSE_ABOVE * 100)}% refuses to go. Give too few turns and they refuse as well. Turns above the least they will go for add power and save lives: at ${SPYING.PATIENCE.MAX_MULTIPLE}× the least, nobody is caught. One caught spy names you and opens their revenge.`}
                 disabledReason={spyStop ?? (spiesLocked ? "Build the Shadow Guild first. Its level unlocks the spy missions." : undefined)}
               >
                 <Btn className={spiesLocked || spyStop ? "btn btn-no" : "btn"} disabled={spiesLocked || Boolean(spyStop)}>

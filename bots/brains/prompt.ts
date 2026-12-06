@@ -43,10 +43,10 @@ import {
   foodReserve,
   foodRunway,
   freeBeds,
-  inPeace,
   me,
   regulars,
   settlersPerDay,
+  shielded,
   tick,
 } from "../view";
 import type { MenuItem } from "./brain";
@@ -386,7 +386,7 @@ export function digest(ctx: Ctx, h: Handles): string {
   const age = now - b.time.eraStartedAtTick;
   out.push(
     `NOW tick ${now}: day ${Math.floor(age / DAY) + 1} of the age, ${b.meta.turnsToDawn} ticks to dawn. ` +
-      `${inPeace(b) ? `Opening peace until t${b.time.peaceUntilTick}.` : "The opening peace is over."} Login mode: ${ctx.mode}.`,
+      `${shielded(b) ? `Your shield holds until t${p.shieldUntilTick}.` : "Your shield is down."} Login mode: ${ctx.mode}.`,
   );
 
   // The realm.

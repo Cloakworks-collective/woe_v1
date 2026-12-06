@@ -25,6 +25,7 @@ import {
   clanStorageHolds,
   clanWorkCost,
   giftTaxAtWonder,
+  wonderStorageNeed,
   trustTax,
   type ClanWork,
 } from "../constants";
@@ -259,10 +260,10 @@ export function transferLeadership(clanIn: Clan, actorId: string, targetId: stri
 export function canJoin(player: Player, clan: Clan, currentTick: number): string | null {
   if (player.clanId) return "Leave your current clan first.";
   if (player.clanDepartures >= CHURN.MAX_DEPARTURES_PER_ERA) {
-    return "Twice departed — no clan will have you until the era turns.";
+    return `Departed ${CHURN.MAX_DEPARTURES_PER_ERA} times — no clan will have you until the era turns.`;
   }
   if ((player.clanJoinableAtTick ?? 0) > currentTick) {
-    return "The 48-hour cooldown after your departure still holds.";
+    return `The ${CHURN.REJOIN_COOLDOWN_HOURS}-hour cooldown after your departure still holds.`;
   }
   if (clan.members.length >= memberCap(clan)) return "That clan's Hall is full.";
   return null;
@@ -470,7 +471,7 @@ export function withdrawFromClan(
   if (player.clanId !== clan.id) throw new EngineError("clan", "Not a member");
   if (clan.storage[what] < amount) throw new EngineError("storage", "The pool runs dry");
   if (withdrawableNow(clan, player.id, what) < amount) {
-    throw new EngineError("ledger", "The 3× rule: you may withdraw only triple what you have given");
+    throw new EngineError("ledger", `The ${WITHDRAW_MULTIPLE}× rule: you may withdraw only ${WITHDRAW_MULTIPLE}× what you have given`);
   }
   const { taxed, lands } = levy(amount, withdrawTax(clan) + trustTax(player.trustPoints ?? 0));
   clan.storage[what] -= amount;
@@ -538,7 +539,7 @@ export function nextWorkCost(clan: Clan, which: ClanWork): WorkCost {
   const next = worksLevel(clan, which) + 1;
   if (next > CLAN_WORK_MAX[which]) throw new EngineError("max", "That work is at its zenith");
   if (which === "wonder") {
-    const need = WONDER_REQUIRES_STORAGE[next as 1 | 2 | 3];
+    const need = wonderStorageNeed(next);
     if (clan.buildings.storageLevel < need) {
       throw new EngineError("req", `Wonder ${next} requires Clan Storage ${need}`);
     }
@@ -638,7 +639,7 @@ export function withinAidBand(a: Player, b: Player): boolean {
   return sb >= sa * (1 - AID_SCORE_BAND) && sb <= sa * (1 + AID_SCORE_BAND);
 }
 
-const BAND_REFUSAL = `Aid only flows between empires within ${Math.round(AID_SCORE_BAND * 100)}% of each other's ranking score — theirs is too far from yours.`;
+const BAND_REFUSAL = () => `Aid only flows between empires within ${Math.round(AID_SCORE_BAND * 100)}% of each other's ranking score — theirs is too far from yours.`;
 
 export interface GiftResult {
   sender: Player;
@@ -663,7 +664,7 @@ export function giftToMember(
     throw new EngineError("clan", "You may only aid your own banner");
   }
   whole(amount);
-  if (!withinAidBand(sender, recipient)) throw new EngineError("band", BAND_REFUSAL);
+  if (!withinAidBand(sender, recipient)) throw new EngineError("band", BAND_REFUSAL());
   if (loose(sender, what) < amount) throw new EngineError(what, `Not enough loose ${what}`);
 
   const { taxed, lands } = levy(amount, giftTax(clan) + trustTax(recipient.trustPoints ?? 0));
@@ -674,11 +675,11 @@ export function giftToMember(
   if (giftableNow(clan, sender.id, what) < amount) {
     throw new EngineError(
       "ledger",
-      "The 3× rule: you may only send triple what you have taken from the banner. Deposit to the pool or draw from it first.",
+      `The ${AID_LEDGER_MULTIPLE}× rule: you may only send ${AID_LEDGER_MULTIPLE}× what you have taken from the banner. Deposit to the pool or draw from it first.`,
     );
   }
   if (receivableNow(clan, recipient.id, what) < lands) {
-    throw new EngineError("ledger", "The 3× rule: they may only be given triple what they have put into the banner.");
+    throw new EngineError("ledger", `The ${AID_LEDGER_MULTIPLE}× rule: they may only be given ${AID_LEDGER_MULTIPLE}× what they have put into the banner.`);
   }
 
   moveLoose(sender, what, -amount);
@@ -746,7 +747,7 @@ export function giftToAlly(
   const sender = structuredClone(senderIn);
   const recipient = structuredClone(recipientIn);
   whole(amount);
-  if (!withinAidBand(sender, recipient)) throw new EngineError("band", BAND_REFUSAL);
+  if (!withinAidBand(sender, recipient)) throw new EngineError("band", BAND_REFUSAL());
   if (loose(sender, what) < amount) throw new EngineError(what, `Not enough loose ${what}`);
   const mayToday = outsideSendableNow(sender, what, day);
   if (mayToday < amount) {

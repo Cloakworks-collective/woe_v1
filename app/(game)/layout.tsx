@@ -12,7 +12,7 @@ import { TipNudge } from "@/components/TipNudge";
 import { TourGuide } from "@/components/TourGuide";
 import { eventLine, eventTone } from "@/components/eventLine";
 import { chargeStatuses, examSealed, isOnboardingActive } from "@/lib/engine";
-import { EXAM_LENGTH, EXAM_PASS_MARK, EXAM_REWARD } from "@/lib/constants";
+import { EXAM_LENGTH, EXAM_PASS_MARK, EXAM_REWARD, NEWCOMER_SHIELD_HOURS, TURN_MINUTES } from "@/lib/constants";
 import { getGame } from "@/lib/server/session";
 import { impersonatedPlayerId } from "@/lib/server/admin";
 import { adminReturnToSelf } from "@/app/admin/actions";
@@ -45,7 +45,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
         <div className="worn-crown" role="status">
           <span>
             👑 Crown console — you are acting as <b>{player.name}</b>
-            {player.isBot ? " (a bot)" : ""}. Every command here is theirs.
+            {player.isAgent ? " (an AI ruler)" : ""}. Every command here is theirs.
           </span>
           <form action={adminReturnToSelf}>
             <button className="btn btn-no" type="submit">Return to your own throne</button>
@@ -71,8 +71,8 @@ export default async function GameLayout({ children }: { children: React.ReactNo
             <div className="alert-title">The era is won by {world.meta.winner.name}!</div>
             <div className="alert-body">
               The world has stopped: no attacks, no building, no trade, and no turns are passing.
-              The final ladder stands exactly as it was won. The next era will bear their name — and
-              opens with a 5-day peace while everyone rebuilds.
+              The final ladder stands exactly as it was won. The next era will bear their name, and
+              every ruler founds into it under a {NEWCOMER_SHIELD_HOURS}-hour shield.
             </div>
           </div>
         </div>
@@ -84,7 +84,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
         <main className="content">{children}</main>
       </div>
       <div className="footer">
-        One turn every 10 minutes · settlers arrive at dawn · the ladder is the world
+        One turn every {TURN_MINUTES} minutes · settlers arrive at dawn · the ladder is the world
       </div>
       <TipNudge />
       {/* The tour ends by handing the regent their first order, so it needs to

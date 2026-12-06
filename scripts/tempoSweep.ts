@@ -19,7 +19,7 @@ import { newEmpire } from "../lib/engine/newEmpire";
 import { seededRng } from "../lib/engine/rng";
 
 function host(id: string): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = {
     ...p.buildings,
     muster_hall: 900, hearthstead: 700, forge: 3, armoury: 3,

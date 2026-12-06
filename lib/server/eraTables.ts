@@ -28,6 +28,7 @@ import {
 } from "../engine";
 import type { ElderCell, ElderTable } from "../lore/elderAges";
 import type { World } from "./store";
+import { clanScore } from "./clanScore";
 import { fmt } from "@/lib/format";
 
 const RACE_LABEL: Record<string, string> = {
@@ -38,7 +39,7 @@ const RACE_LABEL: Record<string, string> = {
   dwarf: "Dwarf",
   gnoll: "Gnoll",
 };
-const RACE_ORDER = ["human", "elf", "orc", "troll", "dwarf", "gnoll"];
+const RACE_ORDER = Object.keys(RACE_LABEL);
 
 /** How a clan is rendered in a "Clan" column — a link to its page, or a plain
  *  label when the banner can't be resolved (disbanded, or a legacy sealed age). */
@@ -164,10 +165,6 @@ function researchInvested(p: Player): number {
   return rp;
 }
 
-function clanSnapshotScore(world: World, memberIds: string[]): number {
-  return memberIds.reduce((s, id) => (world.players[id] ? s + rankingScore(world.players[id]) : s), 0);
-}
-
 // ── Champion picking ─────────────────────────────────────────────────────────
 
 interface Champ {
@@ -277,7 +274,7 @@ export function buildEraTables(world: World, opts: { link?: boolean } = {}): Eld
 
   // Strongest Empires — the clan ladder.
   const clans = clansArr
-    .map((c) => ({ c, score: clanSnapshotScore(world, c.members) }))
+    .map((c) => ({ c, score: clanScore(world, c) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
   if (clans.length) {

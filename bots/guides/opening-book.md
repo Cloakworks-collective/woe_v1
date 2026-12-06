@@ -4,7 +4,7 @@ The first moves of an age: sit the Collegium examination for its endowment, rais
 
 ## When
 - At every login until each opening building stands at level 1 and the examination is sealed.
-- The opening 5 days are at peace, so nothing here needs defending yet.
+- The bot is under its 72-hour newcomer shield, so nothing here needs defending yet.
 
 ## How
 1. The realm starts with 5,000 gold, 2,000 of each resource, 80 idle peasants, 20 light footmen, 15 Hearthsteads, 2 Muster Halls and level 1 stores.

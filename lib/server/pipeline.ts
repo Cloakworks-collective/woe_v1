@@ -29,6 +29,8 @@ import {
   build,
   dismissOnboarding as dismissOnboardingGrant,
   newEmpire,
+  grantLateStart,
+  daysLate,
   dequeueBuild,
   dequeueResearch,
   queueBuild,
@@ -117,9 +119,16 @@ import {
   type UnitLosses,
 } from "../engine";
 import {
+  ACTION_TURNS,
+  TURNS_PER_DAY,
+  BUILD_BATCH_MAX,
+  CHAT,
   WAR,
   TICKS_PER_HOUR,
   VACATION_DAYS_PER_ERA,
+  VACATION_PRODUCTION_FACTOR,
+  VACATION_RESEARCH_FACTOR,
+  VACATION_TAX_FACTOR,
   VACATION_REATTACK_COOLDOWN_TICKS,
   VACATION_RETURN_SHIELD_MIN_TICKS,
   VACATION_RETURN_SHIELD_TICKS,
@@ -128,13 +137,13 @@ import {
 import type { Race } from "../constants/races";
 import { covertOp } from "../constants/espionage";
 import { EXAM_REWARD } from "@/lib/constants";
-import { dmChannel, pushBattle, pushChronicle, pushInbox, pushMessage, type World } from "./store";
+import { ageFrozen, dmChannel, pushBattle, pushChronicle, pushInbox, pushMessage, type World } from "./store";
 import { num, str, type CommandResult } from "./args";
 
 export type { CommandResult };
 import { NOT_A_CLAN_COMMAND, TRUCE_WARNING, clanCommand } from "./clanCommands";
 import { breakTheTruce, heldByReparations, settleVictory, strikeGate } from "./clanWorld";
-import { ERA_PEACE_TICKS, REQUEST_CATCH_UP_CAP, REVENGE_WINDOW_TICKS, commitWithRetry, revengePendingOn, runDueTicks, updateCrown } from "./world";
+import { REQUEST_CATCH_UP_CAP, REVENGE_WINDOW_TICKS, commitWithRetry, revengePendingOn, runDueTicks, updateCrown } from "./world";
 import { forwardCommand, worldServiceEnabled } from "./worldClient";
 import {
   NOT_AN_AGENT_COMMAND,
@@ -229,6 +238,10 @@ export function applyOneCommand(
   name: string,
   args: Record<string, unknown>,
 ): { result: CommandResult; dirty: boolean } {
+  // No age is open: the world is an empty stand-in and nothing may land in it.
+  if (world.meta.betweenAges) {
+    return { result: { ok: false, message: "No age is open. The next one has not begun." }, dirty: false };
+  }
   // The world moves before every command — but a page view or a button press
   // only absorbs a small hiccup inline (REQUEST_CATCH_UP_CAP). Deep catch-up
   // after real downtime belongs to the cron and the service loop, which run
@@ -236,6 +249,9 @@ export function applyOneCommand(
   runDueTicks(world, new Date(), REQUEST_CATCH_UP_CAP);
 
   if (name === "createEmpire") {
+    if (ageFrozen(world)) {
+      return { result: { ok: false, message: "This age has ended. Found your realm when the next one opens." }, dirty: false };
+    }
     try {
       const result = createEmpireCmd(world, playerId, args);
       updateCrown(world); // a founding shifts the ladder — recompute the crown
@@ -284,11 +300,13 @@ export function applyOneCommand(
   // The age is over. The final ladder is frozen, and it stays frozen — no
   // attack, trade or build can move it while the realm waits for the age to be
   // sealed. (Reads are untouched; the world is still fully browsable.)
-  if (world.meta.winner && !ALLOWED_AFTER_VICTORY.has(name)) {
+  if (ageFrozen(world) && !ALLOWED_AFTER_VICTORY.has(name)) {
     return {
       result: {
         ok: false,
-        message: `The age has ended — ${world.meta.winner.name} is proclaimed victor. The ladder is sealed until the next era opens.`,
+        message: world.meta.winner
+          ? `The age has ended — ${world.meta.winner.name} is proclaimed victor. The ladder is sealed until the next era opens.`
+          : "The age has ended. The ladder is sealed until the next one opens.",
       },
       dirty: true, // the presence stamp above still deserves persisting
     };
@@ -396,6 +414,9 @@ function createEmpireCmd(world: World, id: string, args: Record<string, unknown>
     throw new EngineError("name", "That name is taken.");
   }
   const p = newEmpire({ id, name, race, joinedAtTick: world.meta.tickNumber });
+  // Founded after the age began: a head start scaled to the days missed,
+  // much of it as an endowment no one else can touch (spec/ages.md §13).
+  grantLateStart(p, daysLate(world.meta.tickNumber, world.meta.eraStartedAtTick, TURNS_PER_DAY));
   p.accountId = accountId;
   // Decided by the caller from the session, never by the client: only the two
   // founding paths (the sign-in flow, an operator founding a bot) reach here.
@@ -522,7 +543,7 @@ function dispatch(
     case "build": {
       // `count` lets the UI offer batch buttons (housing is built 1/5/10 at a
       // time). Each level is still paid at its own price — see build().
-      const count = args.count === undefined ? 1 : Math.max(1, Math.min(50, num(args.count)));
+      const count = args.count === undefined ? 1 : Math.max(1, Math.min(BUILD_BATCH_MAX, num(args.count)));
       const r = build(player, args.id as never, count);
       put(r.player);
       for (const e of r.events) pushInbox(world, player.id, e);
@@ -666,8 +687,6 @@ function dispatch(
         throw new EngineError("target", "You cannot spy on your own empire");
       if (player.clanId && player.clanId === target.clanId)
         throw new EngineError("clan", "They march under your own banner");
-      if (tick - world.meta.eraStartedAtTick < ERA_PEACE_TICKS)
-        throw new EngineError("peace", "The era peace holds.");
       if (target.shieldUntilTick > tick)
         throw new EngineError("shield", "That empire is under a shield.");
       // Vacation stops the shadow war too, not merely the army. A ruler who has
@@ -876,7 +895,7 @@ function dispatch(
 
     // ── Chat ──────────────────────────────────────────────────────────
     case "chat": {
-      const body = str(args.body).trim().slice(0, 800);
+      const body = str(args.body).trim().slice(0, CHAT.MAX_LENGTH);
       if (!body) throw new EngineError("body", "Say something");
       let channel = str(args.channel);
       const isLetter = channel.startsWith("dm:");
@@ -1012,10 +1031,7 @@ function doAttack(
 
   const err = validateAttack(attacker, defender, mode, {
     currentTick: tick,
-    eraStartedAtTick: world.meta.eraStartedAtTick,
-    eraPeaceTicks: ERA_PEACE_TICKS,
     revengeWindowTicks: REVENGE_WINDOW_TICKS,
-    clanWar,
     clanRevengeAuthorized,
     vacationReattackCooldownTicks: VACATION_REATTACK_COOLDOWN_TICKS,
   });
@@ -1029,7 +1045,7 @@ function doAttack(
   }
   const nowA = attacker.clanId ? world.clans[attacker.clanId] : undefined;
   const nowD = defender.clanId ? world.clans[defender.clanId] : undefined;
-  //   clanWar  — are we formally at war? decides what is ALLOWED (validateAttack)
+  //   clanWar  — are we formally at war? decides whether the kill counts for the war
   //   warHot   — has the defender's Beacon grace run out? decides how HARD the
   //              blow lands (double damage, 100% loot). See warIsHot.
   const warHot = warIsHot(nowA, nowD, tick);
@@ -1044,9 +1060,9 @@ function doAttack(
   const a = outcome.attacker;
   const d = outcome.defender;
 
-  // The attack itself: 10 action turns; attacking drops your own newcomer
+  // The attack itself: its action turns; attacking drops your own newcomer
   // shield. (You can't attack while onVacation, so there's no flag to lift.)
-  a.turnsAvailable -= 10;
+  a.turnsAvailable -= ACTION_TURNS.ATTACK_COST;
   a.shieldUntilTick = Math.min(a.shieldUntilTick, tick);
 
   // Revenge bookkeeping (combat.md): every attack opens the victim's window;
@@ -1171,6 +1187,6 @@ function doVacation(world: World, player: Player, away: boolean): CommandResult 
   return {
     ok: true,
     message:
-      "You have gone on vacation — nothing reaches you now: no attack, no revenge, no ranger, no spy. Half tax, a fifth of your production, a third of your research. Settlers keep arriving as long as you have beds for them.",
+      `You have gone on vacation — nothing reaches you now: no attack, no revenge, no ranger, no spy. ${Math.round(VACATION_TAX_FACTOR * 100)}% of your tax, ${Math.round(VACATION_PRODUCTION_FACTOR * 100)}% of your production, ${Math.round(VACATION_RESEARCH_FACTOR * 100)}% of your research. Settlers keep arriving as long as you have beds for them.`,
   };
 }

@@ -328,12 +328,12 @@ export function RankingCalculator() {
           </label>
           <label>
             Scouts{" "}
-            <Info tip={`${SCORE.PER_AGENT} points each — twice an engineer. Hired rangers score half.`} />
+            <Info tip={`${SCORE.PER_AGENT} points each — ${SCORE.PER_AGENT / SCORE.PER_ENGINEER}× an engineer. Hired rangers score ${SCORE.PER_MERC_AGENT}.`} />
             <Num label="Scouts" value={a.scouts} onChange={(n) => set({ scouts: n })} />
           </label>
           <label>
             Spies{" "}
-            <Info tip={`${SCORE.PER_AGENT} points each — twice an engineer. Hired spies score half. The ladder shows the headcount, never what they are doing.`} />
+            <Info tip={`${SCORE.PER_AGENT} points each — ${SCORE.PER_AGENT / SCORE.PER_ENGINEER}× an engineer. Hired spies score ${SCORE.PER_MERC_AGENT}. The ladder shows the headcount, never what they are doing.`} />
             <Num label="Spies" value={a.spies} onChange={(n) => set({ spies: n })} />
           </label>
           <label>

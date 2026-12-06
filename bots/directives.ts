@@ -45,6 +45,7 @@ import {
   underTruce,
   warRevengesAgainst,
 } from "./view";
+import { onRulesChange } from "../lib/constants/rules";
 
 /** Letters a bot may write in one login, and lines in its clan's hall. */
 export const LETTERS_PER_LOGIN = 3;
@@ -71,7 +72,10 @@ export const POOR_SIEGE_GOLD = 5000;
 /** This many blows in a row that paid little, and the victim is dropped. */
 export const POOR_BLOWS_TO_DROP = 2;
 /** A dropped victim is left alone this long (the 18-hour revenge window and an hour over), so its revenge lapses. */
-export const SHUN_TICKS = Math.round((REVENGE_WINDOW_HOURS + 1) * (TURNS_PER_DAY / 24));
+export let SHUN_TICKS = Math.round((REVENGE_WINDOW_HOURS + 1) * (TURNS_PER_DAY / 24));
+onRulesChange(() => {
+  SHUN_TICKS = Math.round((REVENGE_WINDOW_HOURS + 1) * (TURNS_PER_DAY / 24));
+});
 /** A victim not struck for this long (two days) is forgotten and its place freed. */
 export const VICTIM_STALE_TICKS = 2 * DAY;
 /** This many looks in a row that find nothing worth carrying outside a victim's stores, and it is dropped. */

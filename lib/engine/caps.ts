@@ -10,6 +10,7 @@ import {
   type CounterType,
 } from "../constants";
 import { level, totalPopulation, troopTotal, type Player } from "./types";
+import { rebuiltOnRules } from "../constants/rules";
 
 /**
  * How many spies, or scouts, of your OWN this realm may keep: a share of your
@@ -67,10 +68,10 @@ export function siegeStockRoom(p: Player, which: "gear" | "counters", type: stri
 }
 
 /** How many of each crewless piece a wall holds, per wall level. */
-const WALL_ROOM: Record<string, number> = {
+const WALL_ROOM: Record<string, number> = rebuiltOnRules(() => ({
   fire_pots: WALL_STORES.FIRE_POTS_PER_WALL_LEVEL,
   boiling_oil: WALL_STORES.BOILING_OIL_PER_WALL_LEVEL,
   hoardings: WALL_STORES.HOARDINGS_PER_WALL_LEVEL,
   rocks: WALL_STORES.ROCKS_PER_WALL_LEVEL,
   forkpoles: WALL_STORES.FORK_POLES_PER_WALL_LEVEL,
-};
+}));

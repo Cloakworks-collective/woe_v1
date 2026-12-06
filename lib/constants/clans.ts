@@ -2,7 +2,16 @@
 // All numbers live in balance.ts — THE tuning file. What is here is derived:
 // the shapes the engine and the screens read those numbers through.
 
-import { CLAN_BEACON, CLAN_BUILD_COSTS, CLAN_STORAGE, CLAN_TAX, HALL, TRUST } from "./balance";
+import {
+  CLAN_BEACON,
+  CLAN_BUILD_COSTS,
+  CLAN_STORAGE,
+  CLAN_TAX,
+  HALL,
+  TRUST,
+  WONDER_MAX_LEVEL,
+  WONDER_REQUIRES_STORAGE,
+} from "./balance";
 
 export {
   ALLIANCE,
@@ -35,17 +44,18 @@ export {
   AID_LEDGER_MULTIPLE,
   AID_SEED_ALLOWANCE,
 } from "./balance";
+import { rebuiltOnRules } from "./rules";
 
 export type ClanWork = "storage" | "hall" | "wonder" | "beacon";
 export const CLAN_WORKS: readonly ClanWork[] = ["storage", "hall", "wonder", "beacon"];
 
 /** The highest level each work can reach. */
-export const CLAN_WORK_MAX: Record<ClanWork, number> = {
+export const CLAN_WORK_MAX: Record<ClanWork, number> = rebuiltOnRules(() => ({
   storage: CLAN_STORAGE.MAX_LEVEL,
   hall: HALL.length,
-  wonder: CLAN_BUILD_COSTS.wonder.length - 1,
+  wonder: WONDER_MAX_LEVEL,
   beacon: CLAN_BEACON.MAX_LEVEL,
-};
+}));
 
 /** Which of the three art stages a clan work wears at a given level, so the
  *  banner's holdings visibly grow as the pool is poured into them. Each work
@@ -97,6 +107,11 @@ export function beaconGraceHours(beaconLevel: number, health = 1): number {
 export function trustTax(points: number): number {
   return Math.min(TRUST.TAX_CAP, Math.max(0, points) * TRUST.TAX_PER_POINT);
 }
+
+/** The Clan Storage level a Wonder level needs before it can be raised (0 for
+ *  a level with no gate). The one place the gate table is read by level. */
+export const wonderStorageNeed = (level: number): number =>
+  (WONDER_REQUIRES_STORAGE as Record<number, number>)[level] ?? 0;
 
 /** A whole Wonder's rate at each level, before health is counted. */
 export const giftTaxAtWonder = (level: number): number =>

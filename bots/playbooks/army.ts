@@ -43,11 +43,12 @@ import {
   type TroopType,
 } from "../../lib/engine";
 import type { Ctx, Playbook } from "../types";
-import { ARMS, atWar, DAY, engineerRoom, foodNet, foodReserve, foodRunway, inPeace, me, revengesAgainst, shielded, stock, tick, TIERS } from "../view";
+import { ARMS, atWar, DAY, engineerRoom, foodNet, foodReserve, foodRunway, me, revengesAgainst, shielded, stock, tick, TIERS } from "../view";
 import { assign, clanOf, hire, move, nextCost, raise, research, roomToRaise, screenRoom, train, trainSpecialists } from "./common";
 import { chestNeed, savingFor } from "./economy";
 import { armyShort, GARRISON_TARGET, raiseMany } from "./housekeeping";
 import { did, int, NO, play, text } from "./kit";
+import { onRulesChange } from "../../lib/constants/rules";
 
 // ── Thresholds. All placeholders for the owner to tune. ─────────────────────
 // (How large the army should be is ARMY_SHARE and CIVILIAN_FLOOR_SHARE, in housekeeping.ts.)
@@ -68,7 +69,10 @@ export const SCREEN_GOLD_SHARE = 0.3;
 /** Veterans the bot must have before it turns its scholars to Medicine. */
 export const VETERANS_WORTH_A_SURGEON = 50;
 /** Stamina the bot rests to before taking a revenge of its own. */
-export const REVENGE_STAMINA = STAMINA.MAX;
+export let REVENGE_STAMINA = STAMINA.MAX;
+onRulesChange(() => {
+  REVENGE_STAMINA = STAMINA.MAX;
+});
 /** Most of what the bot holds that one login may spend on the Engine Yard, engines and crews. */
 export const SIEGE_SPEND_SHARE = 0.5;
 /** Engine Yard levels raised in one login. */
@@ -543,7 +547,7 @@ export const army: Playbook[] = [
   play(20, {
     want: (ctx) => {
       // Nobody can strike under the opening peace or the shield; a screen bought then guards nothing.
-      if (inPeace(ctx.b) || shielded(ctx.b) || !screenOpen(ctx, SCREEN_GOLD_SHARE)) return 0;
+      if (shielded(ctx.b) || !screenOpen(ctx, SCREEN_GOLD_SHARE)) return 0;
       if (revengesAgainst(ctx.b) > 0) return 70;
       // A battle since the last login thinned the screen: sellswords leave with the regulars who led them.
       return ctx.b.battles.length > 0 ? 65 : atWar(ctx.b) ? 60 : 45;

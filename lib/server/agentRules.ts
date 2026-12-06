@@ -22,23 +22,29 @@ import {
   type ClanOrderKind,
   type Player,
 } from "../engine";
-import { TURNS_PER_DAY } from "../constants";
+import { AGENT_RATE, CLAN_ORDERS, TURNS_PER_DAY } from "../constants";
+import { ASK_KINDS, ORDER_KINDS } from "../clanOrders";
 import { str, type CommandResult } from "./args";
 import { pushInbox, type World } from "./store";
+import { onRulesChange } from "../constants/rules";
 
 /** How many AI rulers a human clan may hold. */
-export const AGENTS_PER_HUMAN_CLAN = 2;
+export let AGENTS_PER_HUMAN_CLAN = CLAN_ORDERS.AGENTS_PER_HUMAN_CLAN;
+onRulesChange(() => {
+  AGENTS_PER_HUMAN_CLAN = CLAN_ORDERS.AGENTS_PER_HUMAN_CLAN;
+});
 /** Letters one human may send one AI ruler in a game day. */
-export const LETTERS_TO_AGENT_PER_DAY = 6;
+export let LETTERS_TO_AGENT_PER_DAY = CLAN_ORDERS.LETTERS_TO_AGENT_PER_DAY;
+onRulesChange(() => {
+  LETTERS_TO_AGENT_PER_DAY = CLAN_ORDERS.LETTERS_TO_AGENT_PER_DAY;
+});
 /** Commands an agent may issue in one window, and the window. */
-export const AGENT_RATE = { commands: 240, windowMs: 10 * 60 * 1000 };
+export { AGENT_RATE };
 /** Idempotency keys remembered per agent. */
 export const AGENT_REPLIES_KEPT = 40;
 
-const ORDER_KINDS: readonly ClanOrderKind[] = ["deposit", "build", "scout", "strike", "support", "posture", "note"];
-const ASK_KINDS: readonly ClanAskKind[] = ["goods", "scout", "support", "note"];
-const ORDER_DEFAULT_TICKS = TURNS_PER_DAY;
-const ORDER_MAX_TICKS = 3 * TURNS_PER_DAY;
+const ORDER_DEFAULT_TICKS = () => CLAN_ORDERS.ORDER_DEFAULT_DAYS * TURNS_PER_DAY;
+const ORDER_MAX_TICKS = () => CLAN_ORDERS.ORDER_MAX_DAYS * TURNS_PER_DAY;
 const KEPT = 60;
 
 export const NOT_AN_AGENT_COMMAND = Symbol("not-an-agent-command");
@@ -179,7 +185,7 @@ const opt = (raw: unknown): number => {
 
 const span = (raw: unknown): number => {
   const n = opt(raw);
-  return n > 0 ? Math.min(ORDER_MAX_TICKS, n) : ORDER_DEFAULT_TICKS;
+  return n > 0 ? Math.min(ORDER_MAX_TICKS(), n) : ORDER_DEFAULT_TICKS();
 };
 
 const optional = (raw: unknown): string | undefined => {
@@ -258,7 +264,9 @@ export function ordersCommand(
       const kind = str(args.kind) as ClanAskKind;
       if (!ASK_KINDS.includes(kind)) throw new EngineError("kind", `A request is one of: ${ASK_KINDS.join(", ")}`);
       const mineOpen = live(c.asks, tick).filter((a) => a.byId === player.id && !a.closed);
-      if (mineOpen.length >= 3) throw new EngineError("ask", "You already have three requests before the clan");
+      if (mineOpen.length >= CLAN_ORDERS.OPEN_ASKS_EACH) {
+        throw new EngineError("ask", `You already have ${CLAN_ORDERS.OPEN_ASKS_EACH} requests before the clan`);
+      }
       const targetId = optional(args.targetId);
       if (targetId && !world.players[targetId]) throw new EngineError("target", "No such empire");
       const ask: ClanAsk = {

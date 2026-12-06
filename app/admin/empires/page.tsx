@@ -33,8 +33,8 @@ export default async function AdminEmpiresPage({
   const needle = (q ?? "").trim().toLowerCase();
   const ledger = players.filter((p) => {
     if (needle && !`${p.name} ${p.id} ${RACE_NAMES[p.race]}`.toLowerCase().includes(needle)) return false;
-    if (only === "humans") return !p.isBot;
-    if (only === "bots") return Boolean(p.isBot);
+    if (only === "humans") return !p.isAgent;
+    if (only === "bots") return Boolean(p.isAgent);
     if (only === "banned") return Boolean(p.banned);
     if (only === "premium") return Boolean(p.premium);
     if (only === "trouble") return Boolean(p.starving) || Boolean(p.banned);
@@ -65,7 +65,7 @@ export default async function AdminEmpiresPage({
             {players.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {p.isBot ? " (bot)" : ""}
+                {p.isAgent ? " (AI)" : ""}
               </option>
             ))}
           </select>
@@ -108,7 +108,7 @@ export default async function AdminEmpiresPage({
                 <tr key={p.id}>
                   <td>
                     <b>{p.name}</b>
-                    {p.isBot && <span className="flat-pill" style={{ marginLeft: 6 }}>bot</span>}
+                    {p.isAgent && <span className="flat-pill" style={{ marginLeft: 6 }}>AI</span>}
                     <div className="flat-hint">{settlementTitle(p)}</div>
                   </td>
                   <td>{RACE_NAMES[p.race]}</td>

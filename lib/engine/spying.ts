@@ -17,6 +17,7 @@
 
 import {
   MAX_FIELD_LEVEL,
+  MAX_BUILDING_LEVEL,
   RACES,
   REGULAR_SPY_POWER,
   RESEARCH_FIELDS,
@@ -50,6 +51,7 @@ import {
   type Resource,
   type SiegeGearType,
 } from "./types";
+import { rebuiltOnRules } from "../constants/rules";
 
 // ─── The rule ───────────────────────────────────────────────────────────────
 
@@ -98,7 +100,7 @@ export function spyWork(op: CovertOpId, guild: number): number {
   const w = SPYING.WORK[op as keyof typeof SPYING.WORK] as { floor?: number; steep?: number; top?: number; spiesEach?: number };
   // Written as "so many spies each" where the top is not a round number.
   const top = w.spiesEach ? 1 / (w.spiesEach * (1 + SPYING.TRADECRAFT_PER_LEVEL * MAX_FIELD_LEVEL)) : w.top;
-  if (top !== undefined) return top * (SPYING.LINE_START + ((1 - SPYING.LINE_START) * guild) / 10);
+  if (top !== undefined) return top * (SPYING.LINE_START + ((1 - SPYING.LINE_START) * guild) / MAX_BUILDING_LEVEL);
   return (w.floor ?? 0) + (w.steep ?? 0) * guild * guild;
 }
 
@@ -240,11 +242,11 @@ const REFUSED_TURNS: Three = [
   "Nobody moved. A party of {spies} needs {min} turns at the very least for this, they say, and patience keeps them alive. {lost} turns were lost while they said it.",
 ];
 
-const REFUSED_DANGER: Three = [
-  "Your spies will not go. {target} is watched too closely for so few: more than half of them would not come home. Send more, give them longer, or look for a softer mark. {lost} turns were wasted.",
+const REFUSED_DANGER: Three = rebuiltOnRules(() => ([
+  `Your spies will not go. {target} is watched too closely for so few: more than ${Math.round(SPYING.DEATHS.REFUSE_ABOVE * 100)}% of them would not come home. Send more, give them longer, or look for a softer mark. {lost} turns were wasted.`,
   "The guild master shook his head. \"I will not send them to be hanged, my lord. Not that few, not into {target}.\" {lost} turns went on the argument.",
   "They drew lots and then refused to honour them. Too few for {target}, they say, and the odds of coming back are worse than even. {lost} turns were lost.",
-];
+]));
 
 const fill = (text: string, fields: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, k: string) => String(fields[k] ?? ""));

@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from "vitest";
 import type { Player } from "../../lib/engine";
-import { ERA_PEACE_TICKS } from "../../lib/server/world";
 import { Actions } from "../actions";
 import { CHARACTERS } from "../character";
 import { Store } from "../db";
@@ -83,10 +82,6 @@ async function world(bots: number, botClans: number, botClanSize: number) {
     clan: () => {
       const ids = new Set(db.bots().map((b) => b.playerId));
       return Object.values(game.world.clans).find((c) => c.members.some((m) => ids.has(m)) || ids.has(c.leaderId))!;
-    },
-    /** The opening peace is over: covert parties and attacks may go out. */
-    endPeace() {
-      game.world.meta.eraStartedAtTick = game.world.meta.tickNumber - ERA_PEACE_TICKS - 1;
     },
     advance(ticks: number) {
       now += ticks * 600_000;
@@ -188,7 +183,6 @@ async function feud() {
   expect(w.game.as(helper.playerId!, "clanAcceptInvite", { clanId: w.player(holder).clanId }).ok).toBe(true);
 
   const raider = w.game.addHuman("Raider");
-  w.endPeace();
   w.set(raider, (p) => {
     p.shieldUntilTick = 0;
     p.buildings.walls = 3;
@@ -291,7 +285,6 @@ describe("a bot in a human clan", () => {
   it("takes its posture from the leadership, and makes the appointment a support order names", async () => {
     const { w, bot, lord } = await court();
     const target = w.game.addHuman("Target");
-    w.endPeace();
     expect(w.game.as(lord, "clanOrder", { kind: "posture", toId: "all", what: "shelter" }).ok).toBe(true);
     const at = w.tick() + 30;
     expect(w.game.as(lord, "clanOrder", { kind: "support", toId: bot.playerId, targetId: target, atTick: at }).ok).toBe(true);

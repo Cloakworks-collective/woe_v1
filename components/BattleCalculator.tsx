@@ -4,7 +4,20 @@ import { useMemo, useState } from "react";
 import { BattleReportPanel } from "@/components/BattleReportPanel";
 import { Info } from "@/components/Info";
 import { Panel } from "@/components/Panel";
-import { RACE_NAMES, SIEGE_COUNTERS, SIEGE_GEAR, WALL_NAMES, EXPERIENCE } from "@/lib/constants";
+import {
+  CASUALTY_SPLIT,
+  ENGINEER_RISK,
+  EXPERIENCE,
+  HEARTHSWORN,
+  LOOT,
+  RACE_NAMES,
+  SIEGE_COUNTERS,
+  SIEGE_GEAR,
+  SIEGE_STOCK_RATIO,
+  STAMINA,
+  WALL_NAMES,
+  WAR,
+} from "@/lib/constants";
 import { RESEARCH_FIELDS } from "@/lib/constants/research";
 import type { Race } from "@/lib/constants/races";
 import type { CounterType } from "@/lib/constants/buildings";
@@ -149,7 +162,7 @@ function ArmyForm({
           <tr>
             <th>
               Sellswords{" "}
-              <Info tip="Damage walks light → medium → heavy within an arm, and a whole rank dies before the next is touched: sellswords in a cheaper rank shield your regulars completely, and in a shared rank they take 90% of what lands. Your own regulars also take twice the damage to kill. Sellswords earn no veterancy, and are paid off automatically when the regulars commanding them die." />
+              <Info tip={`Damage walks light → medium → heavy within an arm, and a whole rank dies before the next is touched: sellswords in a cheaper rank shield your regulars completely, and in a shared rank they take ${Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}% of what lands. Your own regulars also take ${HEARTHSWORN.RESOLVE}× the damage to kill. Sellswords earn no veterancy, and are paid off automatically when the regulars commanding them die.`} />
             </th>
             <th>Light</th>
             <th>Medium</th>
@@ -167,7 +180,7 @@ function ArmyForm({
       <div className="calc-grid">
         <label>
           Engineers{" "}
-          <Info tip="They crew engines and they die: enemy fire on their engines kills 10–20% of the crews, and a sortie that reaches the siege lines makes them fight as light footmen. Uncrewed engines are lumber — and you may keep only twice what your crews can man — so this is the real cap on your siege train." />
+          <Info tip={`They crew engines and they die: enemy fire on their engines kills ${Math.round(ENGINEER_RISK.CHANCE.min * 100)}–${Math.round(ENGINEER_RISK.CHANCE.max * 100)}% of the crews, and a sortie that reaches the siege lines makes them fight as light footmen. Uncrewed engines are lumber — and you may keep only ${SIEGE_STOCK_RATIO}× what your crews can man — so this is the real cap on your siege train.`} />
           <NumBox label="Engineers" value={army.engineers} onChange={(n) => set({ engineers: n })} />
         </label>
         <label>
@@ -177,7 +190,7 @@ function ArmyForm({
         <label>
           Stamina{" "}
           <Info tip="A DELIVERY gate, not a bonus: it multiplies the power you can actually bring. A spent army fights at a fraction of its strength however well researched it is." />
-          <NumBox label="Stamina" value={army.stamina} onChange={(n) => set({ stamina: n })} max={100} />
+          <NumBox label="Stamina" value={army.stamina} onChange={(n) => set({ stamina: n })} max={STAMINA.MAX} />
         </label>
         <label>
           Veterancy %{" "}
@@ -189,7 +202,7 @@ function ArmyForm({
               `+${EXPERIENCE.PER_CASUALTY} an enemy casualty, +${EXPERIENCE.ATTACKER_PER_VETERAN} more per veteran regular if you were the attacker.`,
               `You lose the share of your experience that matches the share of your veterans who fell. One battle pays at most ${Math.round(EXPERIENCE.CAP_SHARE * 100)}% of what you hold, and never less than ${EXPERIENCE.CAP_FLOOR.toLocaleString("en-US")}.`,
               `Recruits (trained under ${EXPERIENCE.RECRUIT_HOURS} hours ago) get no bonus.`,
-              "Punching up pays double or treble; massacring somebody far beneath you costs you points outright.",
+              `Punching up pays ${EXPERIENCE.MATCHUP.filter((m) => m.mult > 1).map((m) => `${m.mult}×`).join(" or ")}; massacring somebody far beneath you costs you points outright.`,
             ]}
             guide="/guide#regulars"
           />
@@ -387,7 +400,7 @@ export function BattleCalculator() {
           <label className="calc-check">
             <input type="checkbox" checked={war} onChange={(e) => setWar(e.target.checked)} />
             Clan war is hot{" "}
-            <Info tip="Doubles battle damage both ways and takes 100% of everything unbanked. Only applies once the defender's Clan Beacon grace has run out." />
+            <Info tip={`Adds +${Math.round(WAR.DAMAGE_BONUS * 100)}% to battle damage both ways and takes ${Math.round(LOOT.WAR_SHARE * 100)}% of everything unbanked. Only applies once the defender's Clan Beacon grace has run out.`} />
           </label>
           <label>
             Seed{" "}

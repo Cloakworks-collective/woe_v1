@@ -10,7 +10,7 @@ import { seededRng } from "./rng";
  * must not, by itself, make a beaten garrison stand and lose regulars.
  */
 function army(id: string, footmen: number, walls = 0): Player {
-  const p = newEmpire({ id, name: id, race: "human", isBot: true });
+  const p = newEmpire({ id, name: id, race: "human" });
   p.buildings = { ...p.buildings, muster_hall: 900, hearthstead: 700, walls };
   p.wallIntegrity = 1;
   p.army.footmen = { light: 0, medium: 0, heavy: footmen };

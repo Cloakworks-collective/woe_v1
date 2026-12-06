@@ -5,6 +5,8 @@
 
 import {
   BUILDING_COST_CURVE,
+  EFFECT_PER_LEVEL,
+  RESEARCH_EFFECT_PER_LEVEL,
   CARAVAN_DELIVERY_CURVE,
   CARAVAN_DELIVERY_MIN_TURNS,
   GOLD_SHELTER_CURVE,
@@ -16,6 +18,13 @@ import {
   WORKER_OUTPUT_CURVE,
 } from "./balance";
 import { evalCurve } from "./curves";
+
+/** What ONE level of a research field is worth: its own entry in
+ *  RESEARCH_EFFECT_PER_LEVEL, or the default. Every field's effect is read
+ *  through here, so an entry in that table always takes hold. */
+export function researchEffect(field: string): number {
+  return RESEARCH_EFFECT_PER_LEVEL[field] ?? EFFECT_PER_LEVEL;
+}
 
 /** Building cost multiplier at a target level (× the building's base cost). */
 export function buildingCostMultiplier(targetLevel: number): number {

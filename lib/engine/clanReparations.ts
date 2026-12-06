@@ -66,7 +66,7 @@ export function openReparation(
   const r: Reparation = {
     fromClanId: loser.id,
     fromClanName: loser.name,
-    endsAtTick: tick + WAR.TRIBUTE_TURNS,
+    endsAtTick: tick + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR,
     payers,
     collected: nothing(),
   };

@@ -18,7 +18,7 @@
 //                      the member who delivers one of the clan's revenges.
 
 import { raidingHalt } from "./offence";
-import { AID_SCORE_BAND, CHURN, CLAN_WORK_MAX, CLAN_WORKS, SPYING, WAR, covertOp, type ClanWork } from "../../lib/constants";
+import { AID_SCORE_BAND, CHURN, CLAN_WORK_MAX, CLAN_WORKS, SPYING, TICKS_PER_HOUR, WAR, covertOp, type ClanWork } from "../../lib/constants";
 import {
   bankGold,
   bankResource,
@@ -56,7 +56,6 @@ import {
   freeBeds,
   gold,
   goldReserve,
-  inPeace,
   isAlly,
   isClanmate,
   isEnemy,
@@ -249,7 +248,7 @@ export const pressing = (ctx: Ctx): boolean => !overLimit(ctx) && posture(ctx)?.
 
 /** The tick this clan's last reparation ends, or 0 when it owes none. */
 export function reparationsUntil(ctx: Ctx): number {
-  const ends = (clanOf(ctx)?.warHistory ?? []).filter((r) => !r.won).map((r) => r.atTick + WAR.TRIBUTE_TURNS);
+  const ends = (clanOf(ctx)?.warHistory ?? []).filter((r) => !r.won).map((r) => r.atTick + WAR.TRIBUTE_HOURS * TICKS_PER_HOUR);
   return Math.max(0, ...ends.filter((t) => t > tick(ctx.b)));
 }
 
@@ -361,7 +360,7 @@ const agentsOf = (ctx: Ctx, arm: "spy" | "scout"): number => {
 /** Whether the game, and the directives, would let a covert party at this ruler. */
 function reachable(ctx: Ctx, targetId: string): boolean {
   const row = ladderRow(ctx.b, targetId);
-  if (!row || row.you || row.shielded || row.onVacation || inPeace(ctx.b)) return false;
+  if (!row || row.you || row.shielded || row.onVacation) return false;
   return !isClanmate(ctx.b, targetId) && !isAlly(ctx.b, targetId) && !underTruce(ctx.b, targetId);
 }
 
@@ -717,7 +716,7 @@ export const clanMember = [
 
   play(58, {
     want: (ctx) => {
-      if (!atWar(ctx.b) || inPeace(ctx.b)) return 0;
+      if (!atWar(ctx.b)) return 0;
       // A war blow opens a revenge like any raid, so it keeps the raiding
       // round's stand-downs: the shield, four revenges, our own clock.
       if (!raidingHalt(ctx) && (ctx.llmUp || pressTarget(ctx))) return 55;

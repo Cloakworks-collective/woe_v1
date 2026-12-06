@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eraReset, seedWorld } from "./world";
 import { pushInbox } from "./store";
+import { foundCast } from "../testing/players";
 
 describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
   it("records only attacks, spy ops, crown-clock tidings and what stands between clans — nothing else", () => {
@@ -36,7 +37,7 @@ describe("the grand chronicle (Annals)", () => {
   });
 
   it("seals the age into the archive on eraReset and opens a fresh one", () => {
-    const w = seedWorld();
+    const w = foundCast(seedWorld());
     w.meta.winner = { kind: "overlord", id: "x", name: "Karak Dûn", atTick: w.meta.tickNumber };
     (w.chronicle ??= []).unshift({
       tick: w.meta.tickNumber,

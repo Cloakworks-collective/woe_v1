@@ -321,10 +321,6 @@ you are away and deliberately unforgiving once you are back — the answer to a
 burnt Hearthstead is to mend it, and you cannot mend it in your sleep. The
 population advisor says so in as many words when you return.
 
-Bots are excluded — they never act and never log in, so the flag would latch on
-the first bombard and never clear, leaving seeded targets permanently immune to
-the one thing shelling their housing is for.
-
 The mercy does **not** extend to the Muster Hall. Training is something you do
 at a keyboard, while awake; there is no overnight drift to protect against, so
 burnt bunks count against recruitment immediately.

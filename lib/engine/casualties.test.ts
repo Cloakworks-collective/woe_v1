@@ -19,7 +19,7 @@ const RESOLVE = HEARTHSWORN.RESOLVE;
 type Ranks = { light?: number; medium?: number; heavy?: number };
 
 function footmen(regular: Ranks, hired: Ranks): { side: Side; player: Player } {
-  const player = newEmpire({ id: "p", name: "p", race: "human", isBot: true });
+  const player = newEmpire({ id: "p", name: "p", race: "human" });
   player.army.footmen = { light: 0, medium: 0, heavy: 0, ...regular };
   player.army.mercenaries.footmen = { light: 0, medium: 0, heavy: 0, ...hired };
   // Built AT WAR so one head costs exactly its health over the dodge: PEACE_MERCY
@@ -145,7 +145,7 @@ describe("hired and raised are one army", () => {
   it.each(["human", "elf", "orc", "troll", "dwarf", "gnoll"] as const)(
     "a %s's sellswords have their regulars' health and power, arm for arm and rank for rank",
     (race) => {
-      const player = newEmpire({ id: "h", name: "h", race, isBot: true });
+      const player = newEmpire({ id: "h", name: "h", race });
       player.army.experiencePoints = 2_000_000; // veterancy reaches them too
       for (const arm of ["footmen", "archers", "cavalry"] as const) {
         player.army[arm] = { light: 5, medium: 5, heavy: 5 };
@@ -163,7 +163,7 @@ describe("hired and raised are one army", () => {
 
 describe("engineers are one rank", () => {
   it("lose crews by the head on the same rule", () => {
-    const player = newEmpire({ id: "e", name: "e", race: "human", isBot: true });
+    const player = newEmpire({ id: "e", name: "e", race: "human" });
     player.army.siegeEngineers = 100;
     player.army.mercenaries.engineers = 100;
     const side = buildSide(player, { home: false, wallEdge: 0, war: true, engineersPresent: true });

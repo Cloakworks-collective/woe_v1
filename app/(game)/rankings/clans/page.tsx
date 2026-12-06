@@ -4,7 +4,7 @@ import { Flash } from "@/components/Flash";
 import { LearnLink } from "@/components/LearnLink";
 import { Pager } from "@/components/Pager";
 import { Panel } from "@/components/Panel";
-import { ACTION_INFO, ARMY_FLOORS, CLAN_FOUNDING_GOLD, HOLD_CLOCKS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "@/lib/constants";
+import { ACTION_INFO, ACTION_TURNS, ARMY_FLOORS, BUILDING_INTEGRITY_FLOOR, CLAN_FOUNDING_GOLD, HOLD_CLOCKS, WONDER_CLOCK_MIN_HEALTH, WONDER_MAX_LEVEL } from "@/lib/constants";
 import { areAllied, memberCap, regularTroops, wonderHoldsClock } from "@/lib/engine";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
@@ -60,7 +60,7 @@ export default async function ClanRanksPage({
         <Panel title="War Front — bombard your rivals" info={ACTION_INFO.clanBombard} guide="/guide#clans">
           <p className="panel-lede">
             You are at war. Once an enemy&apos;s Beacon grace is spent, wheel your crewed trebuchets against
-            their works: 10 action turns a bombardment, cracking the work toward its 50% floor.
+            their works: {ACTION_TURNS.CLAN_BOMBARD_COST} action turns a bombardment, cracking the work toward its {Math.round(BUILDING_INTEGRITY_FLOOR * 100)}% floor.
           </p>
           <ClanBombardTargets mine={myClan!} enemies={enemyClans} tick={world.meta.tickNumber} turnsAvailable={me.turnsAvailable} path="/rankings/clans" />
         </Panel>

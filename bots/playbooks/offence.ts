@@ -58,7 +58,6 @@ import {
   clockRunning,
   gold,
   goldReserve,
-  inPeace,
   isEnemy,
   ladderRow,
   me,
@@ -165,7 +164,6 @@ export function standingDown(ctx: Ctx): boolean {
 export function raidingHalt(ctx: Ctx): string | null {
   const p = me(ctx.b);
   if (ctx.b.meta.winner) return "the age has a winner";
-  if (inPeace(ctx.b)) return "the era peace holds";
   if (holdingShield(ctx)) return "it keeps its newcomer shield";
   if (p.onVacation) return "it is away from the world";
   if (p.starving) return "a starving army will not march";

@@ -6,7 +6,7 @@ Runs the scouting missions a plan needs, with enough scouts for a report that ca
 - When a ruler the bot has cause against lacks a report newer than 6 hours. Look in this order: the target of a planned strike, a ruler it holds a revenge on, a grudge past the retaliation mark, a ruler it helps a clanmate's revenge against, war enemies (weakest first), its victims, then the best new candidate while it has room for a victim.
 - A strike or a revenge is urgent. The raiding round makes most looks for loot.
 - At most 50 covert turns a day go on looks for loot. Looks for a strike, a revenge, a war or a clanmate are not stopped by it.
-- Refused against a ruler who is shielded, away, a clanmate, or under the era peace. An ally or a truce does not stop scouts.
+- Refused against a ruler who is shielded, away, a clanmate, An ally or a truce does not stop scouts.
 
 ## How
 1. One command: `covert {targetId, op, agents, turns}`. The Lodge level must reach the mission's level.

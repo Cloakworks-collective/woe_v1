@@ -4,7 +4,7 @@ import { EXAM } from "../../lib/constants/exam";
 import { TURNS_PER_DAY } from "../../lib/constants";
 import { examSealed, examState, level, setRecruitHour } from "../../lib/engine";
 import type { Ctx } from "../types";
-import { inClan, inPeace, me, shielded, tick } from "../view";
+import { inClan, me, shielded, tick } from "../view";
 import { assign, move, raise } from "./common";
 import { fundTrainer } from "./economy";
 import { did, group, NO, steps } from "./kit";
@@ -106,12 +106,12 @@ export const setup = group("setup", [
   {
     id: 10,
     key: "peace-and-shield",
-    title: "Era peace and shield",
-    summary: "Builds undisturbed under the opening peace and the newcomer shield; attacking drops the shield.",
+    title: "The newcomer shield",
+    summary: "Builds undisturbed under the newcomer shield; attacking drops the shield.",
     // A posture, not an act: while it holds, the offence playbooks stand down.
-    want: (ctx) => (inPeace(ctx.b) || shielded(ctx.b) ? 35 : 0),
+    want: (ctx) => (shielded(ctx.b) ? 35 : 0),
     run: async (ctx) => {
-      const holding = inPeace(ctx.b) || shielded(ctx.b);
+      const holding = shielded(ctx.b);
       ctx.db.set(ctx.bot.botId, "holdShield", holding);
       return holding ? did("building under the shield; no attacks") : NO;
     },
@@ -119,4 +119,4 @@ export const setup = group("setup", [
 ]);
 
 /** Whether the bot is keeping its shield, which the offence playbooks respect. Every bot does: no character raids from under one. */
-export const holdingShield = (ctx: Ctx): boolean => inPeace(ctx.b) || shielded(ctx.b);
+export const holdingShield = (ctx: Ctx): boolean => shielded(ctx.b);

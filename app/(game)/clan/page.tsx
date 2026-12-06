@@ -69,7 +69,7 @@ export default async function ClanHallPage({
         : (p.clanJoinableAtTick ?? 0) > tick
         ? `On cooldown — you can join again at turn ${p.clanJoinableAtTick}.`
         : p.clanDepartures >= CHURN.MAX_DEPARTURES_PER_ERA
-          ? "Twice departed — no clan will have you until the era turns."
+          ? `Departed ${CHURN.MAX_DEPARTURES_PER_ERA} times — no clan will have you until the era turns.`
           : c.members.length >= memberCap(c)
             ? "This clan is full."
             : undefined;
@@ -134,7 +134,7 @@ export default async function ClanHallPage({
                         <ReqTip
                           heading={`Accept ${c.name}'s invitation`}
                           body="Take up this banner at once. You share its storage pool and fight its wars."
-                          note="Leaving a clan later forfeits your deposits and starts a 48-hour cooldown."
+                          note={`Leaving a clan later forfeits your deposits and starts a ${CHURN.REJOIN_COOLDOWN_HOURS}-hour cooldown.`}
                           disabledReason={joinBlocked(c)}
                         >
                           <Btn className="btn">Accept</Btn>
@@ -381,7 +381,7 @@ export default async function ClanHallPage({
         <CmdForm name="clanLeave" path="/clan">
           <ReqTip
             heading="Leave the clan"
-            body={`Abandon ${clan.name}. Everything you gave stays in its Storage, the reports you shared go with you, and you can't join another clan for 48 hours.`}
+            body={`Abandon ${clan.name}. Everything you gave stays in its Storage, the reports you shared go with you, and you can't join another clan for ${CHURN.REJOIN_COOLDOWN_HOURS} hours.`}
             note={
               owedHours
                 ? `${clan.name} is paying war reparations. You will leave when they end, in about ${owedHours} hours, and may change your mind until then.`

@@ -9,6 +9,8 @@ import { Actions } from "../actions";
 import { Store } from "../db";
 import { foundMissing } from "../founder";
 import { SandboxGame } from "../game/sandbox";
+import { seedWorld } from "../../lib/server/world";
+import { foundCast } from "../../lib/testing/players";
 import type { Ctx } from "../types";
 import { foodReserve, goldReserve, me } from "../view";
 import { byKey } from "./index";
@@ -25,14 +27,14 @@ function rngOf(seed: number) {
 
 /** A world with one bot in it, and a way to open a session's context on it. */
 async function setup() {
-  const game = new SandboxGame();
+  const game = new SandboxGame(foundCast(seedWorld()));
   game.plan = { bots: 1, botClans: 0, botClanSize: 4 };
   const db = new Store();
   const now = Date.parse(game.world.meta.lastTickAt);
   await foundMissing(game, db, { guideShare: 0, rng: rngOf(7), now: () => now });
   const bot = db.bots()[0];
   const mine = (): Player => Object.values(game.world.players).find((p) => p.accountId === bot.botId)!;
-  // The era's opening peace is long past, and nobody is shielded.
+  // Nobody is shielded.
   game.world.meta.eraStartedAtTick = -100_000;
   for (const p of Object.values(game.world.players)) p.shieldUntilTick = 0;
 
@@ -205,14 +207,14 @@ describe("the clock (75, 77, 78)", () => {
 
     const ready = await w.open({ char: { ...w.bot.character, attacksPerDay: [10, 15] } });
     expect(play("break-the-clock").want(ready)).toBe(55);
-    const r = await play("break-the-clock").run(ready, { targetId: "bot-freeholt" }); // not on the clock: ignored
+    const r = await play("break-the-clock").run(ready, { targetId: "freeholt" }); // not on the clock: ignored
     expect(r.did).toBe(true);
     const blow = sent(ready, "attack")[0];
     expect(blow.args).toMatchObject({ targetId: rival, mode: "bombard" });
     expect(w.game.world.battles[0].mode).toBe("bombard");
 
     // With four revenges open against it, a bot is done for the time being.
-    for (const id of ["bot-freeholt", "bot-sylvangrove", "bot-bloodfang", "bot-nightpaw"]) {
+    for (const id of ["freeholt", "sylvangrove", "bloodfang", "nightpaw"]) {
       w.game.world.players[id].recentAttackers = [{ playerId: p.id, tick: w.game.world.meta.tickNumber }];
     }
     expect(play("break-the-clock").want(await w.open({ char: { ...w.bot.character, attacksPerDay: [10, 15] } }))).toBe(0);
@@ -223,7 +225,7 @@ describe("era end (79)", () => {
   it("archives once, in the kv store and the session log, and spends nothing", async () => {
     const w = await setup();
     enrich(w.mine());
-    w.game.world.meta.winner = { kind: "overlord", id: "bot-karakdun", name: "Karak Dûn", atTick: 77 };
+    w.game.world.meta.winner = { kind: "overlord", id: "karakdun", name: "Karak Dûn", atTick: 77 };
     const ctx = await w.open();
     expect(play("era-end").want(ctx)).toBe(100);
     const r = await play("era-end").run(ctx);
@@ -302,7 +304,7 @@ describe("the market (49–52)", () => {
     p.resources.wood = 30_000;
     expect(play("emergency-liquidity").want(await w.open())).toBe(0);
 
-    w.game.world.players["bot-freeholt"].recentAttackers = [{ playerId: p.id, tick: w.game.world.meta.tickNumber }];
+    w.game.world.players["freeholt"].recentAttackers = [{ playerId: p.id, tick: w.game.world.meta.tickNumber }];
     const ctx = await w.open();
     expect(ctx.b.revenges.against).toHaveLength(1);
     expect(play("emergency-liquidity").want(ctx)).toBe(85);

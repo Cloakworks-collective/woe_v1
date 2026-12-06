@@ -2,7 +2,21 @@
 // The field LIST (structure + display text + ranked flags) lives here; every
 // number lives in balance.ts — THE tuning file.
 
-import { RESEARCH_COST_CURVE } from "./balance";
+import {
+  EFFECT_PER_LEVEL,
+  KINGS_ROADS,
+  MARKET_FEE,
+  MARKET_RECALL_LOSS,
+  MAX_FIELD_LEVEL,
+  MEDICINE,
+  MERCHANTS_CHARTER,
+  RESEARCH_COST_CURVE,
+  RESEARCH_EFFECT_PER_LEVEL,
+  RESEARCH_SWITCH_LOSS,
+  SCHOLARSHIP,
+} from "./balance";
+import { SIEGE_ACCURACY } from "./battleBalance";
+import { SPYING } from "./covertBalance";
 import { evalCurve } from "./curves";
 
 export type ResearchField =
@@ -32,38 +46,56 @@ export interface ResearchFieldMeta {
   ranked: boolean;
 }
 
-export const RESEARCH_FIELDS: ResearchFieldMeta[] = [
-  { id: "crop_rotation", name: "Crop Rotation", desc: "Farmer output, up to +100%", ranked: true },
-  { id: "forestry", name: "Forestry", desc: "Lumberjack output, up to +100%", ranked: true },
-  { id: "masonry", name: "Masonry", desc: "Quarryman output, up to +100%", ranked: true },
-  { id: "deep_smelting", name: "Deep Smelting", desc: "Miner output, up to +100%", ranked: true },
-  { id: "tradecraft", name: "Tradecraft", desc: "Every spy does 20% more per level, and fewer of them are caught. The Shadow Guild unlocks the missions", ranked: false },
+// Every figure in the descriptions below is worked out from the constant that
+// governs it, so a retune moves the words with it.
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** What a field on the default rate is worth at mastery: "+100%". */
+const MASTERY = () => `+${pct(EFFECT_PER_LEVEL * MAX_FIELD_LEVEL)}`;
+/** A field's own per-level rate, or the default where it sets none. */
+const rate = (field: ResearchField) => RESEARCH_EFFECT_PER_LEVEL[field] ?? EFFECT_PER_LEVEL;
+/** "30%→60%" for one of Siegecraft's accuracy bands. */
+const band = (b: { from: number; to: number }) => `${pct(b.from)}→${pct(b.to)}`;
+/** A loss or fee after a mastered field has taken its cut, never below nothing. */
+const cutAtMastery = (start: number, perLevel: number) => pct(Math.max(0, start - perLevel * MAX_FIELD_LEVEL));
+
+/** The King's Roads cut two things; said once while the two rates agree. */
+const ROADS_DESC =
+  () => KINGS_ROADS.TROOP_COST_PER_LEVEL === KINGS_ROADS.DELIVERY_PER_LEVEL
+    ? `Metalled roads: −${pct(KINGS_ROADS.TROOP_COST_PER_LEVEL)}/lvl on troop training cost AND on caravan road time, up to −${pct(KINGS_ROADS.TROOP_COST_PER_LEVEL * MAX_FIELD_LEVEL)} each`
+    : `Metalled roads: −${pct(KINGS_ROADS.TROOP_COST_PER_LEVEL)}/lvl on troop training cost AND −${pct(KINGS_ROADS.DELIVERY_PER_LEVEL)}/lvl on caravan road time, up to −${pct(KINGS_ROADS.TROOP_COST_PER_LEVEL * MAX_FIELD_LEVEL)} and −${pct(KINGS_ROADS.DELIVERY_PER_LEVEL * MAX_FIELD_LEVEL)}`;
+
+export const RESEARCH_FIELDS: ResearchFieldMeta[] = rebuiltOnRules(() => ([
+  { id: "crop_rotation", name: "Crop Rotation", desc: `Farmer output, up to ${MASTERY()}`, ranked: true },
+  { id: "forestry", name: "Forestry", desc: `Lumberjack output, up to ${MASTERY()}`, ranked: true },
+  { id: "masonry", name: "Masonry", desc: `Quarryman output, up to ${MASTERY()}`, ranked: true },
+  { id: "deep_smelting", name: "Deep Smelting", desc: `Miner output, up to ${MASTERY()}`, ranked: true },
+  { id: "tradecraft", name: "Tradecraft", desc: `Every spy does ${pct(SPYING.TRADECRAFT_PER_LEVEL)} more per level, and fewer of them are caught. The Shadow Guild unlocks the missions`, ranked: false },
   // Neither covert field unlocks anything any more — the Shadow Guild and the
   // Ranger's Lodge do, level for level. These two are pure multipliers, and the
   // description says so rather than implying a gate that no longer exists.
   { id: "pathfinding", name: "Pathfinding", desc: "Your scouting missions cost fewer turns, and your realm is harder to scout and to spy on. The Ranger's Lodge unlocks the missions", ranked: false },
-  { id: "art_of_war", name: "The Art of War", desc: "Attack multiplier, all troops, up to +100%", ranked: true },
-  { id: "shieldcraft", name: "Shieldcraft", desc: "Defence multiplier, all troops, up to +100%", ranked: true },
+  { id: "art_of_war", name: "The Art of War", desc: `Attack multiplier, all troops, up to ${MASTERY()}`, ranked: true },
+  { id: "shieldcraft", name: "Shieldcraft", desc: `Defence multiplier, all troops, up to ${MASTERY()}`, ranked: true },
   // ONE siege field, not two. Siegecraft and Siege Accuracy were split because
   // they act through different halves of the damage model — one adds to the
   // bonus pool, the other moves a delivery gate — but that is an implementation
   // detail, not a decision a player was ever making. Nobody built engines and
   // then chose NOT to aim them: the two were always bought together, so they
   // were two prices for one idea. Merged, Siegecraft does both.
-  { id: "siegecraft", name: "Siegecraft", desc: "Siege engine power up to +100%, AND accuracy for every thrower: trebuchets 30%→60% against walls, 20%→50% against buildings and 20%→40% against the Battlements; Tower Catapults, ballistae and Springalds 30%→60%", ranked: true },
-  { id: "medicine", name: "Medicine", desc: "Field surgeons: 4%/lvl of your fallen are carried off the field alive, up to 20% — attacking or defending, your own and the hired counted apart", ranked: true },
-  { id: "free_companies", name: "Free Companies", desc: "Sellsword contracts, up to −50% on the price of hiring", ranked: false },
-  { id: "statecraft", name: "Statecraft", desc: "Multiplies your tax income, ×2 at level 5 — the treasury, not the workshops", ranked: true },
+  { id: "siegecraft", name: "Siegecraft", desc: `Siege engine power up to ${MASTERY()}, AND accuracy for every thrower: trebuchets ${band(SIEGE_ACCURACY.walls)} against walls, ${band(SIEGE_ACCURACY.buildings)} against buildings and ${band(SIEGE_ACCURACY.siege)} against the Battlements; Tower Catapults, ballistae and Springalds ${band(SIEGE_ACCURACY.counterBattery)}`, ranked: true },
+  { id: "medicine", name: "Medicine", desc: `Field surgeons: ${pct(MEDICINE.RECOVER_PER_LEVEL)}/lvl of your fallen are carried off the field alive, up to ${pct(MEDICINE.RECOVER_PER_LEVEL * MAX_FIELD_LEVEL)} — attacking or defending, your own and the hired counted apart`, ranked: true },
+  { id: "free_companies", name: "Free Companies", desc: `Sellsword contracts, up to −${pct(rate("free_companies") * MAX_FIELD_LEVEL)} on the price of hiring`, ranked: false },
+  { id: "statecraft", name: "Statecraft", desc: `Multiplies your tax income, ×${1 + EFFECT_PER_LEVEL * MAX_FIELD_LEVEL} at level ${MAX_FIELD_LEVEL} — the treasury, not the workshops`, ranked: true },
   // Deliberately UNRANKED. It publishes nothing about your army and everything
   // about how much you are sitting on — a raider who could read it off the
   // ladder would know exactly who is worth the march.
-  { id: "granarycraft", name: "Granarycraft", desc: "Deeper vaults: +5%/lvl protected capacity in all five storehouses, up to +25%", ranked: false },
+  { id: "granarycraft", name: "Granarycraft", desc: `Deeper vaults: +${pct(rate("granarycraft"))}/lvl protected capacity in all five storehouses, up to +${pct(rate("granarycraft") * MAX_FIELD_LEVEL)}`, ranked: false },
   // The two trade fields. Unranked: they publish how efficiently you trade and
   // how cheaply you muster, and neither is martial strength.
-  { id: "kings_roads", name: "The King's Roads", desc: "Metalled roads: −5%/lvl on troop training cost AND on caravan road time, up to −25% each", ranked: false },
-  { id: "merchants_charter", name: "The Merchants' Charter", desc: "Bazaar fee 20% → 0% at mastery, +5%/lvl caravan capacity, and the recall forfeit falls 50% → 25%", ranked: false },
-  { id: "scholarship", name: "Scholarship", desc: "+20%/lvl to every scholar, and the penalty for re-pointing them falls 50% → 0%", ranked: false },
-];
+  { id: "kings_roads", name: "The King's Roads", desc: ROADS_DESC(), ranked: false },
+  { id: "merchants_charter", name: "The Merchants' Charter", desc: `Bazaar fee ${pct(MARKET_FEE)} → ${cutAtMastery(MARKET_FEE, MERCHANTS_CHARTER.FEE_PER_LEVEL)} at mastery, +${pct(MERCHANTS_CHARTER.CAPACITY_PER_LEVEL)}/lvl caravan capacity, and the recall forfeit falls ${pct(MARKET_RECALL_LOSS)} → ${cutAtMastery(MARKET_RECALL_LOSS, MERCHANTS_CHARTER.RECALL_LOSS_PER_LEVEL)}`, ranked: false },
+  { id: "scholarship", name: "Scholarship", desc: `+${pct(SCHOLARSHIP.OUTPUT_PER_LEVEL)}/lvl to every scholar, and the penalty for re-pointing them falls ${pct(RESEARCH_SWITCH_LOSS)} → ${cutAtMastery(RESEARCH_SWITCH_LOSS, SCHOLARSHIP.SWITCH_LOSS_PER_LEVEL)}`, ranked: false },
+]));
 
 /**
  * The branches of the tree, and which fields hang from each.
@@ -119,6 +151,7 @@ export {
   RESEARCH_COST_CURVE,
   RESEARCH_SWITCH_LOSS,
 } from "./balance";
+import { rebuiltOnRules } from "./rules";
 
 /** RP to complete your `order`-th research level overall (1-based) —
  *  RESEARCH_COST_CURVE evaluated at x = order, rounded to whole points. */

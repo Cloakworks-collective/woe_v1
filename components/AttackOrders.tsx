@@ -2,6 +2,7 @@ import { RankedOrder } from "@/components/RankedOrder";
 import { StandingOrder } from "@/components/StandingOrder";
 import {
   ARCHER_ORDERS,
+  BOMBARD_INTENSITY,
   BOMBARD_ORDER,
   ranked,
   SIEGE_ACCURACY,
@@ -79,7 +80,7 @@ export function AttackOrders({ p, path, part }: { p: Player; path: string; part?
         title="In the town — what a bombardment looks for"
         why={
           <>
-            A bombardment has {/* BOMBARD_INTENSITY */}five aiming points in the town. With an
+            A bombardment has {BOMBARD_INTENSITY} aiming points in the town. With an
             aim, each one finds the kind you chose <b>{at(SIEGE_ACCURACY.buildings)}%</b> of the
             time — your accuracy against buildings, which only Siegecraft raises — and otherwise
             falls at random.

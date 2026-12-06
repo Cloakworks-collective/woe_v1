@@ -5,7 +5,8 @@
 // calculator that models the game approximately is worse than none at all.
 // Everything here is pure and nothing touches the world.
 
-import { EXPERIENCE } from "../constants";
+import { EXPERIENCE, HOUSING_PER_HEARTHSTEAD, MAX_FIELD_LEVEL, STAMINA } from "../constants";
+import { maxLevel } from "../constants/buildings";
 import { RESEARCH_FIELDS, type ResearchField } from "../constants/research";
 import type { BuildingId } from "../constants/buildings";
 import type { Race } from "../constants/races";
@@ -96,7 +97,7 @@ export function buildSandboxPlayer(a: SandboxArmy, id: string): Player {
   p.army.mercenaries.engineers = Math.max(0, a.mercEngineers);
   p.army.spies = Math.max(0, a.spies);
   p.army.scouts = Math.max(0, a.scouts);
-  p.army.stamina = Math.max(0, Math.min(100, a.stamina));
+  p.army.stamina = Math.max(0, Math.min(STAMINA.MAX, a.stamina));
   p.army.experiencePoints = Math.max(0, a.experience) * (EXPERIENCE.POINTS_FOR_DOUBLE / 100);
   p.army.siegeExperiencePoints = Math.max(0, a.siegeExperience) * (EXPERIENCE.POINTS_FOR_DOUBLE / 100);
   p.army.sortieEnabled = a.sortie;
@@ -108,12 +109,12 @@ export function buildSandboxPlayer(a: SandboxArmy, id: string): Player {
     p.army.siegeCounters[t as CounterType] = Math.max(0, n ?? 0);
   }
 
-  p.buildings.walls = Math.max(0, Math.min(10, a.wallLevel));
+  p.buildings.walls = Math.max(0, Math.min(maxLevel("walls"), a.wallLevel));
   p.wallIntegrity = Math.max(0, Math.min(1, a.wallIntegrity));
 
   for (const f of RESEARCH_FIELDS) {
     const lvl = a.research[f.id];
-    if (lvl) p.research.levels[f.id] = Math.max(0, Math.min(5, lvl));
+    if (lvl) p.research.levels[f.id] = Math.max(0, Math.min(MAX_FIELD_LEVEL, lvl));
   }
 
   p.idlePeasants = Math.max(0, a.peasants);
@@ -121,14 +122,14 @@ export function buildSandboxPlayer(a: SandboxArmy, id: string): Player {
   p.resources = { food: a.resources, wood: a.resources, stone: a.resources, ore: a.resources };
 
   // Housing and barracks sized to fit, so nothing the engine reads looks absurd.
-  p.buildings.hearthstead = Math.ceil((p.idlePeasants + 1) / 10);
+  p.buildings.hearthstead = Math.ceil((p.idlePeasants + 1) / HOUSING_PER_HEARTHSTEAD);
   p.buildings.muster_hall = 9999;
   // The trainers and Engine Yard a real empire would need to own this army — they gate
   // BUYING, not fighting, but the siege duel reads the Engine Yard for gear tiers.
-  p.buildings.war_foundry = 10;
+  p.buildings.war_foundry = maxLevel("war_foundry");
   p.buildings.forge = 3;
   for (const b of ["drill_yard", "fletchers_range", "knights_stables"] as BuildingId[]) {
-    p.buildings[b] = 3;
+    p.buildings[b] = maxLevel(b);
   }
   return p;
 }

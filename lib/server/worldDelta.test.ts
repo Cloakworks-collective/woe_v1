@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyDelta, computeSections, deltaBody, deltaSize, diffSections, type Section, type WorldDelta } from "./worldDelta";
 import { seedWorld } from "./world";
+import { foundCast } from "../testing/players";
 import type { World } from "./store";
 
 /** The service's whole loop, in miniature: diff into the caches, build the
@@ -20,7 +21,7 @@ function roundTrip(
 
 describe("delta sync — the wire carries change, not the book", () => {
   it("a mutated player travels; six hundred untouched ones do not", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const sections = new Map<string, Section>();
     const tombstones = new Map<string, number>();
     diffSections(sections, tombstones, world, 1);
@@ -49,7 +50,7 @@ describe("delta sync — the wire carries change, not the book", () => {
   });
 
   it("a vanished empire is a tombstone, and stays one for late readers", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const sections = new Map<string, Section>();
     const tombstones = new Map<string, number>();
     diffSections(sections, tombstones, world, 1);
@@ -68,7 +69,7 @@ describe("delta sync — the wire carries change, not the book", () => {
   });
 
   it("meta, battles and the rest travel as whole keys", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const sections = new Map<string, Section>();
     const tombstones = new Map<string, number>();
     diffSections(sections, tombstones, world, 1);
@@ -83,7 +84,7 @@ describe("delta sync — the wire carries change, not the book", () => {
   });
 
   it("a reader at the current rev receives nothing at all", () => {
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const sections = new Map<string, Section>();
     const tombstones = new Map<string, number>();
     diffSections(sections, tombstones, world, 3);
@@ -95,7 +96,7 @@ describe("delta sync — the wire carries change, not the book", () => {
   it("sectioning is exhaustive — nothing in the world escapes a section", () => {
     // If a new top-level key is ever added to World, it must ride the delta —
     // rebuilding from sections alone has to equal the original.
-    const world = seedWorld();
+    const world = foundCast(seedWorld());
     const sections = computeSections(world);
     const empty = {} as World;
     const full = applyDelta(empty, {

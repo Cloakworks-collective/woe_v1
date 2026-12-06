@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { applyOneCommand } from "./pipeline";
 import { settleClanPolitics } from "./clanWorld";
 import { readableReports } from "./clanView";
-import { ERA_PEACE_TICKS, seedWorld } from "./world";
+import { seedWorld } from "./world";
 import { pushMessage, type World } from "./store";
+import { foundCast } from "../testing/players";
 import {
   ALLIANCE,
   CLAN_FOUNDING_GOLD,
@@ -30,19 +31,19 @@ import {
 
 const H = TICKS_PER_HOUR;
 
-// Two banners of two. Karak Dûn is the strongest empire in the seed, so it can
+// Two banners of two. Karak Dûn is the strongest empire in the cast, so it can
 // strike anyone; the weaker three only ever strike back by revenge.
-const A = "clan-ironpact";
-const A_LEAD = "bot-grimhold";
-const A_TWO = "bot-karakdun";
+const A = "ironpact";
+const A_LEAD = "grimhold";
+const A_TWO = "karakdun";
 const B = "clan-ash";
-const B_LEAD = "bot-eldervale";
-const B_TWO = "bot-stonewatch";
-const LONER = "bot-freeholt";
+const B_LEAD = "eldervale";
+const B_TWO = "stonewatch";
+const LONER = "freeholt";
 
 function ready(): World {
-  const world = seedWorld();
-  world.meta.eraStartedAtTick = world.meta.tickNumber - ERA_PEACE_TICKS - 30 * TURNS_PER_DAY;
+  const world = foundCast(seedWorld());
+  world.meta.eraStartedAtTick = world.meta.tickNumber - 35 * TURNS_PER_DAY;
   for (const p of Object.values(world.players)) {
     p.shieldUntilTick = 0;
     p.onVacation = false;

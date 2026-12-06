@@ -10,7 +10,7 @@ import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { Panel } from "@/components/Panel";
 import { TextArea } from "@/components/TextArea";
-import { RACE_NAMES } from "@/lib/constants";
+import { CHAT, RACE_NAMES } from "@/lib/constants";
 import { dmChannel, type ForumMessage } from "@/lib/server/store";
 import { getGame } from "@/lib/server/session";
 
@@ -153,7 +153,7 @@ export default async function LettersPage({
                     name="body"
                     ariaLabel={`Letter to ${partner.name}`}
                     placeholder={`Write to ${partner.name}…`}
-                    maxLength={800}
+                    maxLength={CHAT.MAX_LENGTH}
                     rows={5}
                   />
                   <ReqTip

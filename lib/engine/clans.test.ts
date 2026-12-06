@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHURN,
   CLAN_STORAGE,
   CLAN_TAX,
   HALL,
@@ -177,7 +178,9 @@ describe("membership churn", () => {
   it("two departures bars the gates for the era", () => {
     const p = member("hopper");
     p.clanDepartures = 2;
-    expect(canJoin(p, clanWith(member("lead")), 99999)).toMatch(/twice departed/i);
+    expect(canJoin(p, clanWith(member("lead")), 99999)).toContain(
+      `Departed ${CHURN.MAX_DEPARTURES_PER_ERA} times`,
+    );
   });
 
   it("the reports a member shared leave with them", () => {

@@ -66,6 +66,9 @@ import type { CommandReply, FoundReply } from "./game/client";
 import { SandboxGame } from "./game/sandbox";
 import { runSession } from "./session";
 import type { BotKind, BotRow, Temper } from "./types";
+import { buildingCost } from "../lib/engine/costs";
+import { START } from "../lib/constants/balance";
+import type { BuildingId } from "../lib/constants/buildings";
 
 const TICK_MS = TURN_MINUTES * 60_000;
 /** Where every run's virtual clock starts. Fixed, so a seed means one run. */
@@ -260,6 +263,11 @@ export interface EconomyRow {
   /** Food per tick. */
   foodGrown: number;
   foodEaten: number;
+  /** What the town's buildings beyond the starting set cost to raise — gold,
+   *  and wood + stone + ore together. The baseline for the late joiner's
+   *  endowment (spec/ages.md §13): what a steady player has SPENT by this day. */
+  builtGold: number;
+  builtGoods: number;
 }
 
 export interface FirstBuilt {
@@ -688,7 +696,7 @@ class Meter {
 
   kindOf(playerId: string): RulerKind {
     if (this.botOf.has(playerId)) return "bot";
-    return this.world.players[playerId]?.isBot ? "passive" : "human";
+    return "human";
   }
 
   private nameOf(playerId: string, fallback: string): string {
@@ -918,6 +926,8 @@ class Meter {
       goodsOutside: allGoods > 0 ? looseGoods / allGoods : 0,
       foodGrown: avg((p) => productionRates(p).food),
       foodEaten: avg(foodUpkeepPerTurn),
+      builtGold: avg((p) => builtValue(p).gold),
+      builtGoods: avg((p) => builtValue(p).goods),
     });
   }
 
@@ -1724,11 +1734,27 @@ function formatWar(r: SimResult): string[] {
   return out;
 }
 
+/** What a town's buildings beyond the starting set cost to raise, level by
+ *  level (counted buildings one by one), at the prices in force. */
+function builtValue(p: Player): { gold: number; goods: number } {
+  let gold = 0;
+  let goods = 0;
+  for (const [id, lvl] of Object.entries(p.buildings) as [BuildingId, number][]) {
+    const from = (START.BUILDINGS[id] ?? 0) + 1;
+    for (let l = from; l <= (lvl ?? 0); l++) {
+      const c = buildingCost(id, l);
+      gold += c.gold;
+      goods += c.wood + c.stone + c.ore;
+    }
+  }
+  return { gold, goods };
+}
+
 function formatEconomy(r: SimResult): string[] {
   const out = heading("The economy (averages over the bots)");
   out.push(
     table(
-      ["day", "civ", "reg", "merc", "prod", "wall", "sett", "base", "safe", "prosp", "walls", "beds", "gold", "goods", "gold out", "goods out", "grown", "eaten"],
+      ["day", "civ", "reg", "merc", "prod", "wall", "sett", "base", "safe", "prosp", "walls", "beds", "gold", "goods", "gold out", "goods out", "grown", "eaten", "built gold", "built goods"],
       r.economy.timeline.map((e) => [
         one(e.day),
         num(e.civilians),
@@ -1748,6 +1774,8 @@ function formatEconomy(r: SimResult): string[] {
         pct(e.goodsOutside),
         num(e.foodGrown),
         num(e.foodEaten),
+        thousands(e.builtGold),
+        thousands(e.builtGoods),
       ]),
     ),
   );
