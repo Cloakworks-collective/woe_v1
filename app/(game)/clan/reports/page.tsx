@@ -34,7 +34,7 @@ export default async function ClanReportsPage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       <Panel
         title={onName ? `Shared reports on ${onName}` : "Shared reports"}

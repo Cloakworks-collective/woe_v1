@@ -182,20 +182,3 @@ export function describeCovert(r: CovertRecord): CovertView {
   const words = r.arm === "scout" ? scoutText(r, opName) : spyText(r, opName);
   return { ...r, opName, ...words };
 }
-
-// ── The log ─────────────────────────────────────────────────────────────────
-
-const oldestKept = (tick: number) => tick - COVERT_LOG_DAYS * TURNS_PER_DAY;
-
-/** File a report on a ruler, newest first, dropping anything past
- *  COVERT_LOG_DAYS. Pruned on write, so a stored player never carries an
- *  unbounded list. */
-export function recordCovert(p: Player, rec: CovertRecord, tick: number): void {
-  p.covertLog = [rec, ...(p.covertLog ?? [])].filter((r) => r.tick >= oldestKept(tick));
-}
-
-/** The reports still inside the window, newest first. Reading filters too:
- *  ticks pass between writes, so a log ages on its own. */
-export function covertHistory(p: Player, tick: number): CovertRecord[] {
-  return (p.covertLog ?? []).filter((r) => r.tick >= oldestKept(tick));
-}

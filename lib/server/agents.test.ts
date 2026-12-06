@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AGENT_REPLIES_KEPT } from "./agentRules";
 import { CATALOG } from "./catalog";
 import { applyOneCommand } from "./pipeline";
 import { buildBriefing } from "./briefing";
@@ -62,22 +63,22 @@ describe("AI rulers and clans", () => {
     expect(run(w, "s1", "clanSetRole", { targetId: "s2", role: "vice" }).ok).toBe(true);
   });
 
-  it("carries orders, asks and invitations in the briefing", () => {
+  it("carries orders, asks and invitations in the briefing", async () => {
     const w = seedWorld();
     found(w, "h1", "Human One");
     found(w, "b1", "Bot One", { agent: true });
     run(w, "h1", "clanCreate", { name: "Humans" });
     const clanId = w.players.h1.clanId!;
     run(w, "h1", "clanInvite", { targetId: "b1" });
-    expect(buildBriefing(w, w.players.b1).invitations[0].clanId).toBe(clanId);
+    expect((await buildBriefing(w, w.players.b1)).invitations[0].clanId).toBe(clanId);
     run(w, "b1", "clanAcceptInvite", { clanId });
     const order = run(w, "h1", "clanOrder", { kind: "deposit", what: "gold", amount: 500, toId: "b1" });
     expect(order.ok).toBe(true);
-    const brief = buildBriefing(w, w.players.b1);
+    const brief = (await buildBriefing(w, w.players.b1));
     expect(brief.clan?.orders[0]).toMatchObject({ kind: "deposit", what: "gold", amount: 500, mine: true });
     expect(run(w, "b1", "clanOrderAnswer", { orderId: order.id, answer: "done" }).ok).toBe(true);
     expect(run(w, "b1", "clanAsk", { kind: "goods", what: "food", amount: 100 }).ok).toBe(true);
-    expect(buildBriefing(w, w.players.h1).clan?.asks).toHaveLength(1);
+    expect((await buildBriefing(w, w.players.h1)).clan?.asks).toHaveLength(1);
     expect(run(w, "b1", "clanOrder", { kind: "note", text: "no" }).ok).toBe(false);
   });
 
@@ -89,10 +90,15 @@ describe("AI rulers and clans", () => {
     const b = run(w, "b1", "bank", { amount: 100, __idem: "k1" });
     expect(a.ok).toBe(true);
     expect(b.replayed).toBe(true);
+    expect(b.ok).toBe(true);
     expect(before - w.players.b1.gold).toBe(100);
+    // Only the key and the outcome are kept, and only the last few.
+    expect(w.players.b1.agentReplies).toEqual([{ key: "k1", ok: true }]);
+    for (let i = 0; i < 30; i++) run(w, "b1", "bank", { amount: 1, __idem: `x${i}` });
+    expect(w.players.b1.agentReplies!.length).toBe(AGENT_REPLIES_KEPT);
   });
 
-  it("limits letters to an AI ruler and honours a block", () => {
+  it("limits letters to an AI ruler and honours a block", async () => {
     const w = seedWorld();
     found(w, "h1", "Human One");
     found(w, "b1", "Bot One", { agent: true });
@@ -101,7 +107,7 @@ describe("AI rulers and clans", () => {
     expect(sent).toBe(6);
     expect(run(w, "h1", "blockRuler", { targetId: "b1" }).ok).toBe(true);
     expect(run(w, "b1", "chat", { channel: "dm:h1", body: "hi" }).ok).toBe(false);
-    const letters = buildBriefing(w, w.players.b1).letters;
+    const letters = (await buildBriefing(w, w.players.b1)).letters;
     expect(letters[0].withId).toBe("h1");
     expect(letters[0].lastFromMe).toBe(false);
   });

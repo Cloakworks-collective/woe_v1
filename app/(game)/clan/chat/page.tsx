@@ -23,13 +23,13 @@ export default async function ClanChatPage({
   const { world, p, clan, tick } = await getClanView();
   if (!clan) redirect("/clan");
 
-  const messages = clanChatLog(world, clan);
+  const messages = await clanChatLog(world, clan);
 
   return (
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       <Panel
         title={`The Hall — ${clan.name}`}

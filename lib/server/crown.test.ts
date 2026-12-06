@@ -4,6 +4,7 @@ import { newEmpire, type Player } from "../engine";
 import { ARMY_FLOORS, HOLD_CLOCKS } from "../constants";
 import type { World } from "./store";
 import type { BuildingId } from "../constants/buildings";
+import { inboxOf } from "../testing/logs";
 
 // A fresh world containing exactly the given players and no clans/bots.
 function worldWith(...players: Player[]): World {
@@ -92,15 +93,15 @@ describe("§14.3 — event-driven, ms-accurate hold clocks", () => {
     const w = worldWith(a, b);
 
     updateCrown(w, 0); // A becomes the eligible #1 → clock starts
-    const gained = (w.inbox["A"] ?? []).some(
+    const gained = (inboxOf(w, "A")).some(
       (i) => i.event.type === "crownClock" && i.event.scope === "overlord" && i.event.gained,
     );
     expect(gained).toBe(true);
 
     b.idlePeasants = 60_000; // B overtakes A
     updateCrown(w, 1_000);
-    expect((w.inbox["A"] ?? []).some((i) => i.event.type === "crownClock" && !i.event.gained)).toBe(true);
-    expect((w.inbox["B"] ?? []).some((i) => i.event.type === "crownClock" && i.event.gained)).toBe(true);
+    expect((inboxOf(w, "A")).some((i) => i.event.type === "crownClock" && !i.event.gained)).toBe(true);
+    expect((inboxOf(w, "B")).some((i) => i.event.type === "crownClock" && i.event.gained)).toBe(true);
   });
 
   it("declares a winner once cumulative AND streak thresholds are met", () => {

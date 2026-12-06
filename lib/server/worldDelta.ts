@@ -35,11 +35,11 @@ export interface WorldDelta {
   removed: string[];
 }
 
-/** The two map-shaped top-level keys that get per-entry sections — they are
- *  the bulk of the doc and the reason deltas work: `players` is ~60% of the
- *  world and a command touches one or two of them. */
-const PER_ENTRY: Record<string, string> = { players: "p", inbox: "i" };
-const PREFIX_TO_KEY: Record<string, string> = { p: "players", i: "inbox" };
+/** The map-shaped top-level key that gets per-entry sections — the bulk of
+ *  the doc and the reason deltas work: a command touches one or two players.
+ *  (The notices that were the other such key now live in the log table.) */
+const PER_ENTRY: Record<string, string> = { players: "p" };
+const PREFIX_TO_KEY: Record<string, string> = { p: "players" };
 
 /** Cut a world into serialized sections. Deterministic for a given world. */
 export function computeSections(world: World): Map<string, string> {

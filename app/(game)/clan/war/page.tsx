@@ -78,7 +78,7 @@ export default async function ClanWarPage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       {(clan.trustPoints ?? 0) > 0 && (
         <Panel title={`⚑ Marked untrustworthy — ${clan.trustPoints} broken truce${clan.trustPoints === 1 ? "" : "s"}`}>

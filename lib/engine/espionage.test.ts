@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COVERT_LOG_DAYS, SCOUT_OPS, SPY_OPS, SPY_TURNS, TURNS_PER_DAY } from "../constants";
-import { covertHistory, recordCovert, runCovertOp } from "./espionageOps";
+import { runCovertOp } from "./espionageOps";
 import { newEmpire } from "./newEmpire";
 import { seededRng } from "./rng";
 import type { Player } from "./types";
@@ -28,28 +28,7 @@ describe("the report log", () => {
   it("keeps reports for three days", () => {
     expect(COVERT_LOG_DAYS).toBe(3);
   });
-
-  it("files newest first and drops anything past the window", () => {
-    const p = ruler();
-    const now = 10 * TURNS_PER_DAY;
-    recordCovert(p, rec(now - COVERT_LOG_DAYS * TURNS_PER_DAY - 1), now); // one tick too old
-    recordCovert(p, rec(now - TURNS_PER_DAY), now);
-    recordCovert(p, rec(now), now);
-    expect(p.covertLog!.map((r) => r.tick)).toEqual([now, now - TURNS_PER_DAY]);
-  });
-
-  it("ages out on reading too, so a log nobody writes to still expires", () => {
-    const p = ruler();
-    recordCovert(p, rec(100), 100);
-    expect(covertHistory(p, 100)).toHaveLength(1);
-    expect(covertHistory(p, 100 + COVERT_LOG_DAYS * TURNS_PER_DAY + 1)).toHaveLength(0);
-  });
-
-  it("keeps a report as it was told; the world moving on does not change it", () => {
-    const p = ruler();
-    recordCovert(p, { ...rec(50), detail: "Victim: 1,000 gold" }, 50);
-    expect(p.covertLog![0].detail).toBe("Victim: 1,000 gold");
-  });
+  // Filing, ordering and the window are tested on the log table: lib/server/logs.test.ts.
 });
 
 describe("one door for both arms", () => {

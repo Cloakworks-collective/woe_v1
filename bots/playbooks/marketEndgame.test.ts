@@ -16,6 +16,7 @@ import { foodReserve, goldReserve, me } from "../view";
 import { byKey } from "./index";
 import { goldKeep, scoreOptions } from "./endgame";
 import { warChest } from "./market";
+import { battlesOf } from "../../lib/testing/logs";
 
 function rngOf(seed: number) {
   let a = seed;
@@ -211,7 +212,7 @@ describe("the clock (75, 77, 78)", () => {
     expect(r.did).toBe(true);
     const blow = sent(ready, "attack")[0];
     expect(blow.args).toMatchObject({ targetId: rival, mode: "bombard" });
-    expect(w.game.world.battles[0].mode).toBe("bombard");
+    expect(battlesOf(w.game.world)[0].mode).toBe("bombard");
 
     // With four revenges open against it, a bot is done for the time being.
     for (const id of ["freeholt", "sylvangrove", "bloodfang", "nightpaw"]) {

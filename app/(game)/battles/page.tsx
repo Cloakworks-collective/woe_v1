@@ -7,7 +7,7 @@ import { timeAgo } from "@/components/timeAgo";
 import { BATTLE_REPORT_DAYS } from "@/lib/constants";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
-import { battleReportOnFile } from "@/lib/server/store";
+import { battleReportOnFile, readChronicle } from "@/lib/server/store";
 
 export const metadata = { title: "Battles" };
 
@@ -50,7 +50,7 @@ export default async function WorldNewsPage({
   const { cpage, kind } = await searchParams;
   const { world } = await getGame();
 
-  const chronicle = world.chronicle ?? [];
+  const chronicle = await readChronicle(world);
   // Counts come from the WHOLE chronicle, not the filtered view — a filter that
   // reports "0" for every other kind once you have picked one is useless.
   const counts = new Map<string, number>();

@@ -1,0 +1,26 @@
+// TEST ONLY. What a world has filed, read the way a page would: the outbox
+// and the in-memory log table (the suite runs on the memory backend).
+
+import type { BattleReport, CovertRecord } from "../engine";
+import { readLogsNow } from "../server/logs";
+import { activeWorldId, type ChronicleEntry, type ForumMessage, type InboxItem, type World } from "../server/store";
+
+/** A ruler's notices, newest first. */
+export const inboxOf = (w: World, playerId: string): InboxItem[] =>
+  readLogsNow<InboxItem>(w, activeWorldId(), { kind: "inbox", key: playerId });
+
+/** Light battle entries, newest first: one ruler's, or all. */
+export const battlesOf = (w: World, who?: string): BattleReport[] =>
+  readLogsNow<BattleReport>(w, activeWorldId(), { kind: "battle", key: who });
+
+/** The chronicle, newest first. */
+export const chronicleOf = (w: World): ChronicleEntry[] =>
+  readLogsNow<ChronicleEntry>(w, activeWorldId(), { kind: "chronicle" });
+
+/** Every message, oldest first (postal order); or one channel's. */
+export const messagesOf = (w: World, channel?: string): ForumMessage[] =>
+  readLogsNow<ForumMessage>(w, activeWorldId(), { kind: "message", key: channel }).reverse();
+
+/** A ruler's spy and scout reports, newest first. */
+export const covertOf = (w: World, playerId: string): CovertRecord[] =>
+  readLogsNow<CovertRecord>(w, activeWorldId(), { kind: "covert", key: playerId });

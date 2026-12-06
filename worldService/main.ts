@@ -23,9 +23,10 @@ import http from "node:http";
 import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
-import { applyOneCommand, type CommandResult } from "../lib/server/pipeline";
+import { applyOneCommand, logsForCommand, type CommandResult } from "../lib/server/pipeline";
 import { normalizeMeta, runDueTicks, seedWorld } from "../lib/server/world";
-import { flushBattleDocs } from "../lib/server/store";
+import { activeWorldId, adoptLegacyLogs, afterSave } from "../lib/server/store";
+import { preloadLogs, settleOutbox, withPreloaded, type LogRow } from "../lib/server/logs";
 import { deltaBody, deltaSize, diffSections, type Section } from "../lib/server/worldDelta";
 import { writeSpectatorSnapshot } from "../lib/server/analytics";
 import { rulesInPlay } from "../lib/server/ages";
@@ -147,14 +148,15 @@ function boot(): void {
   }
   for (const p of Object.values(world.players)) normalizePlayer(p);
   normalizeMeta(world.meta);
+  adoptLegacyLogs(world);
   writeSnapshot(); // establish a clean baseline (also normalises legacy saves)
   log(`booted at seq ${seq}, tick ${world.meta.tickNumber}, ${Object.keys(world.players).length} players`);
 }
 
 // ── Command application (queued) ────────────────────────────────────────────
 
-function handleCommand(playerId: string, name: string, args: Record<string, unknown>): CommandResult {
-  const { result, dirty } = applyOneCommand(world, playerId, name, args);
+function handleCommand(playerId: string, name: string, args: Record<string, unknown>, preloaded: LogRow[] = []): CommandResult {
+  const { result, dirty } = withPreloaded(preloaded, () => applyOneCommand(world, playerId, name, args));
   if (dirty) {
     seq += 1;
     appendLog({ seq, playerId, name, args, at: new Date().toISOString() });
@@ -245,7 +247,7 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && url === "/command") {
     readBody(req)
-      .then((raw) => {
+      .then(async (raw) => {
         const { playerId, name, args, since } = JSON.parse(raw || "{}") as {
           playerId?: string;
           name?: string;
@@ -262,8 +264,10 @@ const server = http.createServer((req, res) => {
         // The result rides beside the CACHED world serialization — spliced by
         // hand so a command pays for one world stringify at most (its own
         // state change), and the reads that follow pay none.
+        // What the command reads from the log table, fetched before it queues.
+        const preloaded = await preloadLogs(activeWorldId(), logsForCommand(playerId, name, args ?? {}));
         return enqueue(() => {
-          const result = handleCommand(playerId, name, args ?? {});
+          const result = handleCommand(playerId, name, args ?? {}, preloaded);
           // A client that told us the rev it holds gets the post-command DELTA
           // beside its result — the ordinary case is one or two players'
           // worth of bytes. Anyone else gets the full world, as before.
@@ -274,12 +278,14 @@ const server = http.createServer((req, res) => {
           return { body };
         });
       })
-      // Battle docs BEFORE the response goes out: an attack command's redirect
-      // lands on the battle page milliseconds later, and the full report must
-      // already be in its side store by then. The service never calls
+      // Log entries BEFORE the response goes out: an attack command's redirect
+      // lands on the battle page milliseconds later, and the report must
+      // already be in the log table by then. The service never calls
       // saveWorld (it snapshots to disk), so this is the only flush it has.
+      // It is the only writer, so what it has copied leaves the outbox at once.
       .then(async ({ body }) => {
-        await flushBattleDocs();
+        await afterSave(world);
+        await settleOutbox(world, activeWorldId());
         send(res, 200, body, { gzip: wantsGzip(req) });
       })
       .catch((err) => send(res, 500, { ok: false, message: String(err?.message ?? err) }));

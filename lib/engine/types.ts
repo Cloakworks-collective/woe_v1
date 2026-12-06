@@ -296,7 +296,7 @@ export interface Player {
   /** Agents only: the command rate window (spec/auth.md §5). */
   agentWindow?: { startMs: number; count: number; total: number };
   /** Agents only: recent idempotency keys and what each command answered. */
-  agentReplies?: { key: string; result: { ok: boolean; message?: string } }[];
+  agentReplies?: { key: string; ok: boolean }[];
   /**
    * The ACCOUNT that founded this empire — the person, as opposed to the empire
    * they are running this age.
@@ -429,23 +429,7 @@ export interface Player {
   lastSpyAgents?: number;
   lastSpyTurns?: number;
 
-  /**
-   * Every covert operation you have run, newest first, kept for
-   * COVERT_LOG_DAYS.
-   *
-   * Intelligence was WRITE-ONLY before this: a scout report arrived as a toast
-   * on the page that launched it and was gone the moment you navigated away.
-   * You could pay the spy turns to learn a rival's exact muster and then have
-   * no way to look at it again — the arm whose entire product is information
-   * was the one arm that recorded none. Spy work had the same hole: whether an
-   * op landed, what it destroyed, and whether you were named are all things
-   * you need days later, when deciding whether to go back.
-   *
-   * On the PLAYER rather than the world: these are your reports, nobody else
-   * may read them, and they die with the empire at the era reset like
-   * everything else here.
-   */
-  covertLog?: CovertRecord[];
+  // Spy and scout reports live in the log table, not on the empire (lib/server/logs.ts).
 
   /** The dawn hour may be moved ONCE an era, so a player in Delhi and one in
    *  New York can both be awake for it. Cleared by eraReset with everything

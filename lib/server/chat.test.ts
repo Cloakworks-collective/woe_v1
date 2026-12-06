@@ -1,45 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { CHAT } from "../constants";
-import { pushMessage, type ForumMessage, type World } from "./store";
+import { CHAT, TURNS_PER_DAY } from "../constants";
+import { MESSAGE_DAYS, pushMessage, readChannel, readLetters, type World } from "./store";
+import { messagesOf } from "../testing/logs";
 
 function world(): World {
-  return { messages: [] } as unknown as World;
+  return { meta: { tickNumber: 1 } } as unknown as World;
 }
 
 function say(w: World, channel: string, body: string): void {
   pushMessage(w, { id: body, channel, authorId: "a", authorName: "A", body, tick: 1 });
 }
 
-const inChannel = (w: World, ch: string): ForumMessage[] => w.messages.filter((m) => m.channel === ch);
-
-describe("clan chat retention", () => {
-  it("keeps only the last CLAN_HISTORY messages of a clan channel", () => {
+// Messages are kept for the age in the log table; a hall SHOWS its newest
+// CHAT.CLAN_HISTORY, oldest first.
+describe("the clan hall shows its newest messages", () => {
+  it("reads the last CLAN_HISTORY messages of a clan channel, in postal order", async () => {
     const w = world();
     const over = CHAT.CLAN_HISTORY + 50;
     for (let i = 0; i < over; i++) say(w, "clan:c1", `m${i}`);
 
-    const kept = inChannel(w, "clan:c1");
+    const kept = await readChannel(w, "clan:c1", CHAT.CLAN_HISTORY);
     expect(kept).toHaveLength(CHAT.CLAN_HISTORY);
-    // The OLDEST are the ones dropped; the newest survive in order.
     expect(kept[0].body).toBe(`m${over - CHAT.CLAN_HISTORY}`);
     expect(kept[kept.length - 1].body).toBe(`m${over - 1}`);
   });
 
-  it("trims each clan independently and leaves other channels alone", () => {
+  it("each channel is read on its own", async () => {
     const w = world();
     say(w, "dm:a:b", "hello");
     for (let i = 0; i < CHAT.CLAN_HISTORY + 10; i++) say(w, "clan:c1", `a${i}`);
     for (let i = 0; i < 5; i++) say(w, "clan:c2", `b${i}`);
 
-    expect(inChannel(w, "clan:c1")).toHaveLength(CHAT.CLAN_HISTORY);
-    expect(inChannel(w, "clan:c2")).toHaveLength(5); // untouched by c1's overflow
-    expect(inChannel(w, "dm:a:b")).toHaveLength(1); // letters are not clan-capped
+    expect(await readChannel(w, "clan:c1", CHAT.CLAN_HISTORY)).toHaveLength(CHAT.CLAN_HISTORY);
+    expect(await readChannel(w, "clan:c2", CHAT.CLAN_HISTORY)).toHaveLength(5);
+    expect(await readChannel(w, "dm:a:b", 60)).toHaveLength(1);
   });
 
-  it("caps the whole board across channels", () => {
+  it("a letter is found by both of the two it is between, and nobody else", async () => {
     const w = world();
-    for (let i = 0; i < CHAT.TOTAL_HISTORY + 100; i++) say(w, "dm:a:b", `e${i}`);
-    expect(w.messages).toHaveLength(CHAT.TOTAL_HISTORY);
+    say(w, "dm:a:b", "hello");
+    expect(await readLetters(w, "a")).toHaveLength(1);
+    expect(await readLetters(w, "b")).toHaveLength(1);
+    expect(await readLetters(w, "c")).toHaveLength(0);
+  });
+});
+
+describe("letters and clan chat expire", () => {
+  it("are gone from every read after MESSAGE_DAYS", async () => {
+    const w = world();
+    say(w, "clan:c1", "old news");
+    say(w, "dm:a:b", "old letter");
+    w.meta.tickNumber = 1 + MESSAGE_DAYS * TURNS_PER_DAY;
+    expect(await readChannel(w, "clan:c1", 50)).toHaveLength(1);
+    expect(await readLetters(w, "a")).toHaveLength(1);
+    w.meta.tickNumber += 1;
+    expect(await readChannel(w, "clan:c1", 50)).toHaveLength(0);
+    expect(await readLetters(w, "a")).toHaveLength(0);
   });
 });
 
@@ -53,6 +69,6 @@ describe("there is no public room", () => {
     const r = applyOneCommand(w, id, "chat", { channel: "era", body: "Hear me, everyone!" }).result;
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/no public chat/i);
-    expect(w.messages).toHaveLength(0);
+    expect(messagesOf(w)).toHaveLength(0);
   });
 });

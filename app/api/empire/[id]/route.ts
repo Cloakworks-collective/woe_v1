@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicBattle, settlementTitle } from "@/lib/engine";
 import { resolvePlayerId } from "@/lib/server/auth";
 import { getCurrentWorld } from "@/lib/server/world";
+import { readBattles } from "@/lib/server/store";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const world = await getCurrentWorld();
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const score = scores.get(p.id) ?? 0;
   const rank = [...scores.values()].filter((s) => s > score).length + 1;
 
-  const mine = world.battles.filter((b) => b.attackerId === id || b.defenderId === id);
+  const mine = await readBattles(world, { who: id });
   const recent = mine.slice(0, 25).map(publicBattle);
 
   // Aggregates over the ledger window (the world keeps ~300 battles).

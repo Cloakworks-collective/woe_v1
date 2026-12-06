@@ -19,5 +19,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "This bot holds no empire in this age." }, { status: 404 });
   }
   const since = Number(req.nextUrl.searchParams.get("since") ?? NaN);
-  return NextResponse.json(buildBriefing(world, p, since));
+  return NextResponse.json(await buildBriefing(world, p, since));
 }

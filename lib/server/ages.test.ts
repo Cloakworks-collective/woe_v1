@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chronicleOf } from "../testing/logs";
 
 const tmp = `/tmp/woe-ages-test-${process.pid}`;
 
@@ -66,7 +67,7 @@ describe("an age, from draft to deletion", () => {
     expect(w.meta.eraName).toBe("The Second Dawn");
     expect(w.meta.tickNumber).toBe(0);
     expect(m.constants.NEWCOMER_SHIELD_HOURS).toBe(100); // in force
-    expect(w.chronicle?.[0].text).toMatch(/100-hour shield/); // said
+    expect(chronicleOf(w)?.[0].text).toMatch(/100-hour shield/); // said
 
     const r = await found(m, "keyholt", "acc-1");
     expect(r.ok).toBe(true);

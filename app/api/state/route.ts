@@ -15,5 +15,5 @@ export async function GET(req: NextRequest) {
   const p = playerId ? world.players[playerId] : undefined;
   if (!p) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
-  return NextResponse.json(stateView(world, p));
+  return NextResponse.json(await stateView(world, p));
 }

@@ -76,10 +76,10 @@ describe("delta sync — the wire carries change, not the book", () => {
     const reader = JSON.parse(JSON.stringify(world)) as World;
 
     world.meta.tickNumber = 999;
-    world.chronicle = [{ tick: 999, at: "now", tone: "crown", text: "A test is written." }] as World["chronicle"];
+    world.outbox = [{ id: "chronicle:t", kind: "chronicle", keys: [], tick: 999, n: 1, at: "now", doc: { text: "A test is written." } }];
     const merged = roundTrip(sections, tombstones, world, 2, reader, 1) as World;
     expect(merged.meta.tickNumber).toBe(999);
-    expect(merged.chronicle?.[0]?.text).toBe("A test is written.");
+    expect((merged.outbox?.[0]?.doc as { text: string }).text).toBe("A test is written.");
     expect(merged).toEqual(JSON.parse(JSON.stringify(world)));
   });
 

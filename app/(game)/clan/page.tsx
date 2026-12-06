@@ -256,7 +256,7 @@ export default async function ClanHallPage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       {/* ── Banner header ─────────────────────────────────────────────── */}
       <Panel title={`${clan.name}`}>

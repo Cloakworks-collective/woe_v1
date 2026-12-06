@@ -25,7 +25,8 @@ import {
 import { AGENT_RATE, CLAN_ORDERS, TURNS_PER_DAY } from "../constants";
 import { ASK_KINDS, ORDER_KINDS } from "../clanOrders";
 import { str, type CommandResult } from "./args";
-import { pushInbox, type World } from "./store";
+import { activeWorldId, pushInbox, type ForumMessage, type World } from "./store";
+import { readLogsNow } from "./logs";
 import { onRulesChange } from "../constants/rules";
 
 /** How many AI rulers a human clan may hold. */
@@ -40,8 +41,9 @@ onRulesChange(() => {
 });
 /** Commands an agent may issue in one window, and the window. */
 export { AGENT_RATE };
-/** Idempotency keys remembered per agent. */
-export const AGENT_REPLIES_KEPT = 40;
+/** Idempotency keys remembered per agent. A bot resends a lost command at
+ *  once, in the same login, so the last few are all a retry can need. */
+export const AGENT_REPLIES_KEPT = 15;
 
 const ORDER_DEFAULT_TICKS = () => CLAN_ORDERS.ORDER_DEFAULT_DAYS * TURNS_PER_DAY;
 const ORDER_MAX_TICKS = () => CLAN_ORDERS.ORDER_MAX_DAYS * TURNS_PER_DAY;
@@ -139,7 +141,8 @@ export function letterProblem(world: World, from: Player, to: Player, tick: numb
   if (to.blockedIds?.includes(from.id)) return `${to.name} does not take your letters.`;
   if (isAgent(to) && !isAgent(from)) {
     const since = tick - TURNS_PER_DAY;
-    const sent = world.messages.filter((m) => m.channel === channel && m.authorId === from.id && m.tick > since).length;
+    const sent = readLogsNow<ForumMessage>(world, activeWorldId(), { kind: "message", key: channel, sinceTick: since + 1 })
+      .filter((m) => m.authorId === from.id).length;
     if (sent >= LETTERS_TO_AGENT_PER_DAY) {
       return `${to.name} has had ${LETTERS_TO_AGENT_PER_DAY} letters from you today. Write again tomorrow.`;
     }
@@ -162,13 +165,21 @@ export function agentRateProblem(p: Player, nowMs = Date.now()): string | null {
   return null;
 }
 
+/** The reply to a command already carried out under this key. Only whether
+ *  it worked is kept — not the words — so the world stays small. */
 export function rememberedReply(p: Player, key: string): CommandResult | null {
-  return p.agentReplies?.find((r) => r.key === key)?.result ?? null;
+  const r = p.agentReplies?.find((x) => x.key === key);
+  if (!r) return null;
+  // Records saved before 2026-12-06 kept the whole reply.
+  const ok = r.ok ?? (r as { result?: { ok: boolean } }).result?.ok;
+  return ok
+    ? { ok: true, message: "Already done: this command was carried out the first time it was sent." }
+    : { ok: false, message: "Already refused: this command was turned down the first time it was sent." };
 }
 
 export function rememberReply(p: Player, key: string, result: CommandResult): void {
   const list = (p.agentReplies ??= []);
-  list.unshift({ key, result: { ok: result.ok, message: result.message } });
+  list.unshift({ key, ok: result.ok });
   if (list.length > AGENT_REPLIES_KEPT) list.length = AGENT_REPLIES_KEPT;
 }
 

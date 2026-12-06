@@ -28,6 +28,7 @@ import {
   warIsHot,
   warWith,
 } from "../engine";
+import { inboxOf, battlesOf, chronicleOf, covertOf } from "../testing/logs";
 
 const H = TICKS_PER_HOUR;
 
@@ -71,7 +72,7 @@ const cmd = (world: World, who: string, name: string, args: Record<string, unkno
   applyOneCommand(world, who, name, args).result;
 
 const pass = (world: World, hours: number) => (world.meta.tickNumber += hours * H);
-const inbox = (world: World, who: string) => (world.inbox[who] ?? []).map((i) => JSON.stringify(i.event)).join("\n");
+const inbox = (world: World, who: string) => (inboxOf(world, who)).map((i) => JSON.stringify(i.event)).join("\n");
 
 function ally(world: World): void {
   expect(cmd(world, A_LEAD, "clanAllyOffer", { clanId: B }).ok).toBe(true);
@@ -98,7 +99,7 @@ describe("allied clans cannot strike each other", () => {
     const hit = cmd(world, A_TWO, "attack", { targetId: B_LEAD, mode: "raid" });
     expect(hit.ok).toBe(false);
     expect(hit.message).toMatch(/your ally/);
-    expect(world.battles).toHaveLength(0);
+    expect(battlesOf(world)).toHaveLength(0);
 
     const spy = cmd(world, A_TWO, "covert", { targetId: B_LEAD, op: "torch_stores", agents: 60, turns: 30 });
     expect(spy.ok).toBe(false);
@@ -201,7 +202,7 @@ describe("a truce between two clans at war", () => {
     expect(cmd(world, A_TWO, "attack", { targetId: B_LEAD, mode: "raid", breakTruce: "1" }).message).toMatch(/truce holds/);
     expect(cmd(world, A_TWO, "covert", { targetId: B_LEAD, op: "torch_stores", agents: 60, turns: 30 }).message).toMatch(/truce holds/);
     expect(cmd(world, A_TWO, "clanBombard", { clanId: B, which: "hall" }).message).toMatch(/truce holds/);
-    expect(world.battles).toHaveLength(0);
+    expect(battlesOf(world)).toHaveLength(0);
   });
 
   it("after the first day a blow needs confirming, and then breaks it", () => {
@@ -217,12 +218,12 @@ describe("a truce between two clans at war", () => {
     const warned = cmd(world, A_TWO, "attack", { targetId: B_LEAD, mode: "raid" });
     expect(warned.ok).toBe(false);
     expect(warned.message).toMatch(/would break it/);
-    expect(world.battles).toHaveLength(0);
+    expect(battlesOf(world)).toHaveLength(0);
     expect(truceStage(world.clans[A], world.clans[B], tick)).toBe("soft");
 
     const hit = cmd(world, A_TWO, "attack", { targetId: B_LEAD, mode: "raid", breakTruce: "1" });
     expect(hit.ok, hit.message).toBe(true);
-    expect(world.battles).toHaveLength(1);
+    expect(battlesOf(world)).toHaveLength(1);
     expect(truceStage(world.clans[A], world.clans[B], tick)).toBe("none");
     expect(atWar(world.clans[A], world.clans[B])).toBe(true);
 
@@ -239,7 +240,7 @@ describe("a truce between two clans at war", () => {
     expect(warWith(world.clans[A], B)!.graceForfeitClanId).toBe(A);
 
     for (const id of [A_LEAD, B_TWO]) expect(inbox(world, id)).toMatch(/the truce with .* is broken/);
-    expect((world.chronicle ?? []).some((c) => /TRUCE BROKEN/.test(c.text) && /Karak/.test(c.text))).toBe(true);
+    expect((chronicleOf(world)).some((c) => /TRUCE BROKEN/.test(c.text) && /Karak/.test(c.text))).toBe(true);
 
     // And no new truce in this war for a week.
     expect(cmd(world, B_LEAD, "clanTruceOffer", { clanId: A }).message).toMatch(/truce was broken/);
@@ -368,7 +369,7 @@ describe("the clan's shared reports and pinned notices", () => {
   it("a scout report is shared, read by the clan, opened to allies, and taken back", () => {
     const world = ready();
     expect(cmd(world, A_TWO, "covert", { targetId: LONER, op: "survey_gold", agents: 8, turns: 8 }).ok).toBe(true);
-    const id = world.players[A_TWO].covertLog![0].id;
+    const id = covertOf(world, A_TWO)[0].id;
 
     expect(cmd(world, A_TWO, "clanShareReport", { reportId: id, with: "clan" }).ok).toBe(true);
     expect(readableReports(world, world.players[A_LEAD]).map((r) => r.record.id)).toEqual([id]);
@@ -393,7 +394,7 @@ describe("the clan's shared reports and pinned notices", () => {
   it("only your own report can be shared", () => {
     const world = ready();
     cmd(world, A_TWO, "covert", { targetId: LONER, op: "survey_gold", agents: 8, turns: 8 });
-    const id = world.players[A_TWO].covertLog![0].id;
+    const id = covertOf(world, A_TWO)[0].id;
     expect(cmd(world, A_LEAD, "clanShareReport", { reportId: id, with: "clan" }).message).toMatch(/No such report/);
     expect(cmd(world, LONER, "clanShareReport", { reportId: id, with: "clan" }).message).toMatch(/no clan/);
   });
@@ -403,7 +404,7 @@ describe("the clan's shared reports and pinned notices", () => {
     pushMessage(world, { id: "m1", channel: `clan:${A}`, authorId: A_TWO, authorName: "Karak Dûn", body: "Hold the line.", tick: 10 });
     expect(cmd(world, A_TWO, "clanPin", { messageId: "m1" }).message).toMatch(/Leader or the Vice/);
     expect(cmd(world, A_LEAD, "clanPin", { messageId: "m1" }).ok).toBe(true);
-    world.messages = [];
+    world.outbox = [];
     expect(world.clans[A].pins).toEqual([{ id: "m1", authorName: "Karak Dûn", body: "Hold the line.", tick: 10 }]);
     // A message from another clan's hall cannot be pinned here.
     pushMessage(world, { id: "m2", channel: `clan:${B}`, authorId: B_LEAD, authorName: "Eldervale", body: "x", tick: 11 });

@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicBattle } from "@/lib/engine";
 import { resolvePlayerId } from "@/lib/server/auth";
 import { getCurrentWorld } from "@/lib/server/world";
+import { readBattles } from "@/lib/server/store";
 
 export async function GET(req: NextRequest) {
   const world = await getCurrentWorld();
@@ -14,6 +15,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     tick: world.meta.tickNumber,
-    battles: world.battles.slice(0, 100).map(publicBattle), // newest first
+    battles: (await readBattles(world, { limit: 100 })).map(publicBattle), // newest first
   });
 }

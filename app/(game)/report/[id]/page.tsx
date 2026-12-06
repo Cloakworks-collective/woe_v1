@@ -34,7 +34,7 @@ export default async function CovertReportPage({
   const { id } = await params;
   const { err, ok } = await searchParams;
   const { world, player: p } = await getGame();
-  const found = findReport(world, p, id);
+  const found = await findReport(world, p, id);
   const r = found?.record;
   const shared = found?.shared;
   const sharing = found?.sharing;

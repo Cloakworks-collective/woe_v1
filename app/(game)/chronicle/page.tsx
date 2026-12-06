@@ -7,7 +7,7 @@ import { eventHref, eventIcon, eventLine, eventLinkLabel, eventTone } from "@/co
 import { timeAgo } from "@/components/timeAgo";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
-import { BATTLE_REPORT_DAYS, battleReportOnFile } from "@/lib/server/store";
+import { BATTLE_REPORT_DAYS, battleReportOnFile, readBattles, readInbox } from "@/lib/server/store";
 import { glyphs } from "@/components/Glyph";
 
 export const metadata = { title: "Chronicle" };
@@ -24,11 +24,11 @@ export default async function ChroniclePage({
 }) {
   const { tp, bp } = await searchParams;
   const { world, player: p } = await getGame();
-  const inbox = world.inbox[p.id] ?? [];
+  const inbox = await readInbox(world, p.id);
   const meta = world.meta;
-  // world.battles is the light index (no logs, no muster rolls) since the
-  // reports moved to their own store — this filter walks metadata only.
-  const myBattles = world.battles.filter((b) => b.attackerId === p.id || b.defenderId === p.id);
+  // The light entries (no logs, no muster rolls): the full reports are read
+  // only by the report page.
+  const myBattles = await readBattles(world, { who: p.id });
 
   const tidings = paginate(inbox, tp, TIDINGS_PER_PAGE);
   const battles = paginate(myBattles, bp, BATTLES_PER_PAGE);

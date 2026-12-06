@@ -6,7 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { buildBriefing } from "../../lib/server/briefing";
 import { applyOneCommand } from "../../lib/server/pipeline";
-import type { World } from "../../lib/server/store";
+import { activeWorldId, type World } from "../../lib/server/store";
+import { drainOutboxToMemory, resetMemoryLogs, useMemoryLogs } from "../../lib/server/logs";
 import { runOneTick, seedWorld, updateCrown } from "../../lib/server/world";
 import type { Briefing } from "../types";
 import { GameDown, type BotPlan, type CommandReply, type FoundReply, type GameClient, type OperatorView } from "./client";
@@ -21,7 +22,17 @@ export class SandboxGame implements GameClient {
   down = false;
 
   constructor(world?: World) {
+    // No database: the logs live in memory, and the outbox empties into them.
+    // A new sandbox is a new world, so it starts with none.
+    useMemoryLogs();
+    resetMemoryLogs();
     this.world = world ?? seedWorld(new Date());
+  }
+
+  /** Move what the last call filed out of the world, as the live server's
+   *  write would, so the world stays the size it is in production. */
+  private settle(): void {
+    drainOutboxToMemory(this.world, activeWorldId());
   }
 
   /** Advance the world by whole ticks. */
@@ -31,6 +42,7 @@ export class SandboxGame implements GameClient {
     // ticks into wall-clock time from it.
     this.world.meta.lastTickAt = new Date(nowMs).toISOString();
     updateCrown(this.world, nowMs);
+    this.settle();
   }
 
   private player(token: string) {
@@ -44,7 +56,7 @@ export class SandboxGame implements GameClient {
     const p = this.player(token);
     if (!p) return null;
     // A briefing is JSON over the wire; clone so a bot can never reach into the world.
-    return structuredClone(buildBriefing(this.world, p, since)) as Briefing;
+    return structuredClone(await buildBriefing(this.world, p, since)) as Briefing;
   }
 
   async cmd(token: string, name: string, args: Record<string, unknown>, idem: string): Promise<CommandReply> {
@@ -54,7 +66,9 @@ export class SandboxGame implements GameClient {
     if (name === "createEmpire" || name === "grantCharter" || name === "syncPlayer" || name === "claimEmpire") {
       return { ok: false, message: "That is not a command you may issue." };
     }
-    return applyOneCommand(this.world, p.id, name, { ...structuredClone(args), __idem: idem }).result;
+    const reply = applyOneCommand(this.world, p.id, name, { ...structuredClone(args), __idem: idem }).result;
+    this.settle();
+    return reply;
   }
 
   async operatorView(): Promise<OperatorView> {

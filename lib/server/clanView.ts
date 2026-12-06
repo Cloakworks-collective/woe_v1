@@ -9,7 +9,6 @@ import {
   canAdmit,
   clanRank,
   clanReports,
-  covertHistory,
   describeCovert,
   isHighLeadership,
   reportsForAllies,
@@ -18,7 +17,7 @@ import {
 import type { Clan, CovertView, Player, SharedReport } from "../engine";
 import { CHAT, TURNS_PER_DAY } from "../constants";
 import { getGame } from "./session";
-import type { World } from "./store";
+import { readChannel, readCovert, type ForumMessage, type World } from "./store";
 
 export interface ClanView {
   world: World;
@@ -33,8 +32,8 @@ export async function getClanView(): Promise<ClanView> {
 }
 
 /** The clan's own chat channel, trimmed to the history the hall keeps. */
-export function clanChatLog(world: World, clan: Clan) {
-  return world.messages.filter((m) => m.channel === `clan:${clan.id}`).slice(-CHAT.CLAN_HISTORY);
+export function clanChatLog(world: World, clan: Clan): Promise<ForumMessage[]> {
+  return readChannel(world, `clan:${clan.id}`, CHAT.CLAN_HISTORY);
 }
 
 export interface ClanBadges {
@@ -49,12 +48,10 @@ export interface ClanBadges {
   reports: number;
 }
 
-export function clanBadges(world: World, clan: Clan, p: Player, tick: number): ClanBadges {
+export async function clanBadges(world: World, clan: Clan, p: Player, tick: number): Promise<ClanBadges> {
   return {
     petitions: canAdmit(clan, p.id) ? (clan.joinRequests ?? []).length : 0,
-    chatToday: world.messages.filter(
-      (m) => m.channel === `clan:${clan.id}` && tick - m.tick <= TURNS_PER_DAY,
-    ).length,
+    chatToday: (await readChannel(world, `clan:${clan.id}`, CHAT.CLAN_HISTORY, tick - TURNS_PER_DAY)).length,
     atWar: clan.wars.length > 0,
     reports: readableReports(world, p).length,
   };
@@ -89,13 +86,13 @@ export function readableReports(world: World, p: Player): ReadableReport[] {
  * shared with them. `shared` says who shared it when it is not their own, and
  * `sharing` how their own report stands with the clan.
  */
-export function findReport(
+export async function findReport(
   world: World,
   p: Player,
   id: string,
-): { record: CovertView; shared?: ReadableReport; sharing?: "clan" | "allies" | null } | undefined {
+): Promise<{ record: CovertView; shared?: ReadableReport; sharing?: "clan" | "allies" | null } | undefined> {
   const tick = world.meta.tickNumber;
-  const own = covertHistory(p, tick).find((r) => r.id === id);
+  const own = (await readCovert(world, p.id)).find((r) => r.id === id);
   if (own) {
     const mine = p.clanId ? world.clans[p.clanId] : undefined;
     return { record: describeCovert(own), sharing: mine ? sharedAs(mine, id, tick) : undefined };

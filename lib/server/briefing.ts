@@ -41,7 +41,7 @@ import {
 import { AGENTS_PER_HUMAN_CLAN, agentJoinProblem, agentsIn, isAgent } from "./agentRules";
 import { listedPlayers } from "./ladder";
 import { stateView } from "./stateView";
-import { dmChannel, type World } from "./store";
+import { dmChannel, readBattles, readChannel, readCovert, readLetters, type ForumMessage, type World } from "./store";
 import { MS_PER_HOUR, REVENGE_WINDOW_TICKS, clanHold, isOnline, overlordHold } from "./world";
 import { currentRules, diffRules, rulesInForce } from "../constants/rules";
 
@@ -59,7 +59,7 @@ function per<T extends string, V>(keys: readonly T[], f: (k: T) => V): Record<T,
   return Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<T, V>;
 }
 
-function clanPart(world: World, p: Player, clan: Clan, tick: number, since: number) {
+function clanPart(world: World, p: Player, clan: Clan, tick: number, since: number, hall: ForumMessage[]) {
   const others = Object.values(world.clans).filter((c) => c.id !== clan.id);
   const member = (id: string) => {
     const m = world.players[id];
@@ -159,9 +159,8 @@ function clanPart(world: World, p: Player, clan: Clan, tick: number, since: numb
       byName: r.byName,
       record: describeCovert(r.record),
     })),
-    chat: world.messages
-      .filter((m) => m.channel === `clan:${clan.id}` && m.tick > since)
-      .slice(0, 40)
+    chat: hall
+      .filter((m) => m.tick > since)
       .map((m) => ({ id: m.id, authorId: m.authorId, authorName: m.authorName, body: m.body, tick: m.tick })),
   };
 }
@@ -244,16 +243,17 @@ function marketPart(world: World, p: Player, tick: number) {
   };
 }
 
-export function buildBriefing(world: World, p: Player, sinceArg?: number) {
+export async function buildBriefing(world: World, p: Player, sinceArg?: number) {
   const tick = world.meta.tickNumber;
   const since = Number.isFinite(sinceArg) && (sinceArg as number) >= 0 ? (sinceArg as number) : tick - DEFAULT_LOOKBACK;
   const clan = p.clanId ? world.clans[p.clanId] : undefined;
-  const state = stateView(world, p);
+  const state = await stateView(world, p);
 
   // Letters: the newest from each correspondent since the last login, and who
   // wrote last — so a bot never writes twice to someone who has not replied.
   const letters = new Map<string, { withId: string; withName: string; isAgent: boolean; lastFromMe: boolean; received: { id: string; body: string; tick: number }[] }>();
-  for (const m of world.messages) {
+  const newestFirst = (await readLetters(world, p.id, 300)).reverse();
+  for (const m of newestFirst) {
     if (!m.channel.startsWith("dm:") || !m.channel.split(":").includes(p.id)) continue;
     const other = m.channel.split(":").find((x) => x !== "dm" && x !== p.id);
     if (!other || m.channel !== dmChannel(p.id, other)) continue;
@@ -299,7 +299,7 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
       commandsThisWindow: p.agentWindow?.count ?? 0,
     },
     clock: clockPart(world, p),
-    clan: clan ? clanPart(world, p, clan, tick, since) : null,
+    clan: clan ? clanPart(world, p, clan, tick, since, clan ? await readChannel(world, `clan:${clan.id}`, 40, since + 1) : []) : null,
     // Banners that have invited this ruler, oldest first: the first to ask
     // gets the bot (spec/ai_bots.md).
     invitations: Object.values(world.clans)
@@ -333,9 +333,8 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
           expiresAtTick: Math.max(...q.recentAttackers.filter((a) => a.playerId === p.id).map((a) => a.tick)) + REVENGE_WINDOW_TICKS,
         })),
     },
-    battles: world.battles
-      .filter((b) => b.tick >= since && (b.attackerId === p.id || b.defenderId === p.id))
-      .slice(0, 40)
+    battles: (await readBattles(world, { who: p.id, limit: 40 }))
+      .filter((b) => b.tick >= since)
       .map((b) => ({
         id: b.id,
         tick: b.tick,
@@ -351,7 +350,7 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
         wallDamage: b.wallIntegrityDamage,
         lootGold: b.loot.gold,
       })),
-    covert: (p.covertLog ?? []).filter((r) => r.tick >= since).slice(0, 40).map(describeCovert),
+    covert: (await readCovert(world, p.id, 40)).filter((r) => r.tick >= since).map(describeCovert),
     letters: [...letters.values()].slice(0, 30),
     blocked: p.blockedIds ?? [],
     ladder: ladderPart(world, p, tick),
@@ -359,4 +358,4 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
   };
 }
 
-export type Briefing = ReturnType<typeof buildBriefing>;
+export type Briefing = Awaited<ReturnType<typeof buildBriefing>>;

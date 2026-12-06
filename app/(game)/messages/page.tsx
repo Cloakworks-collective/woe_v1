@@ -11,7 +11,7 @@ import { Flash } from "@/components/Flash";
 import { Panel } from "@/components/Panel";
 import { TextArea } from "@/components/TextArea";
 import { CHAT, RACE_NAMES } from "@/lib/constants";
-import { dmChannel, type ForumMessage } from "@/lib/server/store";
+import { dmChannel, readChannel, readLetters, type ForumMessage } from "@/lib/server/store";
 import { getGame } from "@/lib/server/session";
 
 export const metadata = { title: "Letters" };
@@ -44,10 +44,10 @@ export default async function LettersPage({
   for (const t of others) partnerOf.set(dmChannel(p.id, t.id), t.id);
 
   const lastOf = new Map<string, ForumMessage>();
-  for (const m of world.messages) {
+  for (const m of await readLetters(world, p.id)) {
     const other = partnerOf.get(m.channel);
     if (!other) continue;
-    lastOf.set(other, m); // world.messages is in postal order — the last wins
+    lastOf.set(other, m); // oldest first — the last wins
   }
 
   // Threads first, newest reply at the top; everyone you have never written to
@@ -78,7 +78,7 @@ export default async function LettersPage({
 
   const partner = dmWith ? world.players[dmWith] : undefined;
   const channel = partner && partner.id !== p.id ? dmChannel(p.id, partner.id) : "";
-  const messages = channel ? world.messages.filter((m) => m.channel === channel).slice(-60) : [];
+  const messages = channel ? await readChannel(world, channel, 60) : [];
   const openThreads = entries.filter((e) => e.last).length;
 
   return (

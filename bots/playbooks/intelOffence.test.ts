@@ -17,6 +17,7 @@ import { byKey } from "./index";
 import { SPY_TURN_MULTIPLE, picture, sabotage, scout, scoutFor, shortlist } from "./intel";
 import { revengeBar, revengeLimit } from "../directives";
 import { judge, softeningTick } from "./offence";
+import { battlesOf } from "../../lib/testing/logs";
 
 function rngOf(seed: number) {
   let a = seed;
@@ -109,7 +110,7 @@ async function world(temper: Temper = "neutral") {
       act.ctx = ctx;
       return ctx;
     },
-    battles: (mode: string) => game.world.battles.filter((x) => x.attackerId === heroId && x.mode === mode),
+    battles: (mode: string) => battlesOf(game.world).filter((x) => x.attackerId === heroId && x.mode === mode),
   };
 }
 
@@ -435,6 +436,6 @@ describe("revenges", () => {
     const appointment: Appointment = { id: "a1", botId: w.bot().botId, atTick: 0, kind: "revenge-strike", payload: { targetId: victim, askId: "" } };
     const ctx = await w.ctx({ appointment });
     expect((await book("revenge-strike").run(ctx, appointment.payload)).did).toBe(false);
-    expect(w.game.world.battles.filter((x) => x.attackerId === w.heroId)).toHaveLength(0);
+    expect(battlesOf(w.game.world).filter((x) => x.attackerId === w.heroId)).toHaveLength(0);
   });
 });

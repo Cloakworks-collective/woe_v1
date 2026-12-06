@@ -26,10 +26,10 @@ import {
   type Player,
 } from "@/lib/engine";
 import { listedPlayers } from "./ladder";
-import type { World } from "./store";
+import { readInbox, type World } from "./store";
 import { REVENGE_WINDOW_TICKS } from "./world";
 
-export function stateView(world: World, p: Player) {
+export async function stateView(world: World, p: Player) {
   const ladder = listedPlayers(world)
     .map((q) => ({ id: q.id, score: rankingScore(q) }))
     .sort((a, b) => b.score - a.score);
@@ -113,8 +113,7 @@ export function stateView(world: World, p: Player) {
         }
       : null,
     advisors: advisorReport(p),
-    chronicle: (world.inbox[p.id] ?? [])
-      .slice(0, 20)
+    chronicle: (await readInbox(world, p.id, 20))
       .map((i) => ({ tick: i.tick, line: eventLine(i.event), battleId: "battleId" in i.event ? i.event.battleId : undefined })),
     revengeOpenAgainst: p.recentAttackers
       .filter(
@@ -126,4 +125,4 @@ export function stateView(world: World, p: Player) {
   };
 }
 
-export type StateView = ReturnType<typeof stateView>;
+export type StateView = Awaited<ReturnType<typeof stateView>>;

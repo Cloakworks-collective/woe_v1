@@ -387,7 +387,7 @@ async function scout(ctx: Ctx, targetId: string): Promise<CovertRecord | null> {
     ...Object.fromEntries(Object.entries(seen).filter(([, t]) => now - t < DAY)),
     [targetId]: now,
   });
-  const rec = (me(ctx.b).covertLog ?? []).find((r) => r.targetId === targetId && r.opId === op.id && shareable(r));
+  const rec = (ctx.b.covert ?? []).find((r) => r.targetId === targetId && r.opId === op.id && shareable(r));
   return rec?.outcome === "report" ? rec : null;
 }
 

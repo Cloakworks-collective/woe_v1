@@ -19,7 +19,7 @@ import {
   removeAge,
   type Age,
 } from "./ages";
-import { pushChronicle, deleteWorldRow, getSupabaseClient, invalidateWorldCache, saveWorld, setActiveWorld } from "./store";
+import { pushChronicle, readChronicle, deleteWorldRow, getSupabaseClient, invalidateWorldCache, saveWorld, setActiveWorld } from "./store";
 import { commitWithRetry, sealAge, seedWorld } from "./world";
 import { BOT_PLAN, NEWCOMER_SHIELD_HOURS } from "../constants";
 
@@ -45,7 +45,7 @@ export async function openAge(id: string): Promise<Age> {
   // The bot server founds AI rulers to this plan; the admin may still adjust it
   // while the age runs (the AI rulers card on /admin).
   world.meta.botPlan = { ...BOT_PLAN };
-  world.chronicle = [];
+  world.outbox = []; // the age opens with its own line, not the seed's
   pushChronicle(
     world,
     "crown",
@@ -65,7 +65,7 @@ export async function endAge(id: string): Promise<Age> {
   const age = await getAge(id);
   if (!age || age.status !== "open") throw new Error("Only the open age can be ended.");
   setActiveWorld(age.worldId!);
-  const annals = await commitWithRetry((world) => {
+  const ended = await commitWithRetry((world) => {
     world.meta.endedAt = new Date().toISOString();
     pushChronicle(
       world,
@@ -74,8 +74,10 @@ export async function endAge(id: string): Promise<Age> {
         ? `📜 ${age.name} is over. It was a beta, and it leaves no page in the Annals.`
         : `📜 ${age.name} ends${world.meta.winner ? `, won by ${world.meta.winner.name}` : ""}. Its history is sealed into the Annals.`,
     );
-    return { result: sealAge(world), dirty: true };
+    return { result: world, dirty: true };
   });
+  // Sealed from the committed world, with its chronicle read from the log table.
+  const annals = sealAge(ended, await readChronicle(ended));
   await markEnded(age, annals);
   return (await getAge(id))!;
 }

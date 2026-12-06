@@ -17,6 +17,7 @@ import { byKey } from "./index";
 import { LOOTED_TICKS, RANKS_ABOVE, RANKS_BELOW, candidates, outOfReach } from "./intel";
 import { blowsLeftThisLogin } from "./offence";
 import { readyToRaid } from "./raiding";
+import { battlesOf, covertOf } from "../../lib/testing/logs";
 
 function rngOf(seed: number) {
   let a = seed;
@@ -130,7 +131,7 @@ async function world(temper: Temper = "neutral", plan = { bots: 1, botClans: 0, 
       const result = await round.run(ctx, params);
       return { ctx, result };
     },
-    attacks: (mode?: string) => game.world.battles.filter((x) => x.attackerId === heroId && (!mode || x.mode === mode)),
+    attacks: (mode?: string) => battlesOf(game.world).filter((x) => x.attackerId === heroId && (!mode || x.mode === mode)),
   };
 }
 
@@ -165,7 +166,7 @@ describe("who may be raided", () => {
       w.advance(30);
     }
     expect(w.attacks().length).toBeGreaterThan(0);
-    expect(w.game.world.battles.some((x) => x.defenderId === b.playerId)).toBe(false);
+    expect(battlesOf(w.game.world).some((x) => x.defenderId === b.playerId)).toBe(false);
   });
 
   it("looks 1 to 20 ranks below, and above only when nobody below will do", async () => {
@@ -391,7 +392,7 @@ describe("the day's count", () => {
       w.advance(40);
     }
     expect(Math.floor(w.game.world.meta.tickNumber / TURNS_PER_DAY)).toBe(day);
-    const spent = (w.hero().covertLog ?? [])
+    const spent = covertOf(w.game.world, w.heroId)
       .filter((c) => c.arm === "scout" && c.side !== "suffered" && Math.floor(c.tick / TURNS_PER_DAY) === day)
       .reduce((sum, c) => sum + c.turnsSpent, 0);
     expect(spent).toBeGreaterThan(SCOUT_TURNS_PER_DAY / 2);

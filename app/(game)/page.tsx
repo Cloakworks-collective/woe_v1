@@ -370,7 +370,7 @@ export default async function CommandView({
               the trade-off moves as you drag rather than after a reload. */}
           {/* The dial only projects income, food and settlers. Leave the bulky
               ledgers out of what is sent to the browser for it. */}
-          <TaxAndRates player={{ ...p, covertLog: undefined, recentAttackers: [], revengeUsed: [] }} />
+          <TaxAndRates player={{ ...p, recentAttackers: [], revengeUsed: [] }} />
         </Panel>
 
         {/* Settlers, on their own. This used to sit under the tax dial inside a

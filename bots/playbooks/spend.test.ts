@@ -41,6 +41,7 @@ import { besieged } from "./housekeeping";
 import { byKey, PLAYBOOKS } from "./index";
 import { KINDS } from "./market";
 import { settled, WANT_THREATENED } from "./spend";
+import { battlesOf } from "../../lib/testing/logs";
 
 function rngOf(seed: number) {
   let a = seed;
@@ -587,7 +588,7 @@ describe.skipIf(!process.env.SPEND_PROBE)("the 20-day probe", () => {
       }
       lines.push(`gold  held ${k(row((p) => p.gold + p.bankedGold))} · outside the vault ${k(row((p) => p.gold))} · the vault holds ${k(row((p) => shelterCapacity(p, "counting_house")))}`);
       lines.push(`outside right after each bot's last login: ${["gold", "food", "wood", "stone", "ore"].map((x) => `${x} ${k(mean([...afterLogin.values()].map((a) => a[x])))}`).join(" · ")}`);
-      lines.push(`food grown ${k(row((p) => productionRates(p).food ?? 0))} a turn · eaten ${k(row(foodUpkeepPerTurn))} a turn · farmers ${k(row((p) => p.workers.farmers))} · starving ${ps.filter((p) => p.starving).length} · battles so far ${game.world.battles.length}`);
+      lines.push(`food grown ${k(row((p) => productionRates(p).food ?? 0))} a turn · eaten ${k(row(foodUpkeepPerTurn))} a turn · farmers ${k(row((p) => p.workers.farmers))} · starving ${ps.filter((p) => p.starving).length} · battles so far ${battlesOf(game.world).length}`);
     }));
     lines.push(`Drill Yard first stood: day ${mean([...yardAt.values()]).toFixed(2)} on average, ${yardAt.size} of 12 bots`);
     console.log(lines.join("\n"));

@@ -27,7 +27,7 @@ export default async function ClanWorksPage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       {/* ── Clan Works ────────────────────────────────────────────────── */}
       <Panel

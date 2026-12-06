@@ -16,6 +16,7 @@ import { EXAM_LENGTH, EXAM_PASS_MARK, EXAM_REWARD, NEWCOMER_SHIELD_HOURS, TURN_M
 import { getGame } from "@/lib/server/session";
 import { impersonatedPlayerId } from "@/lib/server/admin";
 import { adminReturnToSelf } from "@/app/admin/actions";
+import { readInbox } from "@/lib/server/store";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
 
   // D14 — the six most recent tidings, ready to toast the ones the reader
   // hasn't seen yet (the client decides which, from its last-seen tick).
-  const toasts: ToastItem[] = (world.inbox[player.id] ?? []).slice(0, 6).map((it) => {
+  const toasts: ToastItem[] = (await readInbox(world, player.id, 6)).map((it) => {
     const tone = eventTone(it.event);
     return { tick: it.tick, tone, glyph: GLYPH_TONES.has(tone) ? `/art/tones/${tone}.png` : null, line: eventLine(it.event) };
   });

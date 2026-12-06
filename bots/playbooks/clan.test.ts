@@ -15,6 +15,7 @@ import { runSession, type SessionDeps } from "../session";
 import type { Appointment, BotRow, Ctx } from "../types";
 import { announced, posture, standingDown } from "./clanMember";
 import { byKey, menu } from "./index";
+import { covertOf } from "../../lib/testing/logs";
 
 function rngOf(seed: number) {
   let a = seed;
@@ -244,7 +245,7 @@ describe("a planned revenge", () => {
     w.advance(at - w.tick());
     const r = await w.run(helper, "support-striker", made[0].payload, { appointment: made[0] });
     expect(r.did).toBe(true);
-    const missions = (w.player(helper).covertLog ?? []).filter((x) => x.arm === "spy" && x.targetId === raider);
+    const missions = covertOf(w.game.world, helper.playerId!).filter((x) => x.arm === "spy" && x.targetId === raider);
     expect(missions.map((x) => x.opId)).toContain("sabotage_walls");
     // Full patience: nobody caught, so the helper has handed out no revenge.
     expect(missions.every((x) => !x.exposed)).toBe(true);

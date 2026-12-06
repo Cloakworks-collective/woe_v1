@@ -48,7 +48,11 @@ import {
   type ArchivedAge,
   type TickRun,
   type World,
+  activeWorldId,
+  CHRONICLE_SHOWN,
+  type ChronicleEntry,
 } from "./store";
+import { readLogsNow, settleOutbox } from "./logs";
 import { fetchServiceWorld, worldServiceEnabled } from "./worldClient";
 import { ageInPlay } from "./ages";
 import { buildEraTables } from "./eraTables";
@@ -112,7 +116,7 @@ export function empireNumbers(world: World): Map<string, number> {
  * operator — through the same command. There are no hand-made ones.
  */
 export function seedWorld(now = new Date()): World {
-  return {
+  const w: World = {
     meta: {
       tickNumber: 0,
       eraNumber: 1,
@@ -127,19 +131,19 @@ export function seedWorld(now = new Date()): World {
     players: {},
     clans: {},
     orders: [],
-    battles: [],
     priceHistory: { food: [], wood: [], stone: [], ore: [] },
-    chronicle: [
-      {
-        tick: 0,
-        at: now.toISOString(),
-        tone: "crown",
-        text: `🌅 A new age dawns. Every ruler founds under a ${NEWCOMER_SHIELD_HOURS}-hour shield — let the race for the crown begin.`,
-      },
-    ],
-    messages: [],
-    inbox: {},
   };
+  dawn(w);
+  return w;
+}
+
+/** The line a new world opens its chronicle with. */
+export function dawn(world: World): void {
+  pushChronicle(
+    world,
+    "crown",
+    `🌅 A new age dawns. Every ruler founds under a ${NEWCOMER_SHIELD_HOURS}-hour shield — let the race for the crown begin.`,
+  );
 }
 
 /** The stand-in served while no age is open: empty, closed, never saved.
@@ -151,7 +155,7 @@ export function betweenAges(): World {
     w.meta.betweenAges = true;
     w.meta.eraName = "Between ages";
     w.meta.eraNumber = 0;
-    w.chronicle = [];
+    w.outbox = [];
     g.__woeBetween = w;
   }
   return g.__woeBetween;
@@ -267,6 +271,8 @@ export async function commitWithRetry<T>(
   for (let attempt = 0; attempt < max; attempt++) {
     if (attempt > 0) await sleep(retryDelayMs(attempt));
     const world = clone(await load(attempt > 0));
+    // Entries already copied to the log table leave the draft (lib/server/logs.ts).
+    await settleOutbox(world, activeWorldId());
     const { result, dirty } = apply(world);
     if (!dirty) return result; // pure read — nothing to persist, nothing to race
     try {
@@ -713,7 +719,12 @@ export function normalizeMeta(meta: World["meta"]): void {
 
 /** Seal an age: its page in the Annals — chronicle, final ladder, war records
  *  and the frozen leaderboards. Pure; the caller stores it with the age. */
-export function sealAge(world: World): ArchivedAge {
+export function sealAge(
+  world: World,
+  /** The age's chronicle, newest first. The caller reads it from the log
+   *  table; by default, what is to hand (the outbox, or memory). */
+  entries: ChronicleEntry[] = readLogsNow<ChronicleEntry>(world, activeWorldId(), { kind: "chronicle", limit: CHRONICLE_SHOWN }),
+): ArchivedAge {
   const winner = world.meta.winner;
   const finalLadder = Object.values(world.players)
     .filter((p) => !p.guest) // unlisted in life, unlisted in the history books
@@ -726,7 +737,7 @@ export function sealAge(world: World): ArchivedAge {
     winnerName: winner?.name,
     winnerKind: winner?.kind,
     sealedAt: new Date().toISOString(),
-    entries: world.chronicle ?? [],
+    entries,
     finalLadder,
     records: world.eraRecords,
     // Freeze the full leaderboard set now — the ladders, Lords & Ladies and

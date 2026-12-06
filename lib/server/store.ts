@@ -7,10 +7,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { BATTLE_REPORT_DAYS, CHAT, TURNS_PER_DAY } from "../constants";
+import { BATTLE_REPORT_DAYS, COVERT_LOG_DAYS, TURNS_PER_DAY } from "../constants";
+import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogs, type LogRow } from "./logs";
 
 export { BATTLE_REPORT_DAYS };
-import type { BattleReport, Clan, EraRecords, GameEvent, MarketOrder, Player } from "../engine";
+import type { BattleReport, Clan, CovertRecord, EraRecords, GameEvent, MarketOrder, Player } from "../engine";
 import type { ElderTable } from "../lore/elderAges";
 import { worldServiceEnabled } from "./worldClient";
 
@@ -23,7 +24,7 @@ export interface ForumMessage {
   tick: number;
 }
 
-interface InboxItem {
+export interface InboxItem {
   tick: number;
   event: GameEvent;
   at?: string; // wall-clock ISO when the tiding was recorded (for "how long ago")
@@ -78,7 +79,7 @@ export function ageFrozen(world: World): boolean {
 }
 
 /** One line in the world's grand chronicle (the Annals of the Age). */
-interface ChronicleEntry {
+export interface ChronicleEntry {
   tick: number;
   at: string; // wall-clock ISO
   tone: string; // crown | war | danger | growth | trade | clan | shadow | info
@@ -131,14 +132,13 @@ export interface World {
   players: Record<string, Player>;
   clans: Record<string, Clan>;
   orders: MarketOrder[];
-  battles: BattleReport[]; // newest first, capped
-  messages: ForumMessage[];
-  inbox: Record<string, InboxItem[]>; // per-player event feed, capped
+  /** Log entries filed by the writes that made them, not yet known to be in
+   *  the log table. Short-lived: see lib/server/logs.ts. The battles, spy
+   *  reports, notices, chronicle and letters themselves live in that table. */
+  outbox?: LogRow[];
   /** Hourly market-price samples per resource (~2 weeks kept). Optional for
    *  worlds seeded before charts existed. */
   priceHistory?: Record<"food" | "wood" | "stone" | "ore", PricePoint[]>;
-  /** The grand chronicle of the current age — significant world-wide events. */
-  chronicle?: ChronicleEntry[];
   /** Past ages, sealed for good at each era's close. Carried across resets. */
   chronicleArchive?: ArchivedAge[];
   /** The living War Records of the current age — superlatives of arms, tallied
@@ -166,8 +166,6 @@ const g = globalThis as unknown as {
   __woeWorldId?: string;
   __woeWorldVersions?: WeakMap<World, number>;
   __woeSb?: SupabaseClient;
-  /** Full battle reports awaiting their side-store write — see pushBattle. */
-  __woePendingBattles?: BattleReport[];
 };
 
 /**
@@ -245,6 +243,8 @@ function supabase(): SupabaseClient | null {
   return g.__woeSb;
 }
 
+bindLogStore(() => supabase());
+
 export function storeMode(): "supabase" | "file" {
   return supabase() ? "supabase" : "file";
 }
@@ -297,7 +297,7 @@ export async function deleteWorldRow(id: string): Promise<void> {
   const was = activeWorldId();
   if (sb) {
     const { data } = await sb.from("world_docs").select("doc").eq("id", id).maybeSingle();
-    const ids = ((data?.doc as World | undefined)?.battles ?? []).map((b) => b.id).filter((b) => SAFE_BATTLE_ID.test(b));
+    const ids = ((data?.doc as LegacyLogs | undefined)?.battles ?? []).map((b) => b.id).filter((b) => SAFE_BATTLE_ID.test(b));
     for (let i = 0; i < ids.length; i += 100) {
       await sb.from("world_docs").delete().in("id", ids.slice(i, i + 100).map(battleRowId));
     }
@@ -307,7 +307,7 @@ export async function deleteWorldRow(id: string): Promise<void> {
     g.__woeWorldId = id;
     try {
       const raw = fs.readFileSync(worldFile(), "utf8");
-      for (const b of (JSON.parse(raw) as World).battles ?? []) {
+      for (const b of (JSON.parse(raw) as LegacyLogs).battles ?? []) {
         if (SAFE_BATTLE_ID.test(b.id)) fs.rmSync(path.join(BATTLES_DIR, `${b.id}.json`), { force: true });
       }
     } catch {
@@ -316,6 +316,7 @@ export async function deleteWorldRow(id: string): Promise<void> {
     fs.rmSync(worldFile(), { force: true });
     g.__woeWorldId = was;
   }
+  await dropWorldLogs(id);
   if (was === id) invalidateWorldCache();
 }
 
@@ -346,7 +347,7 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
       .maybeSingle();
     if (error) throw new Error(`Supabase load failed: ${error.message}`);
     if (!data) return null; // no row yet — an untagged world will INSERT
-    const world = data.doc as World;
+    const world = adoptLegacyLogs(data.doc as World);
     versions.set(world, data.version as number);
     g.__woeWorld = world;
     g.__woeWorldLoadedAt = Date.now();
@@ -356,7 +357,7 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
   if (!opts.forceReload && g.__woeWorld) return g.__woeWorld;
   try {
     const raw = fs.readFileSync(worldFile(), "utf8");
-    g.__woeWorld = JSON.parse(raw) as World;
+    g.__woeWorld = adoptLegacyLogs(JSON.parse(raw) as World);
     return g.__woeWorld;
   } catch {
     return null;
@@ -387,7 +388,6 @@ export async function saveWorld(world: World): Promise<void> {
     );
   }
   if (world.meta.betweenAges) throw new Error("saveWorld(): no age is open — the stand-in world is never saved.");
-  await flushBattleDocs();
   const sb = supabase();
   if (sb) {
     const expected = worldVersion(world); // version THIS world was loaded at
@@ -422,6 +422,7 @@ export async function saveWorld(world: World): Promise<void> {
     versions.set(world, nextVersion);
     g.__woeWorld = world;
     g.__woeWorldLoadedAt = Date.now();
+    await afterSave(world);
     return;
   }
 
@@ -431,6 +432,25 @@ export async function saveWorld(world: World): Promise<void> {
   const tmp = file + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(world));
   fs.renameSync(tmp, file);
+  await afterSave(world);
+}
+
+/**
+ * After a write has landed: copy its log entries to the table, and sweep
+ * entries past their window. AFTER, never before — an attempt that loses the
+ * compare-and-swap is rolled again and must leave nothing behind.
+ */
+export async function afterSave(world: World): Promise<void> {
+  const id = activeWorldId();
+  await flushOutbox(world, id);
+  await pruneLogs(id, world.meta.tickNumber, {
+    covert: COVERT_LOG_DAYS * TURNS_PER_DAY,
+    battle: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
+    battle_full: BATTLE_REPORT_DAYS * TURNS_PER_DAY,
+    inbox: INBOX_DAYS * TURNS_PER_DAY,
+    message: MESSAGE_DAYS * TURNS_PER_DAY,
+  });
+  await pruneBattleDocs();
 }
 
 /**
@@ -456,41 +476,59 @@ const CHRONICLE_EVENTS: ReadonlySet<GameEvent["type"]> = new Set([
   "clanWar",
 ]);
 
+/** How long a notice is kept, in game days. The page shows the newest
+ *  INBOX_SHOWN of them. */
+export const INBOX_DAYS = 3;
+export const INBOX_SHOWN = 60;
+
 export function pushInbox(world: World, playerId: string, event: GameEvent): void {
   if (!CHRONICLE_EVENTS.has(event.type)) return; // see CHRONICLE_EVENTS
-  const list = world.inbox[playerId] ?? (world.inbox[playerId] = []);
-  list.unshift({ tick: world.meta.tickNumber, event, at: new Date().toISOString() });
-  if (list.length > 60) list.length = 60;
+  const item: InboxItem = { tick: world.meta.tickNumber, event, at: new Date().toISOString() };
+  fileLog(world, "inbox", null, [playerId], item);
+}
+
+/** A ruler's newest notices. */
+export function readInbox(world: World, playerId: string, limit = INBOX_SHOWN): Promise<InboxItem[]> {
+  return readLogs<InboxItem>(world, activeWorldId(), { kind: "inbox", key: playerId, limit });
 }
 
 /**
- * File a battle: a LIGHT entry in the world doc, the FULL report in a side
- * store of its own.
- *
- * The prose log, the step record and the two muster rolls (who marched, who
- * was left) are the heavy limbs of a report — kilobytes each — and three hundred of them used to ride inside the world
- * doc, which the whole game reads per page and rewrites per command. Nothing
- * but the report page itself ever opened them: the chronicle, the empire
- * ledger and the public API all read the metadata alone. So the doc keeps the
- * metadata and the detail goes to `battle:<id>` rows (or files, in dev),
- * written when the world is next saved — the same request that filed the
- * battle, so the link in the tiding never points at a report that is not
- * there yet.
- *
- * Battle docs are IMMUTABLE once written, which is why they may safely bypass
- * the single-writer discipline the world doc lives under.
+ * File a battle: a LIGHT entry for the lists, and the FULL report — the prose
+ * log, the step record and the two muster rolls, kilobytes each — that only
+ * the report page opens. Both go to the log table through the outbox, so the
+ * report is filed by the same write that fought the battle.
  */
 export function pushBattle(world: World, report: BattleReport): void {
-  (g.__woePendingBattles ??= []).push(report);
+  const keys = [report.attackerId, report.defenderId];
   // The light entry drops the heavy limbs — and `after`, which is for the two
-  // commanders only and must not ride in a doc the whole world reads.
-  world.battles.unshift({ ...report, log: [], forces: undefined, after: undefined, steps: undefined });
-  // Kept by age as well as by count: nothing past BATTLE_REPORT_DAYS rides in
-  // the world doc, and never more than 300 even in a busy war.
-  const oldest = world.meta.tickNumber - BATTLE_REPORT_DAYS * TURNS_PER_DAY;
-  const keep = world.battles.findIndex((b) => b.tick < oldest);
-  if (keep >= 0) world.battles.length = keep;
-  if (world.battles.length > 300) world.battles.length = 300;
+  // commanders only and must not ride in an entry the whole world reads.
+  fileLog(world, "battle", report.id, keys, { ...report, log: [], forces: undefined, after: undefined, steps: undefined });
+  fileLog(world, "battle_full", report.id, keys, report);
+}
+
+/** Light battle entries, newest first: one ruler's (`who`), or everyone's. */
+export function readBattles(world: World, opts: { who?: string; limit?: number } = {}): Promise<BattleReport[]> {
+  return readLogs<BattleReport>(world, activeWorldId(), {
+    kind: "battle",
+    key: opts.who,
+    sinceTick: world.meta.tickNumber - BATTLE_REPORT_DAYS * TURNS_PER_DAY,
+    limit: opts.limit ?? 300,
+  });
+}
+
+/** File a spy or scout report on the ruler it belongs to. */
+export function pushCovert(world: World, ownerId: string, rec: CovertRecord): void {
+  fileLog(world, "covert", rec.id, [ownerId], rec, rec.tick);
+}
+
+/** A ruler's reports still inside COVERT_LOG_DAYS, newest first. */
+export function readCovert(world: World, ownerId: string, limit = 200): Promise<CovertRecord[]> {
+  return readLogs<CovertRecord>(world, activeWorldId(), {
+    kind: "covert",
+    key: ownerId,
+    sinceTick: world.meta.tickNumber - COVERT_LOG_DAYS * TURNS_PER_DAY,
+    limit,
+  });
 }
 
 const BATTLES_DIR = path.join(DATA_DIR, "battles");
@@ -540,40 +578,6 @@ const battleRowId = (id: string) => `battle:${id}`;
  *  before it can reach a filename or a row id. */
 const SAFE_BATTLE_ID = /^[a-zA-Z0-9-]{1,64}$/;
 
-/** Write queued battle docs out — and sweep the expired ones while here.
- *
- *  Two callers, one per deployment mode, and BOTH are load-bearing:
- *    · saveWorld — the direct path, so the flush rides the same request that
- *      filed the battle.
- *    · the world service's /command handler — the service persists by file
- *      snapshot and never calls saveWorld, so without its own flush call every
- *      report filed in service mode would sit in the queue forever and every
- *      battle page would render an empty log.
- *
- *  A failure loses the DETAIL of a report, never the battle itself — the world
- *  doc carries the metadata regardless — so it logs and moves on. */
-export async function flushBattleDocs(): Promise<void> {
-  await pruneBattleDocs();
-  const queue = g.__woePendingBattles;
-  if (!queue?.length) return;
-  const batch = queue.splice(0);
-  const sb = supabase();
-  if (sb) {
-    const stamp = new Date().toISOString();
-    const rows = batch
-      .filter((r) => SAFE_BATTLE_ID.test(r.id))
-      .map((r) => ({ id: battleRowId(r.id), doc: r, version: 1, updated_at: stamp }));
-    const { error } = await sb.from("world_docs").upsert(rows, { onConflict: "id" });
-    if (error) console.error(`battle doc flush failed (${rows.length} reports): ${error.message}`);
-    return;
-  }
-  fs.mkdirSync(BATTLES_DIR, { recursive: true });
-  for (const r of batch) {
-    if (!SAFE_BATTLE_ID.test(r.id)) continue;
-    fs.writeFileSync(path.join(BATTLES_DIR, `${r.id}.json`), JSON.stringify(r));
-  }
-}
-
 /**
  * The full report, side store first, world doc second.
  *
@@ -590,7 +594,10 @@ export async function loadBattle(world: World, id: string): Promise<BattleReport
 }
 
 async function readBattle(world: World, id: string): Promise<BattleReport | undefined> {
-  const inDoc = world.battles.find((b) => b.id === id);
+  const [full] = await readLogs<BattleReport>(world, activeWorldId(), { kind: "battle_full", ids: [id], limit: 1 });
+  if (full) return full;
+  // Filed before the log table: a `battle:<id>` row, or the light entry.
+  const [inDoc] = await readLogs<BattleReport>(world, activeWorldId(), { kind: "battle", ids: [id], limit: 1 });
   if (!SAFE_BATTLE_ID.test(id)) return inDoc;
   const sb = supabase();
   if (sb) {
@@ -605,36 +612,80 @@ async function readBattle(world: World, id: string): Promise<BattleReport | unde
   }
 }
 
+/** How many chronicle entries a page shows, and the Annals seal. */
+export const CHRONICLE_SHOWN = 250;
+
 /** Record a significant world event in the age's grand chronicle (the Annals). */
 export function pushChronicle(world: World, tone: string, text: string, battleId?: string): void {
-  const list = world.chronicle ?? (world.chronicle = []);
-  list.unshift({ tick: world.meta.tickNumber, at: new Date().toISOString(), tone, text, ...(battleId ? { battleId } : {}) });
-  if (list.length > 250) list.length = 250;
+  const entry: ChronicleEntry = { tick: world.meta.tickNumber, at: new Date().toISOString(), tone, text, ...(battleId ? { battleId } : {}) };
+  fileLog(world, "chronicle", null, [], entry);
+}
+
+/** The age's chronicle, newest first. */
+export function readChronicle(world: World, limit = CHRONICLE_SHOWN): Promise<ChronicleEntry[]> {
+  return readLogs<ChronicleEntry>(world, activeWorldId(), { kind: "chronicle", limit });
+}
+
+/** How long letters and clan-hall messages are kept, in game days. */
+export const MESSAGE_DAYS = 5;
+
+/** Post to a channel: a clan hall or a letter. Kept MESSAGE_DAYS; the pages
+ *  show the newest of them (CHAT.CLAN_HISTORY in a hall). */
+export function pushMessage(world: World, msg: ForumMessage): void {
+  // A letter is found by its channel, its sender, and both of the two it is between.
+  const between = msg.channel.startsWith("dm:") ? msg.channel.slice(3).split(":").map((id) => `to:${id}`) : [];
+  fileLog(world, "message", msg.id, [msg.channel, `by:${msg.authorId}`, ...between], msg, msg.tick);
+}
+
+/** A channel's messages, OLDEST first (postal order), the newest `limit` of them. */
+export async function readChannel(world: World, channel: string, limit: number, sinceTick?: number): Promise<ForumMessage[]> {
+  const since = Math.max(sinceTick ?? -Infinity, world.meta.tickNumber - MESSAGE_DAYS * TURNS_PER_DAY);
+  const newest = await readLogs<ForumMessage>(world, activeWorldId(), { kind: "message", key: channel, sinceTick: since, limit });
+  return newest.reverse();
+}
+
+/** Every letter this ruler has sent or received, oldest first — the newest `limit`. */
+export async function readLetters(world: World, playerId: string, limit = 2000, sinceTick?: number): Promise<ForumMessage[]> {
+  const since = Math.max(sinceTick ?? -Infinity, world.meta.tickNumber - MESSAGE_DAYS * TURNS_PER_DAY);
+  const dms = await readLogs<ForumMessage>(world, activeWorldId(), { kind: "message", key: `to:${playerId}`, sinceTick: since, limit });
+  return dms.reverse();
+}
+
+// ── Worlds saved before the log table ───────────────────────────────────────
+
+/** The history a world row carried before the log table. */
+export interface LegacyLogs {
+  battles?: BattleReport[];
+  messages?: ForumMessage[];
+  inbox?: Record<string, InboxItem[]>;
+  chronicle?: ChronicleEntry[];
 }
 
 /**
- * Post to a channel and enforce retention. A clan hall remembers only its last
- * CHAT.CLAN_HISTORY words — older ones are dropped for good — and CHAT.TOTAL_HISTORY
- * is the backstop across every channel combined.
+ * A world saved before the log table: its history moves into the outbox,
+ * oldest first so the filing order holds, and goes to the table with the next
+ * write. Idempotent — a second call finds nothing left to move.
  */
-export function pushMessage(world: World, msg: ForumMessage): void {
-  world.messages.push(msg);
-
-  if (msg.channel.startsWith("clan:")) {
-    let excess = world.messages.filter((m) => m.channel === msg.channel).length - CHAT.CLAN_HISTORY;
-    for (let i = 0; i < world.messages.length && excess > 0; ) {
-      if (world.messages[i].channel === msg.channel) {
-        world.messages.splice(i, 1);
-        excess--;
-      } else {
-        i++;
-      }
-    }
+export function adoptLegacyLogs(world: World): World {
+  const old = world as World & LegacyLogs;
+  for (const m of old.messages ?? []) pushMessage(world, m);
+  for (const b of [...(old.battles ?? [])].reverse()) {
+    fileLog(world, "battle", b.id, [b.attackerId, b.defenderId], b, b.tick);
   }
-
-  if (world.messages.length > CHAT.TOTAL_HISTORY) {
-    world.messages.splice(0, world.messages.length - CHAT.TOTAL_HISTORY);
+  for (const [pid, items] of Object.entries(old.inbox ?? {})) {
+    for (const it of [...items].reverse()) fileLog(world, "inbox", null, [pid], it, it.tick);
   }
+  for (const c of [...(old.chronicle ?? [])].reverse()) fileLog(world, "chronicle", null, [], c, c.tick);
+  for (const p of Object.values(world.players ?? {})) {
+    const log = (p as Player & { covertLog?: CovertRecord[] }).covertLog;
+    for (const r of [...(log ?? [])].reverse()) pushCovert(world, p.id, r);
+    delete (p as Player & { covertLog?: CovertRecord[] }).covertLog;
+  }
+  delete old.messages;
+  delete old.battles;
+  delete old.inbox;
+  delete old.chronicle;
+  return world;
 }
 
 export function dmChannel(a: string, b: string): string {

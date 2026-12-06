@@ -101,7 +101,6 @@ import {
   resolveBombard,
   resolveClanBombard,
   restTroops,
-  recordCovert,
   describeCovert,
   covertRecords,
   runCovertOp,
@@ -139,7 +138,8 @@ import {
 import type { Race } from "../constants/races";
 import { covertOp } from "../constants/espionage";
 import { EXAM_REWARD } from "@/lib/constants";
-import { ageFrozen, dmChannel, pushBattle, pushChronicle, pushInbox, pushMessage, type World } from "./store";
+import { activeWorldId, ageFrozen, dmChannel, pushBattle, pushChronicle, pushCovert, pushInbox, pushMessage, type World } from "./store";
+import { preloadLogs, withPreloaded, type LogQuery } from "./logs";
 import { num, str, type CommandResult } from "./args";
 
 export type { CommandResult };
@@ -349,7 +349,29 @@ export async function runCommand(
   args: Record<string, unknown>,
 ): Promise<CommandResult> {
   if (worldServiceEnabled()) return forwardCommand(playerId, name, args);
-  return commitWithRetry<CommandResult>((world) => applyOneCommand(world, playerId, name, args));
+  const preloaded = await preloadLogs(activeWorldId(), logsForCommand(playerId, name, args));
+  return commitWithRetry<CommandResult>((world) => withPreloaded(preloaded, () => applyOneCommand(world, playerId, name, args)));
+}
+
+/**
+ * The log entries a command reads inside its synchronous step: a report to
+ * share, a message to pin, the letters already sent today to an AI ruler. The
+ * outbox holds whatever is newer.
+ */
+export function logsForCommand(playerId: string, name: string, args: Record<string, unknown>): LogQuery[] {
+  switch (name) {
+    case "clanShareReport":
+      return [{ kind: "covert", key: playerId, ids: [str(args.reportId)], limit: 1 }];
+    case "clanPin":
+      return [{ kind: "message", ids: [str(args.messageId)], limit: 1 }];
+    case "chat": {
+      // A letter to an AI ruler: the day's limit counts the letters already sent.
+      const channel = str(args.channel);
+      return channel.startsWith("dm:") ? [{ kind: "message", key: dmChannel(playerId, channel.slice(3)), limit: 50 }] : [];
+    }
+    default:
+      return [];
+  }
 }
 
 /**
@@ -745,8 +767,8 @@ function dispatch(
       const { sent: sentRecord, suffered: sufferedRecord } = covertRecords(
         r, { sent: reportId, suffered: sufferedId ?? "" }, tick, player, target,
       );
-      recordCovert(r.attacker, sentRecord, tick);
-      if (sufferedRecord) recordCovert(r.defender, sufferedRecord, tick);
+      pushCovert(world, player.id, sentRecord);
+      if (sufferedRecord) pushCovert(world, target.id, sufferedRecord);
       const told = describeCovert(sentRecord);
       const toldThem = sufferedRecord ? describeCovert(sufferedRecord) : undefined;
       put(r.attacker);

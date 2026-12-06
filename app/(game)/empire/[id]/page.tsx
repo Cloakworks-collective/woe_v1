@@ -17,6 +17,7 @@ import { clanStanding } from "@/lib/server/clanWorld";
 import { getGame } from "@/lib/server/session";
 import { REVENGE_WINDOW_TICKS } from "@/lib/server/world";
 import { fmt } from "@/lib/format";
+import { readBattles } from "@/lib/server/store";
 
 export const metadata = { title: "Empire" };
 
@@ -71,9 +72,7 @@ export default async function EmpireProfilePage({
   })();
   const blocked = me.blockedIds?.includes(p.id) ?? false;
 
-  const mine = world.battles
-    .filter((b) => b.attackerId === id || b.defenderId === id)
-    .map(publicBattle);
+  const mine = (await readBattles(world, { who: id })).map(publicBattle);
 
   return (
     <>

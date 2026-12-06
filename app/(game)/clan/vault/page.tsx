@@ -39,7 +39,7 @@ export default async function ClanVaultPage({
     <>
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#clans">How clans work &amp; win together</LearnLink>
-      <ClanTabs badges={clanBadges(world, clan, p, tick)} />
+      <ClanTabs badges={await clanBadges(world, clan, p, tick)} />
 
       <Panel
         title="Clan Storage — mutual aid, not a piggy bank"

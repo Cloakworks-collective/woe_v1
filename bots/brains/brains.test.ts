@@ -17,6 +17,7 @@ import { LETTER_CHARS, cannedLetters, vetLetters } from "./letters";
 import { Llm, LlmDown, jsonObject, utcDay } from "./llm";
 import { PLAN_CAP, PlaybookAgent } from "./playbookAgent";
 import { CLOSE, OPEN, guidePrompt, playbookPrompt, promptTokens } from "./prompt";
+import { messagesOf } from "../../lib/testing/logs";
 
 const KEY = "sk-or-test-not-a-real-key";
 const PRIMARY = "test/primary";
@@ -368,7 +369,7 @@ describe("letters", () => {
     w.game.as(ann, "chat", { channel: `dm:${bot.playerId}`, body: "Greetings, neighbour." });
 
     await runSession(w.deps, bot);
-    const sent = () => w.game.world.messages.filter((m) => m.authorId === bot.playerId);
+    const sent = () => messagesOf(w.game.world).filter((m) => m.authorId === bot.playerId);
     expect(sent().map((m) => m.body)).toEqual(["Well met. I will remember Ann."]);
     expect(sent()[0].channel.startsWith("dm:")).toBe(true);
 
@@ -408,9 +409,9 @@ describe("letters", () => {
     expect(w.brains.brainFor(bot)).toBeNull();
     const r = await runSession(w.deps, bot);
     expect(r.brain).toBe("rules");
-    const toBeggar = () => w.game.world.messages.filter((m) => m.authorId === bot.playerId && m.channel.includes(beggar));
+    const toBeggar = () => messagesOf(w.game.world).filter((m) => m.authorId === bot.playerId && m.channel.includes(beggar));
     expect(toBeggar()).toHaveLength(1);
-    expect(w.game.world.messages.filter((m) => m.authorId === bot.playerId && m.channel === "era")).toHaveLength(0);
+    expect(messagesOf(w.game.world).filter((m) => m.authorId === bot.playerId && m.channel === "era")).toHaveLength(0);
     w.advance(30);
     await runSession(w.deps, w.db.bot(bot.botId)!);
     expect(toBeggar()).toHaveLength(1);
@@ -463,7 +464,7 @@ describe("the guide agent", () => {
     expect(w.game.world.players[bot.playerId!].taxRate).toBe(0.35);
     expect(r.notes).toContain("setTax");
     expect(r.notes.join(" ")).not.toMatch(/grantCharter|chat|trainTroops/);
-    expect(w.game.world.messages.filter((m) => m.authorId === bot.playerId)).toHaveLength(0);
+    expect(messagesOf(w.game.world).filter((m) => m.authorId === bot.playerId)).toHaveLength(0);
     // It was shown the commands and not the playbook index, and never `chat`.
     expect(w.calls[0].system).toContain("THE COMMANDS");
     expect(w.calls[0].system).toContain("- setTax(rate: 0..1)");

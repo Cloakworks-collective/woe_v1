@@ -10,6 +10,7 @@ import type { World } from "./store";
 import { foundCast } from "../testing/players";
 import { TICKS_PER_HOUR, TURNS_PER_DAY, WAR } from "../constants";
 import { liveReparations, newClan, reparationsEndAt, turnYield, warWith, type WarEnd } from "../engine";
+import { inboxOf, battlesOf, chronicleOf } from "../testing/logs";
 
 const H = TICKS_PER_HOUR;
 const A = "ironpact";
@@ -40,14 +41,13 @@ function ready(): World {
     world.players[id].everJoinedClan = true;
   }
   world.clans[B] = ash;
-  world.inbox = {};
   return world;
 }
 
 const cmd = (world: World, who: string, name: string, args: Record<string, unknown> = {}) =>
   applyOneCommand(world, who, name, args).result;
-const inbox = (world: World, who: string) => (world.inbox[who] ?? []).map((i) => JSON.stringify(i.event)).join("\n");
-const news = (world: World) => (world.chronicle ?? []).map((c) => c.text).join("\n");
+const inbox = (world: World, who: string) => (inboxOf(world, who)).map((i) => JSON.stringify(i.event)).join("\n");
+const news = (world: World) => (chronicleOf(world)).map((c) => c.text).join("\n");
 
 function war(world: World): void {
   const r = cmd(world, A_LEAD, "clanDeclareWar", { clanId: B });
@@ -95,7 +95,7 @@ describe("the tally a battle writes", () => {
 
     const r = cmd(world, A_TWO, "attack", { targetId: B_TWO, mode: "raid" });
     expect(r.ok, r.message).toBe(true);
-    const battle = world.battles[world.battles.length - 1];
+    const battle = battlesOf(world)[battlesOf(world).length - 1];
     const killed = battle.defenderLosses.footmen + battle.defenderLosses.archers + battle.defenderLosses.cavalry;
     expect(killed).toBeGreaterThan(0);
 
@@ -118,7 +118,7 @@ describe("the tally a battle writes", () => {
     );
     victim.buildings.walls = 0;
     expect(cmd(world, A_TWO, "attack", { targetId: B_TWO, mode: "raid" }).ok).toBe(true);
-    const battle = world.battles[world.battles.length - 1];
+    const battle = battlesOf(world)[battlesOf(world).length - 1];
     expect(battle.attackerLosses.footmen + battle.attackerLosses.archers + battle.attackerLosses.cavalry).toBeGreaterThan(0);
     // Iron Pact lost men in its own attack. That is not Ash's score.
     expect(warWith(world.clans[B], A)!.regularKills).toBe(0);

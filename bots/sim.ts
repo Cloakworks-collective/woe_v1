@@ -54,9 +54,12 @@ import {
   vacantHousing,
   type AttackMode,
   type BattleReport,
+  type CovertRecord,
   type Player,
 } from "../lib/engine";
 import { seedWorld } from "../lib/server/world";
+import { activeWorldId } from "../lib/server/store";
+import { readLogsNow } from "../lib/server/logs";
 import { Actions } from "./actions";
 import { makeBrains, type Brains } from "./brains";
 import { brainConfig } from "./config";
@@ -744,7 +747,7 @@ class Meter {
       if (covertOp(op)?.arm === "spy") a.spy++;
       else a.scout++;
       a.covertTurns += Math.max(0, was.turns - p.spyTurnsAvailable);
-      const filed = (p.covertLog ?? []).find((r) => r.side !== "suffered");
+      const filed = readLogsNow<CovertRecord>(this.world, activeWorldId(), { kind: "covert", key: p.id, limit: 5 }).find((r) => r.side !== "suffered");
       if (filed && filed.opId === op && filed.tick === this.world.meta.tickNumber) a.spiesCaught += filed.intercepted;
     }
   }
@@ -754,7 +757,7 @@ class Meter {
   /** Read the battles filed since the last call. The world keeps its newest 300, newest first. */
   harvest(): void {
     const fresh: BattleReport[] = [];
-    for (const b of this.world.battles) {
+    for (const b of readLogsNow<BattleReport>(this.world, activeWorldId(), { kind: "battle", limit: 300 })) {
       if (this.seen.has(b.id)) break;
       fresh.push(b);
     }

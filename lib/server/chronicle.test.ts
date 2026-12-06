@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { eraReset, seedWorld } from "./world";
-import { pushInbox } from "./store";
+import { pushChronicle, pushInbox } from "./store";
 import { foundCast } from "../testing/players";
+import { inboxOf, chronicleOf } from "../testing/logs";
 
 describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
   it("records only attacks, spy ops, crown-clock tidings and what stands between clans — nothing else", () => {
     const w = seedWorld();
-    w.inbox = {};
     // Kept:
     pushInbox(w, "p", { type: "attacked", byId: "x", byName: "X", mode: "raid", battleId: "b" });
     pushInbox(w, "p", { type: "battleResult", battleId: "b", victor: "attacker", mode: "siege" });
@@ -22,7 +22,7 @@ describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
     pushInbox(w, "p", { type: "dailyRecruitment", arrived: 10, turnedAway: 0 });
     pushInbox(w, "p", { type: "clanEvent", detail: "someone joined" });
 
-    const kinds = (w.inbox["p"] ?? []).map((i) => i.event.type).sort();
+    const kinds = (inboxOf(w, "p")).map((i) => i.event.type).sort();
     expect(kinds).toEqual(
       ["attacked", "battleResult", "clanWar", "crownClock", "sabotaged", "spiesCaught", "spyReport"].sort(),
     );
@@ -32,20 +32,15 @@ describe("the Chronicle (per-player inbox) is a focused war/crown log", () => {
 describe("the grand chronicle (Annals)", () => {
   it("seeds an opening entry for the new age", () => {
     const w = seedWorld();
-    expect(w.chronicle?.length).toBeGreaterThan(0);
-    expect(w.chronicle?.[0].text).toMatch(/new age dawns/i);
+    expect(chronicleOf(w)?.length).toBeGreaterThan(0);
+    expect(chronicleOf(w)?.[0].text).toMatch(/new age dawns/i);
   });
 
   it("seals the age into the archive on eraReset and opens a fresh one", () => {
     const w = foundCast(seedWorld());
     w.meta.winner = { kind: "overlord", id: "x", name: "Karak Dûn", atTick: w.meta.tickNumber };
-    (w.chronicle ??= []).unshift({
-      tick: w.meta.tickNumber,
-      at: new Date().toISOString(),
-      tone: "war",
-      text: "A test deed of the age.",
-    });
-    const entryCount = w.chronicle.length;
+    pushChronicle(w, "war", "A test deed of the age.");
+    const entryCount = chronicleOf(w).length;
 
     const fresh = eraReset(w);
 
@@ -61,7 +56,7 @@ describe("the grand chronicle (Annals)", () => {
     // The next era is named for the winner and starts its own annals.
     expect(fresh.meta.eraNumber).toBe(w.meta.eraNumber + 1);
     expect(fresh.meta.eraName).toBe("The Era of Karak Dûn");
-    expect(fresh.chronicle?.some((e) => /Era of Karak Dûn begins/i.test(e.text))).toBe(true);
+    expect(chronicleOf(fresh).some((e) => /Era of Karak Dûn begins/i.test(e.text))).toBe(true);
   });
 
   it("carries prior archives across successive resets", () => {

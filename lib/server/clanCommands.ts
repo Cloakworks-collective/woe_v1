@@ -53,10 +53,12 @@ import {
   withdrawJoinRequest,
   worksLevel,
   type Clan,
+  type CovertRecord,
   type ClanResource,
   type Player,
 } from "../engine";
 import { agentClanGate, markBotClan } from "./agentRules";
+import { readLogsNow } from "./logs";
 import {
   ACTION_TURNS,
   ALLIANCE,
@@ -71,7 +73,7 @@ import {
 } from "../constants";
 import { fmt, num, str, type CommandResult } from "./args";
 import { breakTheTruce, dissolveIfEmpty, leaveNow, reparationHoursLeft, revengesOwed, tellClans } from "./clanWorld";
-import { pushChronicle, pushInbox, type World } from "./store";
+import { activeWorldId, pushChronicle, pushInbox, type ForumMessage, type World } from "./store";
 
 /** Returned for a command that is not a clan's to answer. */
 export const NOT_A_CLAN_COMMAND = Symbol("not a clan command");
@@ -461,7 +463,8 @@ export function clanCommand(
     // ── Shared reports ────────────────────────────────────────────────
     case "clanShareReport": {
       const withAllies = str(args.with) === "allies";
-      save(shareReport(own(), player, str(args.reportId), withAllies, tick));
+      const [found] = readLogsNow<CovertRecord>(world, activeWorldId(), { kind: "covert", key: player.id, ids: [str(args.reportId)], limit: 1 });
+      save(shareReport(own(), player, found, withAllies, tick));
       return { ok: true, message: withAllies ? "Shared with your clan and its allies." : "Shared with your clan." };
     }
     case "clanUnshareReport":
@@ -471,7 +474,7 @@ export function clanCommand(
     // ── Pinned notices ────────────────────────────────────────────────
     case "clanPin": {
       const clan = own();
-      const msg = world.messages.find((m) => m.id === str(args.messageId) && m.channel === `clan:${clan.id}`);
+      const [msg] = readLogsNow<ForumMessage>(world, activeWorldId(), { kind: "message", key: `clan:${clan.id}`, ids: [str(args.messageId)], limit: 1 });
       if (!msg) throw new EngineError("pin", "That message is no longer in the hall");
       save(pinMessage(clan, player.id, { id: msg.id, authorName: msg.authorName, body: msg.body, tick: msg.tick }));
       return { ok: true, message: "Pinned above the hall." };

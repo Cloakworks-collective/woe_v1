@@ -619,6 +619,43 @@ it, timing-safe check). Crown decrees bypass the game pipeline:
 
 ---
 
+## Logs and the outbox
+
+**The world row holds game state only** — what some rule reads. History is
+kept in `world_logs` (migration 0008, `lib/server/logs.ts`), one row per
+entry: spy and scout reports (`covert`), battles (`battle`, the light entry the
+lists read, and `battle_full`, the report page's), notices (`inbox`), the
+chronicle, and letters and clan chat (`message`). No rule reads any of them.
+Pages, the API and the bot briefing read them with `read*` helpers in
+`store.ts`.
+
+**The outbox.** A command files its entries into `world.outbox`, inside the
+same compare-and-swap write as the state change they describe. A losing
+attempt is rolled again and its entries vanish with its draft; a winning
+attempt's entries are saved with its state. After the write lands they are
+copied to the table (upsert by id, so a second copy is harmless), and the next
+write drops what this process has copied. Entries nobody vouches for are copied
+by the next writer once they are a minute old or the outbox passes 200, so a
+process that dies after its write loses nothing. Readers merge table and
+outbox, so a ruler sees their own report at once.
+
+**Reads inside a command.** The few reads a command's synchronous step needs
+(the report it shares, the message it pins, the letters already sent today to
+an AI ruler) are fetched before the step (`logsForCommand`) and seen through
+`withPreloaded`. A failed log read costs a page its history, never the page.
+
+**What stays in the world**, though it looks like history: `recentAttackers`
+and `revengeUsed` (the revenge rule), `chatStamps` (the chat limit),
+`agentReplies` (a retried bot command must not act twice, so the reply is saved
+with the change it guards), `eraRecords` (the age's running records).
+
+**Retention.** Reports and battles keep `COVERT_LOG_DAYS` and
+`BATTLE_REPORT_DAYS`, notices `INBOX_DAYS`, letters and clan chat
+`MESSAGE_DAYS` (5); the chronicle is kept for the age and deleted with it. Pruned at most hourly after a write.
+
+**Measured** (40 AI rulers, day 10 of the sandbox): the world was 3.7 MB with
+the logs inside it and is 0.45 MB without them.
+
 ## Engineering Decisions
 
 **Stack: Next.js on Vercel + Supabase. Everything deploys with `git push`.**

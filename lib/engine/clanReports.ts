@@ -25,12 +25,14 @@ export function shareable(record: CovertRecord): boolean {
 export function shareReport(
   clanIn: Clan,
   player: Player,
-  reportId: string,
+  /** The report, from the ruler's own desk (the server reads it from the log table). */
+  found: CovertRecord | undefined,
   withAllies: boolean,
   tick: number,
 ): Clan {
   if (player.clanId !== clanIn.id) throw new EngineError("clan", "Not a member");
-  const record = (player.covertLog ?? []).find((r) => r.id === reportId && r.tick >= oldestKept(tick));
+  const record = found && found.tick >= oldestKept(tick) ? found : undefined;
+  const reportId = record?.id;
   if (!record) throw new EngineError("report", "No such report on your desk");
   if (!shareable(record)) throw new EngineError("report", "Only a report of your own mission can be shared");
   const clan = structuredClone(clanIn);
