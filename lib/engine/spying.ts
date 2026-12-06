@@ -45,7 +45,9 @@ import {
   bankedRes,
   level,
   researchLevel,
+  type CovertData,
   type CovertFact,
+  type CovertRecord,
   type CovertSeal,
   type Player,
   type Resource,
@@ -264,8 +266,16 @@ function compact(x: number): string {
   return `${Math.round(x / 100_000) / 10}M`;
 }
 
-/** What a mission did, in the shape both reports are built from. */
+/** What a mission did, as figures. `spyWorkText` words them. */
 interface Work {
+  data: CovertData;
+  resourcesDestroyed?: number;
+  resourcesStolen?: number;
+  gearDestroyed?: number;
+}
+
+/** The words of a mission's work, the same for both reports. */
+interface WorkText {
   /** The result at a glance, for the report's seal: a figure and what it counts. */
   seal: CovertSeal;
   /** One clause for the tidings: "120,000 goods burned". Empty when nothing was done. */
@@ -273,12 +283,8 @@ interface Work {
   /** The lines of the report, the same for both sides. */
   lines: CovertFact[];
   /** What the spies saw still standing as they left: the sender's alone, and
-   *  only when the mission did some damage. A party that achieved nothing
-   *  learned nothing. */
+   *  only when the mission did some damage. */
   left?: CovertFact[];
-  resourcesDestroyed?: number;
-  resourcesStolen?: number;
-  gearDestroyed?: number;
 }
 
 /** Split `amount` across the entries of `stock` in proportion to what each holds. */
@@ -326,13 +332,14 @@ function sabotage<T extends string>(
   park: Record<T, number>,
   integrity: Record<T, number>,
   health: (t: T) => number,
-  name: (t: T) => string,
   damage: number,
 ): Work {
   const order = (Object.keys(park) as T[])
     .filter((t) => park[t] > 0 && health(t) > 0)
     .sort((a, b) => health(a) - health(b));
-  const lines: CovertFact[] = [];
+  /** Per kind struck: how many wrecked, and the survivors' soundness (%) when they wore. */
+  const hit: Record<string, number> = {};
+  const rest: Record<string, number> = {};
   let left = damage;
   let wrecked = 0;
   for (const t of order) {
@@ -344,25 +351,16 @@ function sabotage<T extends string>(
     left -= r.used;
     wrecked += r.wrecked;
     if (r.wrecked > 0 || r.integrity < before) {
-      lines.push({
-        label: name(t),
-        value: r.wrecked > 0 ? `${fmt(r.wrecked)} wrecked` : "damaged",
-        note: park[t] > 0 && r.integrity < before ? `the rest left ${Math.round(r.integrity * 100)}% sound` : undefined,
-      });
+      hit[t] = r.wrecked;
+      if (park[t] > 0 && r.integrity < before) rest[t] = Math.round(r.integrity * 100);
     }
   }
-  const standing = (Object.keys(park) as T[]).filter((t) => park[t] > 0);
-  return {
-    seal: { big: compact(wrecked), small: wrecked === 1 ? "engine wrecked" : "engines wrecked" },
-    did: wrecked > 0 ? `${fmt(wrecked)} ${wrecked === 1 ? "engine" : "engines"} wrecked` : lines.length ? "engines damaged" : "",
-    lines: lines.length ? lines : [{ label: "Engines", value: "none to break" }],
-    left: lines.length
-      ? standing.length
-        ? standing.map((t) => ({ label: name(t), value: fmt(park[t]), note: `${Math.round((integrity[t] ?? 1) * 100)}% sound` }))
-        : [{ label: "Engines", value: "none left" }]
-      : undefined,
-    gearDestroyed: wrecked,
-  };
+  const standing: Record<string, number> = {};
+  const sound: Record<string, number> = {};
+  for (const t of Object.keys(park) as T[]) {
+    if (park[t] > 0) { standing[t] = park[t]; sound[t] = Math.round((integrity[t] ?? 1) * 100); }
+  }
+  return { data: { wrecked, hit, rest, standing, sound }, gearDestroyed: wrecked };
 }
 
 const hoursShort = (hours: number) => (hours >= 1 ? `${Math.round(hours)}h` : `${Math.max(1, Math.round(hours * 60))}m`);
@@ -386,32 +384,20 @@ function work(op: CovertOpId, attacker: Player, target: Player, amount: number, 
       const steal = op === "steal_resources";
       const { loose, banked } = takeGoods(target, Math.floor(amount));
       let total = 0;
-      const lines: CovertFact[] = [];
+      const got: Record<string, number> = {};
+      const fromStore: Record<string, number> = {};
       for (const r of RESOURCES) {
-        const got = loose[r] + banked[r];
-        total += got;
-        if (steal) attacker.resources[r] += got;
-        if (got > 0) {
-          lines.push({
-            label: title(r),
-            value: fmt(got),
-            note: banked[r] > 0 ? `${fmt(banked[r])} of it from the storehouse` : "from outside the storehouse",
-          });
-        }
+        got[r] = loose[r] + banked[r];
+        fromStore[r] = banked[r];
+        total += got[r];
+        if (steal) attacker.resources[r] += got[r];
       }
-      return {
-        seal: { big: compact(total), small: steal ? "goods taken" : "goods burned" },
-        did: total > 0 ? `${fmt(total)} goods ${steal ? "carried off" : "burned"}` : "",
-        lines: lines.length ? lines : [{ label: "Goods", value: steal ? "nothing to carry" : "nothing to burn" }],
-        left: total > 0
-          ? RESOURCES.map((r) => ({
-              label: title(r),
-              value: fmt(unstored(target, r)),
-              note: `and ${fmt(bankedRes(target)[r])} in the storehouse`,
-            }))
-          : undefined,
-        ...(steal ? { resourcesStolen: total } : { resourcesDestroyed: total }),
-      };
+      const data: CovertData = { got, fromStore };
+      if (total > 0) {
+        data.out = Object.fromEntries(RESOURCES.map((r) => [r, unstored(target, r)]));
+        data.stored = { ...bankedRes(target) };
+      }
+      return { data, ...(steal ? { resourcesStolen: total } : { resourcesDestroyed: total }) };
     }
 
     case "steal_gold": {
@@ -421,20 +407,9 @@ function work(op: CovertOpId, attacker: Player, target: Player, amount: number, 
       const banked = Math.min(Math.floor((capacity - loose) / SPYING.BANKED_SPIES), Math.floor(target.bankedGold));
       plunderGold(target, banked);
       attacker.gold += loose + banked;
-      return {
-        seal: { big: compact(loose + banked), small: "gold taken" },
-        did: loose + banked > 0 ? `${fmt(loose + banked)} gold carried off` : "",
-        lines: loose + banked > 0
-          ? [
-              { label: "Gold", value: fmt(loose + banked) },
-              { label: "From outside the vault", value: fmt(loose) },
-              { label: "From the vault", value: fmt(banked) },
-            ]
-          : [{ label: "Gold", value: "nothing to carry" }],
-        left: loose + banked > 0
-          ? [{ label: "Gold", value: fmt(unbankedGold(target)), note: `and ${fmt(target.bankedGold)} in the vault` }]
-          : undefined,
-      };
+      const data: CovertData = { loose, banked };
+      if (loose + banked > 0) { data.out = unbankedGold(target); data.vault = target.bankedGold; }
+      return { data };
     }
 
     case "sabotage_walls": {
@@ -442,54 +417,25 @@ function work(op: CovertOpId, attacker: Player, target: Player, amount: number, 
       const room = Math.max(0, target.wallIntegrity - SPYING.WALL_FLOOR) * health;
       const done = Math.min(amount * war, room);
       if (health > 0) target.wallIntegrity -= done / health;
-      return {
-        seal: { big: compact(done), small: "wall health" },
-        did: done > 0 ? `${fmt(done)} health cut from the wall` : "",
-        lines: done > 0
-          ? [
-              { label: "Wall health removed", value: fmt(done) },
-              { label: "The wall now stands at", value: `${Math.round(target.wallIntegrity * 100)}%`, note: `spies can take it no lower than ${Math.round(SPYING.WALL_FLOOR * 100)}%` },
-            ]
-          : [{ label: "The wall", value: health > 0 ? "already as low as spies can bring it" : "there is none" }],
-        left: done > 0
-          ? [{ label: "Wall health", value: fmt(target.wallIntegrity * health), note: `of ${fmt(health)} when whole` }]
-          : undefined,
-      };
+      return { data: { done, health, integrity: target.wallIntegrity } };
     }
 
     case "sabotage_siege":
-      return sabotage(
-        target.army.siegeGear, target.army.siegeGearIntegrity,
-        (t: SiegeGearType) => SIEGE_GEAR[t].health, title, amount * war,
-      );
+      return sabotage(target.army.siegeGear, target.army.siegeGearIntegrity, (t: SiegeGearType) => SIEGE_GEAR[t].health, amount * war);
 
     case "sabotage_battlements":
-      return sabotage(
-        target.army.siegeCounters, target.army.siegeCounterIntegrity,
-        (t: CounterType) => SIEGE_COUNTERS[t].health, (t) => SIEGE_COUNTERS[t].name, amount * war,
-      );
+      return sabotage(target.army.siegeCounters, target.army.siegeCounterIntegrity, (t: CounterType) => SIEGE_COUNTERS[t].health, amount * war);
 
     case "incite_unrest": {
       const r = linger(target.unrestUntilTick, tick, amount);
       target.unrestUntilTick = r.until;
-      return {
-        seal: { big: hoursShort(r.hours), small: "of unrest" },
-        did: `${hoursText(r.hours)} of unrest`,
-        lines: [
-          { label: "Unrest", value: hoursText(r.hours), note: `at most ${SPYING.LINGER_HOURS_MAX} hours can be outstanding` },
-          { label: "While it lasts", value: `taxes and production down ${Math.round(UNREST.TAX_PENALTY * 100)}%`, note: "and no settlers come" },
-        ],
-      };
+      return { data: { hours: r.hours } };
     }
 
     case "sow_doubt": {
       const r = linger(target.researchDoubtUntilTick, tick, amount);
       target.researchDoubtUntilTick = r.until;
-      return {
-        seal: { big: hoursShort(r.hours), small: "of doubt" },
-        did: `${hoursText(r.hours)} of doubt in the Collegium`,
-        lines: [{ label: "Research slowed", value: hoursText(r.hours), note: `at most ${SPYING.LINGER_HOURS_MAX} hours can be outstanding` }],
-      };
+      return { data: { hours: r.hours } };
     }
 
     case "assassinate_scouts": {
@@ -499,18 +445,8 @@ function work(op: CovertOpId, attacker: Player, target: Player, amount: number, 
       const own = Math.min(a.scouts, kills);
       a.scouts -= own;
       a.mercenaries.scouts -= kills - own;
-      const left = settleMercenaries(target);
-      return {
-        seal: { big: compact(kills), small: kills === 1 ? "scout killed" : "scouts killed" },
-        did: kills > 0 ? `${fmt(kills)} scouts killed` : "",
-        lines: kills > 0
-          ? [
-              { label: "Scouts killed", value: fmt(kills), note: `no more than ${Math.round(SPYING.ASSASSINATE_MAX * 100)}% of them in one night` },
-              ...(left > 0 ? [{ label: "Hired scouts who rode off", value: fmt(left), note: "with nobody left to serve under" }] : []),
-            ]
-          : [{ label: "Scouts", value: all > 0 ? "too few of us to reach one" : "they keep none" }],
-        left: kills > 0 ? [{ label: "Scouts", value: fmt(a.scouts + a.mercenaries.scouts) }] : undefined,
-      };
+      const rodeOff = settleMercenaries(target);
+      return { data: { kills, all, rodeOff, remaining: a.scouts + a.mercenaries.scouts } };
     }
 
     case "steal_research": {
@@ -519,17 +455,138 @@ function work(op: CovertOpId, attacker: Player, target: Player, amount: number, 
         const gap = researchLevel(target, f.id) - researchLevel(attacker, f.id);
         if (gap > 0 && (!best || gap > best.gap)) best = { field: f.id, gap };
       }
-      const nothing = { big: "0", small: "levels copied" };
-      if (!best) return { seal: nothing, did: "", lines: [{ label: "Their learning", value: "nothing you do not already know" }] };
-      if (rng() >= amount) return { seal: nothing, did: "", lines: [{ label: "Their learning", value: "not copied", note: "too few hands for the time they had" }] };
+      if (!best) return { data: { copied: "known" } };
+      if (rng() >= amount) return { data: { copied: "failed" } };
       const to = Math.min(MAX_FIELD_LEVEL, researchLevel(attacker, best.field) + 1);
       attacker.research.levels[best.field] = to;
       attacker.stolenResearchLevels = (attacker.stolenResearchLevels ?? 0) + 1;
-      const name = RESEARCH_FIELDS.find((f) => f.id === best!.field)?.name ?? best.field;
+      return { data: { copied: best.field, to } };
+    }
+  }
+  return { data: {} };
+}
+
+/** A mission's work, worded from its figures. */
+function spyWorkText(op: string, d: CovertData): WorkText {
+  const n = (k: string) => (d[k] as number) ?? 0;
+  const map = (k: string) => (d[k] as Record<string, number>) ?? {};
+  switch (op) {
+    case "torch_stores":
+    case "steal_resources": {
+      const steal = op === "steal_resources";
+      const lines: CovertFact[] = [];
+      let total = 0;
+      for (const r of RESOURCES) {
+        const got = map("got")[r] ?? 0;
+        const banked = map("fromStore")[r] ?? 0;
+        total += got;
+        if (got > 0) lines.push({ label: title(r), value: fmt(got), note: banked > 0 ? `${fmt(banked)} of it from the storehouse` : "from outside the storehouse" });
+      }
       return {
-        seal: { big: `Lv ${to}`, small: name },
-        did: `${name} copied to level ${to}`,
-        lines: [{ label: name, value: `Level ${to}`, note: "copied; they keep theirs" }],
+        seal: { big: compact(total), small: steal ? "goods taken" : "goods burned" },
+        did: total > 0 ? `${fmt(total)} goods ${steal ? "carried off" : "burned"}` : "",
+        lines: lines.length ? lines : [{ label: "Goods", value: steal ? "nothing to carry" : "nothing to burn" }],
+        left: d.out
+          ? RESOURCES.map((r) => ({ label: title(r), value: fmt(map("out")[r] ?? 0), note: `and ${fmt(map("stored")[r] ?? 0)} in the storehouse` }))
+          : undefined,
+      };
+    }
+
+    case "steal_gold": {
+      const loose = n("loose"), banked = n("banked"), all = loose + banked;
+      return {
+        seal: { big: compact(all), small: "gold taken" },
+        did: all > 0 ? `${fmt(all)} gold carried off` : "",
+        lines: all > 0
+          ? [
+              { label: "Gold", value: fmt(all) },
+              { label: "From outside the vault", value: fmt(loose) },
+              { label: "From the vault", value: fmt(banked) },
+            ]
+          : [{ label: "Gold", value: "nothing to carry" }],
+        left: all > 0 ? [{ label: "Gold", value: fmt(n("out")), note: `and ${fmt(n("vault"))} in the vault` }] : undefined,
+      };
+    }
+
+    case "sabotage_walls": {
+      const done = n("done"), health = n("health"), integrity = n("integrity");
+      return {
+        seal: { big: compact(done), small: "wall health" },
+        did: done > 0 ? `${fmt(done)} health cut from the wall` : "",
+        lines: done > 0
+          ? [
+              { label: "Wall health removed", value: fmt(done) },
+              { label: "The wall now stands at", value: `${Math.round(integrity * 100)}%`, note: `spies can take it no lower than ${Math.round(SPYING.WALL_FLOOR * 100)}%` },
+            ]
+          : [{ label: "The wall", value: health > 0 ? "already as low as spies can bring it" : "there is none" }],
+        left: done > 0 ? [{ label: "Wall health", value: fmt(integrity * health), note: `of ${fmt(health)} when whole` }] : undefined,
+      };
+    }
+
+    case "sabotage_siege":
+    case "sabotage_battlements": {
+      const name = op === "sabotage_siege" ? title : (t: string) => SIEGE_COUNTERS[t as CounterType]?.name ?? title(t);
+      const wrecked = n("wrecked");
+      const hit = Object.entries(map("hit"));
+      const lines: CovertFact[] = hit.map(([t, w]) => ({
+        label: name(t),
+        value: w > 0 ? `${fmt(w)} wrecked` : "damaged",
+        note: t in map("rest") ? `the rest left ${map("rest")[t]}% sound` : undefined,
+      }));
+      const standing = Object.entries(map("standing"));
+      return {
+        seal: { big: compact(wrecked), small: wrecked === 1 ? "engine wrecked" : "engines wrecked" },
+        did: wrecked > 0 ? `${fmt(wrecked)} ${wrecked === 1 ? "engine" : "engines"} wrecked` : lines.length ? "engines damaged" : "",
+        lines: lines.length ? lines : [{ label: "Engines", value: "none to break" }],
+        left: lines.length
+          ? standing.length
+            ? standing.map(([t, c]) => ({ label: name(t), value: fmt(c), note: `${map("sound")[t] ?? 100}% sound` }))
+            : [{ label: "Engines", value: "none left" }]
+          : undefined,
+      };
+    }
+
+    case "incite_unrest":
+      return {
+        seal: { big: hoursShort(n("hours")), small: "of unrest" },
+        did: `${hoursText(n("hours"))} of unrest`,
+        lines: [
+          { label: "Unrest", value: hoursText(n("hours")), note: `at most ${SPYING.LINGER_HOURS_MAX} hours can be outstanding` },
+          { label: "While it lasts", value: `taxes and production down ${Math.round(UNREST.TAX_PENALTY * 100)}%`, note: "and no settlers come" },
+        ],
+      };
+
+    case "sow_doubt":
+      return {
+        seal: { big: hoursShort(n("hours")), small: "of doubt" },
+        did: `${hoursText(n("hours"))} of doubt in the Collegium`,
+        lines: [{ label: "Research slowed", value: hoursText(n("hours")), note: `at most ${SPYING.LINGER_HOURS_MAX} hours can be outstanding` }],
+      };
+
+    case "assassinate_scouts": {
+      const kills = n("kills"), rodeOff = n("rodeOff");
+      return {
+        seal: { big: compact(kills), small: kills === 1 ? "scout killed" : "scouts killed" },
+        did: kills > 0 ? `${fmt(kills)} scouts killed` : "",
+        lines: kills > 0
+          ? [
+              { label: "Scouts killed", value: fmt(kills), note: `no more than ${Math.round(SPYING.ASSASSINATE_MAX * 100)}% of them in one night` },
+              ...(rodeOff > 0 ? [{ label: "Hired scouts who rode off", value: fmt(rodeOff), note: "with nobody left to serve under" }] : []),
+            ]
+          : [{ label: "Scouts", value: n("all") > 0 ? "too few of us to reach one" : "they keep none" }],
+        left: kills > 0 ? [{ label: "Scouts", value: fmt(n("remaining")) }] : undefined,
+      };
+    }
+
+    case "steal_research": {
+      const nothing = { big: "0", small: "levels copied" };
+      if (d.copied === "known") return { seal: nothing, did: "", lines: [{ label: "Their learning", value: "nothing you do not already know" }] };
+      if (d.copied === "failed" || !d.copied) return { seal: nothing, did: "", lines: [{ label: "Their learning", value: "not copied", note: "too few hands for the time they had" }] };
+      const name = RESEARCH_FIELDS.find((f) => f.id === d.copied)?.name ?? String(d.copied);
+      return {
+        seal: { big: `Lv ${n("to")}`, small: name },
+        did: `${name} copied to level ${n("to")}`,
+        lines: [{ label: name, value: `Level ${n("to")}`, note: "copied; they keep theirs" }],
       };
     }
   }
@@ -545,27 +602,24 @@ export function mayStealResearch(p: Player): boolean {
 
 // ─── The mission ────────────────────────────────────────────────────────────
 
-/** One side's report: the telling, one line for the tidings, and the lines. */
-export interface SpyReport {
-  story: string;
-  detail: string;
-  facts: CovertFact[];
-  /** The result at a glance: what was done, as a figure and its unit. */
-  seal?: CovertSeal;
-}
-
 export interface SpyOutcome {
   outcome: "done" | "refused";
   turnsSpent: number;
-  /** The sender's report. */
-  sent: SpyReport;
-  /** The target's report. Absent on a refusal: nobody crossed the wall. */
-  suffered?: SpyReport;
+  /** Which of the three tellings, the sender's and (when the wall was
+   *  crossed) the target's. */
+  tale: number;
+  sufferedTale?: number;
+  /** A refusal: the turns offered, the least they would go for, and why. */
+  asked?: number;
+  min?: number;
+  why?: "turns" | "danger";
   /** The party's strength against the watch, 1 = full. */
   strength?: number;
   caught: { hired: number; own: number };
   /** A caught spy names the sender. */
   named: boolean;
+  /** The work and the watch, as figures; both reports are worded from them. */
+  data?: CovertData;
   resourcesDestroyed?: number;
   resourcesStolen?: number;
   gearDestroyed?: number;
@@ -594,20 +648,14 @@ export function spyMission(
     );
   }
   const held = attacker.spyTurnsAvailable;
-  const pick = (three: Three) => three[Math.floor(rng() * three.length)];
-  const names = { target: target.name, spies: sent };
+  const roll = (three: readonly unknown[]) => Math.floor(rng() * three.length);
   const nobody = { hired: 0, own: 0 };
 
   const minimum = spyMinimumTurns(op, sent);
   if (turns < minimum) {
-    const lost = wasted(turns, held);
     return {
-      outcome: "refused", turnsSpent: lost, caught: nobody, named: false,
-      sent: {
-        story: fill(pick(REFUSED_TURNS), { ...names, min: minimum, lost }),
-        detail: `${op.name}: the spies refused to go for ${turns} turns. ${lost} turns wasted.`,
-        facts: [],
-      },
+      outcome: "refused", turnsSpent: wasted(turns, held), caught: nobody, named: false,
+      tale: roll(REFUSED_TURNS), asked: turns, min: minimum, why: "turns",
     };
   }
 
@@ -621,14 +669,9 @@ export function spyMission(
 
   const share = shareCaught(op, attacker, target, strength, patience.deaths, atWar);
   if (share > SPYING.DEATHS.REFUSE_ABOVE) {
-    const lost = wasted(given, held);
     return {
-      outcome: "refused", turnsSpent: lost, caught: nobody, named: false, strength,
-      sent: {
-        story: fill(pick(REFUSED_DANGER), { ...names, lost }),
-        detail: `${op.name}: the spies refused; ${target.name} is too well watched for so few. ${lost} turns wasted.`,
-        facts: [],
-      },
+      outcome: "refused", turnsSpent: wasted(given, held), caught: nobody, named: false, strength,
+      tale: roll(REFUSED_DANGER), why: "danger",
     };
   }
 
@@ -653,23 +696,9 @@ export function spyMission(
   const done = work(op.id, attacker, target, amount, atWar ? SPYING.WAR_DAMAGE : 1, tick, rng);
   settleMercenaries(attacker);
 
-  const lostText = dead > 0 ? `${fmt(dead)} ${dead === 1 ? "spy" : "spies"} caught; they know it was you.` : "Nobody was caught.";
-  // The reports carry the work and the cost. Who was named, how many were
-  // caught and the party's strength are on the record itself, not repeated here.
-  const sentFacts: CovertFact[] = [
-    ...done.lines.map((l) => ({ ...l, group: "What was done" })),
-    ...(done.left ?? []).map((l) => ({ ...l, group: "What is left" })),
-    { group: "Spies caught", label: "Hired", value: fmt(caught.hired) },
-    { group: "Spies caught", label: "Your own", value: fmt(caught.own) },
-  ];
-  const sufferedFacts: CovertFact[] = [
-    ...done.lines.map((l) => ({ ...l, group: "What was lost" })),
-    { group: "Your watch", label: "Scouts on duty", value: fmt(watching) },
-    {
-      group: "Your watch", label: "Scouts' order", value: SCOUT_ORDERS[order].name,
-      note: order === "balanced" ? undefined : order === "hunt" ? "hunting catches more spies on every mission" : guards(order, op.id) ? "this is what they were watching for" : "they were watching for something else",
-    },
-  ];
+  // The tellings are rolled in the order they always were: the sender's, then the target's.
+  const tale = roll(SENT[op.id] ?? ["Your spies report.", "", ""]);
+  const sufferedTale = roll(SUFFERED[op.id] ?? ["Spies were about in the night.", "", ""]);
 
   return {
     outcome: "done",
@@ -677,22 +706,72 @@ export function spyMission(
     strength,
     caught,
     named,
+    tale,
+    sufferedTale,
+    data: { ...done.data, caughtHired: caught.hired, caughtOwn: caught.own, watching, order },
     resourcesDestroyed: done.resourcesDestroyed,
     resourcesStolen: done.resourcesStolen,
     gearDestroyed: done.gearDestroyed,
-    sent: {
+  };
+}
+
+/**
+ * A spy record's words, for whichever side filed it. On a suffered report the
+ * record's `targetName` is the sender, and only when a spy named them.
+ */
+export function spyText(r: CovertRecord, opName: string): { detail: string; story: string; facts: CovertFact[]; seal?: CovertSeal } {
+  const tale = r.tale ?? 0;
+  const lost = r.turnsSpent;
+  const names = { target: r.targetName, spies: r.sent };
+  const pickOf = (three: Three) => three[tale] || three[0];
+
+  if (r.outcome === "refused") {
+    return r.why === "danger"
+      ? {
+          detail: `${opName}: the spies refused; ${r.targetName} is too well watched for so few. ${lost} turns wasted.`,
+          story: fill(pickOf(REFUSED_DANGER), { ...names, lost }),
+          facts: [],
+        }
+      : {
+          detail: `${opName}: the spies refused to go for ${r.asked ?? lost} turns. ${lost} turns wasted.`,
+          story: fill(pickOf(REFUSED_TURNS), { ...names, min: r.min ?? 0, lost }),
+          facts: [],
+        };
+  }
+
+  const d = r.data ?? {};
+  const done = spyWorkText(r.opId, d);
+  const dead = r.intercepted;
+  const order = (d.order as ScoutOrder) ?? "balanced";
+
+  if (r.side === "suffered") {
+    return {
       seal: done.seal,
-      story: fill(pick(SENT[op.id] ?? ["Your spies report.", "", ""]), names),
-      detail: `${op.name} on ${target.name}: ${done.did || "nothing done"}. ${lostText}`,
-      facts: sentFacts,
-    },
-    suffered: {
-      seal: done.seal,
-      story: pick(SUFFERED[op.id] ?? ["Spies were about in the night.", "", ""]),
-      detail: `${op.name}: ${done.did || "spies were about, and did nothing"}. ${
-        named ? `${fmt(dead)} ${dead === 1 ? "spy" : "spies"} taken, sent by ${attacker.name}.` : "No one was taken, and there is no name to put to it."
+      story: pickOf(SUFFERED[r.opId] ?? ["Spies were about in the night.", "", ""]),
+      detail: `${opName}: ${done.did || "spies were about, and did nothing"}. ${
+        r.exposed ? `${fmt(dead)} ${dead === 1 ? "spy" : "spies"} taken, sent by ${r.targetName}.` : "No one was taken, and there is no name to put to it."
       }`,
-      facts: sufferedFacts,
-    },
+      facts: [
+        ...done.lines.map((l) => ({ ...l, group: "What was lost" })),
+        { group: "Your watch", label: "Scouts on duty", value: fmt((d.watching as number) ?? 0) },
+        {
+          group: "Your watch", label: "Scouts' order", value: SCOUT_ORDERS[order]?.name ?? order,
+          note: order === "balanced" ? undefined : order === "hunt" ? "hunting catches more spies on every mission" : guards(order, r.opId as CovertOpId) ? "this is what they were watching for" : "they were watching for something else",
+        },
+      ],
+    };
+  }
+
+  const lostText = dead > 0 ? `${fmt(dead)} ${dead === 1 ? "spy" : "spies"} caught; they know it was you.` : "Nobody was caught.";
+  return {
+    seal: done.seal,
+    story: fill(pickOf(SENT[r.opId] ?? ["Your spies report.", "", ""]), names),
+    detail: `${opName} on ${r.targetName}: ${done.did || "nothing done"}. ${lostText}`,
+    facts: [
+      ...done.lines.map((l) => ({ ...l, group: "What was done" })),
+      ...(done.left ?? []).map((l) => ({ ...l, group: "What is left" })),
+      { group: "Spies caught", label: "Hired", value: fmt((d.caughtHired as number) ?? 0) },
+      { group: "Spies caught", label: "Your own", value: fmt((d.caughtOwn as number) ?? 0) },
+    ],
   };
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SCOUTING } from "@/lib/constants";
-import { scoutTrust, type CovertFact, type CovertRecord } from "@/lib/engine";
+import { scoutTrust, type CovertFact, type CovertView } from "@/lib/engine";
 
 const n = (x: number) => x.toLocaleString("en-US");
 const count = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? one : many}`;
@@ -49,7 +49,7 @@ function Lines({ facts, margins }: { facts: CovertFact[]; margins: boolean }) {
 }
 
 /** What kind of letter this is: who is writing, and how it turned out. */
-function reading(r: CovertRecord) {
+function reading(r: CovertView) {
   const scout = r.arm === "scout";
   if (r.outcome === "refused") {
     return {
@@ -115,7 +115,7 @@ function reading(r: CovertRecord) {
  * master, and the captain of your own watch reporting what was done to you.
  * A refusal or a failed mission is the same letter with no figures.
  */
-export function CovertDispatch({ r, when }: { r: CovertRecord; when: string }) {
+export function CovertDispatch({ r, when }: { r: CovertView; when: string }) {
   const look = reading(r);
   const suffered = r.side === "suffered";
   const done = r.outcome === "report" || r.outcome === "done";

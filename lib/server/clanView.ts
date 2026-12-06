@@ -10,11 +10,12 @@ import {
   clanRank,
   clanReports,
   covertHistory,
+  describeCovert,
   isHighLeadership,
   reportsForAllies,
   sharedAs,
 } from "../engine";
-import type { Clan, CovertRecord, Player, SharedReport } from "../engine";
+import type { Clan, CovertView, Player, SharedReport } from "../engine";
 import { CHAT, TURNS_PER_DAY } from "../constants";
 import { getGame } from "./session";
 import type { World } from "./store";
@@ -60,7 +61,9 @@ export function clanBadges(world: World, clan: Clan, p: Player, tick: number): C
 }
 
 /** A shared report as one ruler may read it. */
-export interface ReadableReport extends SharedReport {
+export interface ReadableReport extends Omit<SharedReport, "record"> {
+  /** The report, with its words. */
+  record: CovertView;
   /** The clan it was shared in. */
   clanName: string;
   /** True when it comes from an allied clan, not the reader's own. */
@@ -73,11 +76,11 @@ export function readableReports(world: World, p: Player): ReadableReport[] {
   const mine = p.clanId ? world.clans[p.clanId] : undefined;
   if (!mine) return [];
   const tick = world.meta.tickNumber;
-  const own = clanReports(mine, tick).map((r) => ({ ...r, clanName: mine.name, fromAlly: false }));
+  const own = clanReports(mine, tick).map((r) => ({ ...r, record: describeCovert(r.record), clanName: mine.name, fromAlly: false }));
   const allied = (mine.friendly ?? [])
     .map((id) => world.clans[id])
     .filter((c): c is Clan => Boolean(c) && areAllied(mine, c, tick))
-    .flatMap((c) => reportsForAllies(c, tick).map((r) => ({ ...r, clanName: c.name, fromAlly: true })));
+    .flatMap((c) => reportsForAllies(c, tick).map((r) => ({ ...r, record: describeCovert(r.record), clanName: c.name, fromAlly: true })));
   return [...own, ...allied].sort((a, b) => b.record.tick - a.record.tick);
 }
 
@@ -90,12 +93,12 @@ export function findReport(
   world: World,
   p: Player,
   id: string,
-): { record: CovertRecord; shared?: ReadableReport; sharing?: "clan" | "allies" | null } | undefined {
+): { record: CovertView; shared?: ReadableReport; sharing?: "clan" | "allies" | null } | undefined {
   const tick = world.meta.tickNumber;
   const own = covertHistory(p, tick).find((r) => r.id === id);
   if (own) {
     const mine = p.clanId ? world.clans[p.clanId] : undefined;
-    return { record: own, sharing: mine ? sharedAs(mine, id, tick) : undefined };
+    return { record: describeCovert(own), sharing: mine ? sharedAs(mine, id, tick) : undefined };
   }
   const shared = readableReports(world, p).find((r) => r.record.id === id);
   return shared ? { record: shared.record, shared } : undefined;

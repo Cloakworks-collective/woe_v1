@@ -92,7 +92,7 @@ export interface SimOptions {
   /** Null = the rules alone. */
   brains?: (db: Store, now: () => number) => Brains;
   /** Called at the end of each game day, for a progress line. */
-  onDay?: (day: number, tick: number) => void;
+  onDay?: (day: number, tick: number, world: import("../lib/server/store").World) => void;
 }
 
 export const SIM_DEFAULTS: SimOptions = { bots: 30, clans: 2, clanSize: 6, days: 5, seed: 1, guideShare: 0.2, aggressors: 0, recruiters: 0, events: 0 };
@@ -1454,7 +1454,7 @@ export async function runSim(partial: Partial<SimOptions> = {}): Promise<SimResu
 
         meter.endOfTick(played + 1);
         outsiders.endOfTick();
-        if ((played + 1) % TURNS_PER_DAY === 0) opts.onDay?.((played + 1) / TURNS_PER_DAY, game.world.meta.tickNumber);
+        if ((played + 1) % TURNS_PER_DAY === 0) opts.onDay?.((played + 1) / TURNS_PER_DAY, game.world.meta.tickNumber, game.world);
         if (game.world.meta.winner) {
           wonAtTick = game.world.meta.tickNumber;
           played++;

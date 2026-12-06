@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RACES, SCOUT_ORDERS, SPY_OPS, TURNS_PER_DAY, covertOp, type ScoutOrder } from "../constants";
-import { runCovertOp } from "./espionageOps";
+import { runCovertOp } from "../testing/covert";
 import { newEmpire } from "./newEmpire";
 import { seededRng } from "./rng";
 import { mayStealResearch, spiesNeeded, spyMinimumTurns, spyPatience, spyWatch, spyWork } from "./spying";

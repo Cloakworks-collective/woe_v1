@@ -115,7 +115,9 @@ export const CLAN_REVENGE = "clan-revenge";
 export const WORK_RES = ["gold", "wood", "stone", "ore"] as const;
 
 /**
- * The order the works are raised in. Storage leads each step, because its
+ * The order the works are raised in. The Hall comes first, to a full roster
+ * of 16 as soon as Storage can hold its price: the clan clock's floor is men,
+ * and only members bring them. Storage leads each step, because its
  * capacity caps what can be pooled for the next: Hall 3 needs Storage 3 to
  * hold its price, Hall 4 needs Storage 6, and the Wonder is locked behind
  * Storage 4, 7 and 10.
@@ -125,11 +127,10 @@ export const WORKS_PLAN: readonly (readonly [ClanWork, number])[] = [
   ["hall", 2],
   ["storage", 3],
   ["hall", 3],
-  ["storage", 4],
+  ["storage", 6],
+  ["hall", 4], // a full roster of 16 first: the clan clock needs the men
   ["wonder", 1],
   ["beacon", 1],
-  ["storage", 6],
-  ["hall", 4],
   ["storage", 7],
   ["wonder", 2],
   ["beacon", 2],

@@ -7,10 +7,10 @@
 // Pure — RNG injected.
 
 import { COVERT_LOG_DAYS, TURNS_PER_DAY, covertOp, type CovertOpMeta } from "../constants";
-import { scoutMinimumTurns, scoutMission } from "./scouting";
-import { spyMinimumTurns, spyMission } from "./spying";
+import { scoutMinimumTurns, scoutMission, scoutText } from "./scouting";
+import { spyMinimumTurns, spyMission, spyText } from "./spying";
 import type { Rng } from "./rng";
-import { EngineError, level, type CovertFact, type CovertRecord, type CovertSeal, type Player } from "./types";
+import { EngineError, level, type CovertData, type CovertRecord, type CovertView, type Player } from "./types";
 
 export interface CovertResult {
   attacker: Player;
@@ -24,18 +24,21 @@ export interface CovertResult {
   /** What became of it: scouts report, refuse or fail; spies do it or refuse. */
   outcome: "report" | "refused" | "failed" | "done";
   turnsSpent: number;
-  /** The sender's report: one line for the tidings, the telling, the lines. */
-  detail: string;
-  story: string;
-  facts?: CovertFact[];
-  /** Spy missions: the result at a glance. */
-  seal?: CovertSeal;
+  /** Which telling the sender's report uses, and the target's (spies who crossed the wall). */
+  tale: number;
+  sufferedTale?: number;
+  /** A refusal: the turns offered, the least they would go for, and (spies) why. */
+  asked?: number;
+  min?: number;
+  why?: "turns" | "danger";
   /** Scout reports: how far every line can be trusted. */
   reliability?: number;
   /** Spy missions: the party's strength against the watch. */
   strength?: number;
-  /** Spy missions that crossed the wall: the target's own report. */
-  suffered?: { detail: string; story: string; facts: CovertFact[]; seal?: CovertSeal };
+  /** The figures both reports are worded from. */
+  data?: CovertData;
+  /** Spy missions that crossed the wall: the target files a report too. */
+  suffered: boolean;
   /** Goods BURNED, for the age's "Vandal" record. Theft is kept apart. */
   resourcesDestroyed?: number;
   resourcesStolen?: number;
@@ -90,7 +93,7 @@ export function runCovertOp(
     // Scouts never touch the realm they read, and nobody is told.
     const m = scoutMission(op, attacker, defender, agents, offered, rng, beacon);
     attacker.spyTurnsAvailable -= m.turnsSpent;
-    return { ...base, intercepted: 0, exposed: false, ...m };
+    return { ...base, intercepted: 0, exposed: false, suffered: false, ...m };
   }
   const m = spyMission(op, attacker, defender, agents, offered, tick, rng, atWar, beacon);
   attacker.spyTurnsAvailable -= m.turnsSpent;
@@ -101,12 +104,83 @@ export function runCovertOp(
     outcome: m.outcome,
     turnsSpent: m.turnsSpent,
     strength: m.strength,
-    ...m.sent,
-    suffered: m.suffered,
+    tale: m.tale,
+    sufferedTale: m.sufferedTale,
+    asked: m.asked,
+    min: m.min,
+    why: m.why,
+    data: m.data,
+    suffered: m.outcome === "done",
     resourcesDestroyed: m.resourcesDestroyed,
     resourcesStolen: m.resourcesStolen,
     gearDestroyed: m.gearDestroyed,
   };
+}
+
+/**
+ * The records one covert order files: the sender's always, and the target's
+ * when spies crossed the wall. The target's names the sender only if a spy was
+ * caught, and never says how many came. Figures only — see CovertRecord.
+ */
+export function covertRecords(
+  r: CovertResult,
+  ids: { sent: string; suffered: string },
+  tick: number,
+  sender: { id: string; name: string },
+  target: { id: string; name: string },
+): { sent: CovertRecord; suffered?: CovertRecord } {
+  const mission = { tick, arm: r.op.arm, opId: r.op.id, intercepted: r.intercepted, exposed: r.exposed };
+  const effects = { resourcesDestroyed: r.resourcesDestroyed, resourcesStolen: r.resourcesStolen, gearDestroyed: r.gearDestroyed };
+  const sent: CovertRecord = {
+    ...mission,
+    id: ids.sent,
+    side: "sent",
+    targetId: target.id,
+    targetName: target.name,
+    sent: r.sent,
+    outcome: r.outcome,
+    tale: r.tale,
+    asked: r.asked,
+    min: r.min,
+    why: r.why,
+    reliability: r.reliability,
+    strength: r.strength,
+    turnsSpent: r.turnsSpent,
+    data: r.data,
+    ...effects,
+  };
+  if (!r.suffered) return { sent };
+  return {
+    sent,
+    suffered: {
+      ...mission,
+      id: ids.suffered,
+      side: "suffered",
+      targetId: r.exposed ? sender.id : "",
+      targetName: r.exposed ? sender.name : "",
+      sent: 0,
+      turnsSpent: 0,
+      outcome: "done",
+      tale: r.sufferedTale,
+      data: r.data,
+      ...effects,
+    },
+  };
+}
+
+/**
+ * A covert record with its words: the title, the tidings line, the telling,
+ * the lines and the seal, built from the record's figures. Every reader of a
+ * report goes through here — the pages, the briefing, the API. A record filed
+ * before the words were taken out of storage is shown from its own text.
+ */
+export function describeCovert(r: CovertRecord): CovertView {
+  const opName = r.opName ?? covertOp(r.opId)?.name ?? r.opId;
+  if (r.detail !== undefined && r.data === undefined) {
+    return { ...r, opName, detail: r.detail, story: r.story ?? "", facts: r.facts ?? [], seal: r.seal };
+  }
+  const words = r.arm === "scout" ? scoutText(r, opName) : spyText(r, opName);
+  return { ...r, opName, ...words };
 }
 
 // ── The log ─────────────────────────────────────────────────────────────────

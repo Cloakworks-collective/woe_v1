@@ -102,6 +102,8 @@ import {
   resolveClanBombard,
   restTroops,
   recordCovert,
+  describeCovert,
+  covertRecords,
   runCovertOp,
   setResearch,
   setTax,
@@ -736,56 +738,17 @@ function dispatch(
       }
 
       // File the reports BEFORE the players are stored, so what is persisted
-      // carries them. Everything is stored as it was told: a report is what
-      // was true at the time and must never refresh itself.
-      const mission = { tick, arm: r.op.arm, opId: r.op.id, opName: r.op.name, intercepted: r.intercepted, exposed: r.exposed };
+      // carries them. A report is figures, never prose (describeCovert words
+      // it on reading), and the figures are what was true at the time.
       const reportId = randomUUID();
-      recordCovert(
-        r.attacker,
-        {
-          ...mission,
-          id: reportId,
-          side: "sent",
-          targetId: target.id,
-          targetName: target.name,
-          sent: r.sent,
-          detail: r.detail,
-          facts: r.facts,
-          outcome: r.outcome,
-          story: r.story,
-          seal: r.seal,
-          reliability: r.reliability,
-          strength: r.strength,
-          turnsSpent: r.turnsSpent,
-          resourcesDestroyed: r.resourcesDestroyed,
-          resourcesStolen: r.resourcesStolen,
-          gearDestroyed: r.gearDestroyed,
-        },
-        tick,
-      );
-      // The other side of a spy mission that crossed the wall. It names the
-      // sender only if a spy was caught, and never says how many came.
       const sufferedId = r.suffered ? randomUUID() : undefined;
-      if (r.suffered && sufferedId) {
-        recordCovert(
-          r.defender,
-          {
-            ...mission,
-            id: sufferedId,
-            side: "suffered",
-            targetId: r.exposed ? player.id : "",
-            targetName: r.exposed ? player.name : "",
-            sent: 0,
-            turnsSpent: 0,
-            outcome: "done",
-            ...r.suffered,
-            resourcesDestroyed: r.resourcesDestroyed,
-            resourcesStolen: r.resourcesStolen,
-            gearDestroyed: r.gearDestroyed,
-          },
-          tick,
-        );
-      }
+      const { sent: sentRecord, suffered: sufferedRecord } = covertRecords(
+        r, { sent: reportId, suffered: sufferedId ?? "" }, tick, player, target,
+      );
+      recordCovert(r.attacker, sentRecord, tick);
+      if (sufferedRecord) recordCovert(r.defender, sufferedRecord, tick);
+      const told = describeCovert(sentRecord);
+      const toldThem = sufferedRecord ? describeCovert(sufferedRecord) : undefined;
       put(r.attacker);
       world.players[target.id] = r.defender;
       if (gate?.breaksTruce && r.exposed && clan && targetClan) {
@@ -804,21 +767,21 @@ function dispatch(
         world,
         player.id,
         r.op.arm === "scout"
-          ? { type: "scoutReport", targetName: target.name, detail: r.detail, reportId, opId: r.op.id }
-          : { type: "spyReport", op: r.op.name, targetName: target.name, caught: r.exposed, detail: r.detail, reportId, opId: r.op.id },
+          ? { type: "scoutReport", targetName: target.name, detail: told.detail, reportId, opId: r.op.id }
+          : { type: "spyReport", op: r.op.name, targetName: target.name, caught: r.exposed, detail: told.detail, reportId, opId: r.op.id },
       );
-      if (r.suffered) {
+      if (toldThem) {
         pushInbox(
           world,
           target.id,
           r.exposed
-            ? { type: "spiesCaught", attackerName: player.name, executed: r.intercepted, op: r.op.name, detail: r.suffered.detail, reportId: sufferedId, opId: r.op.id }
-            : { type: "sabotaged", detail: r.suffered.detail, reportId: sufferedId, opId: r.op.id },
+            ? { type: "spiesCaught", attackerName: player.name, executed: r.intercepted, op: r.op.name, detail: toldThem.detail, reportId: sufferedId, opId: r.op.id }
+            : { type: "sabotaged", detail: toldThem.detail, reportId: sufferedId, opId: r.op.id },
         );
       }
       // A refusal names the least the party will go for; that is how a ruler
       // learns the price, so it goes on the page and not only in the log.
-      return { ok: true, message: r.outcome === "refused" || r.outcome === "failed" ? r.story : r.detail };
+      return { ok: true, message: r.outcome === "refused" || r.outcome === "failed" ? told.story : told.detail };
     }
 
     // ── The Grand Bazaar ──────────────────────────────────────────────
@@ -964,20 +927,26 @@ function parseCondition(args: Record<string, unknown>): OrderCondition {
 }
 
 function parseAction(args: Record<string, unknown>): OrderAction {
-  const count = num(args.thenCount);
+  // Only the training actions carry a count; a build or a tax order sent
+  // without one (the API, the CLI, a bot) must not fail on it.
+  const count = () => num(args.thenCount);
   switch (str(args.thenKind)) {
     case "trainSpies":
     case "trainScouts":
-    case "trainEngineers":
-      return { kind: str(args.thenKind) as never, count, remaining: count };
-    case "trainTroops":
+    case "trainEngineers": {
+      const n = count();
+      return { kind: str(args.thenKind) as never, count: n, remaining: n };
+    }
+    case "trainTroops": {
+      const n = count();
       return {
         kind: "trainTroops",
         type: args.thenType as never,
         tier: args.thenTier as never,
-        count,
-        remaining: count,
+        count: n,
+        remaining: n,
       };
+    }
     case "build":
       return { kind: "build", building: args.thenBuilding as never };
     case "setTax": {

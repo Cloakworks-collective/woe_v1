@@ -10,6 +10,7 @@
 import { TURNS_PER_DAY, TURN_MINUTES } from "@/lib/constants";
 import { HOLD_CLOCKS, ARMY_FLOORS } from "@/lib/constants/victory";
 import {
+  describeCovert,
   areAllied,
   caravanArrived,
   clanRoleOf,
@@ -156,7 +157,7 @@ function clanPart(world: World, p: Player, clan: Clan, tick: number, since: numb
     sharedReports: (clan.sharedReports ?? []).filter((r) => r.record.tick > since).map((r) => ({
       byId: r.byId,
       byName: r.byName,
-      record: r.record,
+      record: describeCovert(r.record),
     })),
     chat: world.messages
       .filter((m) => m.channel === `clan:${clan.id}` && m.tick > since)
@@ -350,7 +351,7 @@ export function buildBriefing(world: World, p: Player, sinceArg?: number) {
         wallDamage: b.wallIntegrityDamage,
         lootGold: b.loot.gold,
       })),
-    covert: (p.covertLog ?? []).filter((r) => r.tick >= since).slice(0, 40),
+    covert: (p.covertLog ?? []).filter((r) => r.tick >= since).slice(0, 40).map(describeCovert),
     letters: [...letters.values()].slice(0, 30),
     blocked: p.blockedIds ?? [],
     ladder: ladderPart(world, p, tick),

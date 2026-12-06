@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCOUT_OPS, SCOUTING, covertOp } from "../constants";
-import { runCovertOp } from "./espionageOps";
+import { runCovertOp } from "../testing/covert";
 import { newEmpire } from "./newEmpire";
 import { seededRng } from "./rng";
 import { scoutMinimumTurns, scoutsNeeded, scoutWatch } from "./scouting";
@@ -128,7 +128,7 @@ describe("the scouts refuse to ride for too few turns", () => {
   it("names the least they will ride for, and files no report", () => {
     const r = send(4); // 20 scouts at difficulty 2 want 10
     expect(r.outcome).toBe("refused");
-    expect(r.facts).toBeUndefined();
+    expect(r.facts).toEqual([]);
     expect(r.story).toMatch(/\b10 turns\b/);
     expect(r.story).toMatch(/least/);
   });
@@ -174,7 +174,7 @@ describe("reliability: the share of the need you sent", () => {
   it("below 60% the mission fails, at the price of a refusal", () => {
     const r = run(3, 2); // 3 ÷ 10
     expect(r.outcome).toBe("failed");
-    expect(r.facts).toBeUndefined();
+    expect(r.facts).toEqual([]);
     expect(r.reliability).toBeUndefined();
     expect(r.turnsSpent).toBe(5);
     expect(r.story).toMatch(/Target/);

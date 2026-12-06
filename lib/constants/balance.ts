@@ -33,7 +33,7 @@ export const TURNS_PER_DAY = 24 * TICKS_PER_HOUR; // 144 — one game "day" (daw
 
 /** How many game days the FULL report of a battle can be opened for. After
  *  that only its one-line entry in the chronicles remains. */
-export let BATTLE_REPORT_DAYS = 5; // days
+export let BATTLE_REPORT_DAYS = 3; // days
 
 /** How long a newly founded empire cannot be attacked, scouted or spied on,
  *  from the turn it is founded. The only opening protection: there is no

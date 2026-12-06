@@ -36,6 +36,7 @@ import {
   type BuildingId,
   type CounterType,
   type CovertOpMeta,
+  type ResearchField,
 } from "../constants";
 import { fmt } from "../format";
 import { unbankedGold, unstored } from "./combat/loot";
@@ -48,7 +49,9 @@ import {
   researchLevel,
   totalPopulation,
   veterancyBonus,
+  type CovertData,
   type CovertFact,
+  type CovertRecord,
   type Player,
   type Resource,
   type SiegeGearType,
@@ -262,45 +265,155 @@ const BUILDING_GROUPS: [string, BuildingId[]][] = [
   ["Halls", ["market_square", "collegium", "shadow_guild", "rangers_lodge"]],
 ];
 
-/** What each mission brings back. Every figure passes through the reader. */
-function gather(opId: string, t: Player, r: Reader): CovertFact[] {
-  const num = r.margins.number;
-  const sure = r.margins.reading;
+/** What each mission brings back, as figures. Every figure passes through the
+ *  reader here, once, when the scouts look; `scoutFacts` only words them. */
+function read(opId: string, t: Player, r: Reader): CovertData {
   const a = t.army;
+  const tiers = (c: TroopCounts) => [r.count(c.light), r.count(c.medium), r.count(c.heavy)];
+  const each = <K extends string>(ids: readonly K[], f: (k: K) => number) =>
+    Object.fromEntries(ids.map((k) => [k, f(k)])) as Record<string, number>;
 
   switch (opId) {
-    case "survey_resources":
-      return RESOURCES.map((k) => {
-        const held = r.count(t.resources[k] + (t.bankedResources?.[k] ?? 0));
-        const outside = Math.min(held, r.count(unstored(t, k)));
-        return { label: title(k), value: fmt(held), note: `${fmt(outside)} outside the storehouse`, margin: num };
-      });
+    case "survey_resources": {
+      const held: Record<string, number> = {};
+      const out: Record<string, number> = {};
+      for (const k of RESOURCES) {
+        held[k] = r.count(t.resources[k] + (t.bankedResources?.[k] ?? 0));
+        out[k] = Math.min(held[k], r.count(unstored(t, k)));
+      }
+      return { held, out };
+    }
 
     case "survey_gold": {
       const held = r.count(t.gold + t.bankedGold);
-      const reach = Math.min(held, r.count(unbankedGold(t)));
-      return [
-        { label: "Gold held", value: fmt(held), margin: num },
-        { label: "Safe in the vault", value: fmt(held - reach), margin: num },
-        { label: "Within a raider's reach", value: fmt(reach), margin: num },
-      ];
+      return { held, reach: Math.min(held, r.count(unbankedGold(t))) };
     }
 
+    case "map_army":
+      return {
+        footmen: tiers(a.footmen),
+        archers: tiers(a.archers),
+        cavalry: tiers(a.cavalry),
+        sellswords: r.count(mercTroops(a.mercenaries)),
+        stamina: r.count(a.stamina, 100),
+        scouts: r.count(a.scouts + a.mercenaries.scouts),
+      };
+
+    case "map_buildings":
+      return {
+        levels: each(BUILDING_GROUPS.flatMap(([, ids]) => ids), (id) => r.level(level(t, id), maxLevel(id))),
+        hearthsteads: r.count(level(t, "hearthstead")),
+      };
+
+    case "map_population": {
+      const idle = r.count(t.idlePeasants);
+      const work = each(ROLES.map(([role]) => role), (role) => r.count(t.workers[role as WorkerRole]));
+      const arms = r.count(military(t));
+      const shadow = r.count(a.spies + a.scouts);
+      return { idle, work, arms, shadow };
+    }
+
+    case "map_veterancy":
+      return {
+        line: Math.round(veterancyBonus(a.experiencePoints) * 1000 * r.near()) / 10,
+        engineers: Math.round(veterancyBonus(a.siegeExperiencePoints) * 1000 * r.near()) / 10,
+      };
+
+    case "map_research":
+      return {
+        levels: each(RESEARCH_DISCIPLINES.flatMap((d) => d.fields), (f) => r.level(researchLevel(t, f as ResearchField), MAX_FIELD_LEVEL)),
+      };
+
+    case "map_siege": {
+      const train = (Object.keys(a.siegeGear) as SiegeGearType[]).filter((g) => a.siegeGear[g] > 0);
+      // Read in the order the scouts always have: each engine, then its wear.
+      const gear: Record<string, number> = {};
+      const sound: Record<string, number> = {};
+      for (const g of train) {
+        gear[g] = Math.max(1, r.count(a.siegeGear[g]));
+        sound[g] = r.count((a.siegeGearIntegrity[g] ?? 1) * 100, 100);
+      }
+      return { gear, sound, engineers: r.count(a.siegeEngineers) };
+    }
+
+    case "map_defences": {
+      const pieces = (Object.keys(a.siegeCounters) as CounterType[]).filter((c) => a.siegeCounters[c] > 0);
+      const walls = r.level(level(t, "walls"), maxLevel("walls"));
+      const soundness = r.count(t.wallIntegrity * 100, 100);
+      const masonry = r.count(wallHealth(t) * t.wallIntegrity);
+      const yard = r.level(level(t, "war_foundry"), maxLevel("war_foundry"));
+      const counters: Record<string, number> = {};
+      const counterSound: Record<string, number> = {};
+      for (const c of pieces) {
+        counters[c] = Math.max(1, r.count(a.siegeCounters[c]));
+        if (SIEGE_COUNTERS[c].group === "engine") counterSound[c] = r.count((a.siegeCounterIntegrity[c] ?? 1) * 100, 100);
+      }
+      return { walls, soundness, masonry, yard, counters, counterSound };
+    }
+
+    case "map_orders": {
+      // The two flags were always read first.
+      const sally = r.flag(Boolean(a.sortieEnabled));
+      const potsHeld = r.flag(Boolean(a.firePotsHeld));
+      return {
+        trebuchet: r.list(ranked(a.trebuchetOrder, TREBUCHET_ORDER)),
+        bombard: r.list(ranked(a.bombardOrder, BOMBARD_ORDER)),
+        aim: r.choice(a.townAim ?? "random", keys(TOWN_AIMS)),
+        archers: r.choice(a.archerOrder ?? "stand", keys(ARCHER_ORDERS)),
+        sally,
+        sallyTarget: r.choice(a.sallyOrder ?? "both", keys(SALLY_ORDERS)),
+        catapults: r.choice(a.catapultOrder ?? "duel", keys(CATAPULT_ORDERS)),
+        potsHeld,
+        pots: r.list(ranked(a.firePotOrder, FIRE_POT_ORDER)),
+        watch: r.choice(a.scoutOrder ?? "balanced", keys(SCOUT_ORDERS)),
+        parapet: r.list(ranked(a.parapetOrder, PARAPET_ORDER)),
+      };
+    }
+  }
+  return {};
+}
+
+/** The margins a party of this reliability reports with. */
+function marginsFor(reliability: number) {
+  const pct = Math.round(Math.max(0, 1 - reliability) * 100);
+  return { number: pct > 0 ? `±${pct}%` : undefined, reading: pct > 0 ? `${100 - pct}% sure` : undefined };
+}
+
+/** A scout report's lines, worded from its figures. */
+export function scoutFacts(opId: string, d: CovertData, reliability: number): CovertFact[] {
+  const { number: num, reading: sure } = marginsFor(reliability);
+  const n = (k: string) => (d[k] as number) ?? 0;
+  const map = (k: string) => (d[k] as Record<string, number>) ?? {};
+  const list = (k: string) => (d[k] as string[]) ?? [];
+
+  switch (opId) {
+    case "survey_resources":
+      return RESOURCES.map((k) => ({
+        label: title(k), value: fmt(map("held")[k] ?? 0), note: `${fmt(map("out")[k] ?? 0)} outside the storehouse`, margin: num,
+      }));
+
+    case "survey_gold":
+      return [
+        { label: "Gold held", value: fmt(n("held")), margin: num },
+        { label: "Safe in the vault", value: fmt(n("held") - n("reach")), margin: num },
+        { label: "Within a raider's reach", value: fmt(n("reach")), margin: num },
+      ];
+
     case "map_army": {
-      const arm = (label: string, c: TroopCounts): CovertFact => {
-        const light = r.count(c.light), medium = r.count(c.medium), heavy = r.count(c.heavy);
+      const arm = (label: string, k: string): CovertFact => {
+        const [light = 0, medium = 0, heavy = 0] = (d[k] as number[]) ?? [];
         return {
           group: "The battle line", label, value: fmt(light + medium + heavy),
           note: `${fmt(light)} light · ${fmt(medium)} medium · ${fmt(heavy)} heavy`, margin: num,
         };
       };
       return [
-        arm("Footmen", a.footmen),
-        arm("Archers", a.archers),
-        arm("Cavalry", a.cavalry),
-        { group: "Beside them", label: "Sellswords", value: fmt(r.count(mercTroops(a.mercenaries))), note: "hired blades, in the line", margin: num },
-        { group: "Beside them", label: "Stamina", value: `${r.count(a.stamina, 100)} / 100`, margin: num },
-        { group: "Beside them", label: "Scouts on watch", value: fmt(r.count(a.scouts + a.mercenaries.scouts)), note: "they make every mission harder", margin: num },
+        arm("Footmen", "footmen"),
+        arm("Archers", "archers"),
+        arm("Cavalry", "cavalry"),
+        { group: "Beside them", label: "Sellswords", value: fmt(n("sellswords")), note: "hired blades, in the line", margin: num },
+        { group: "Beside them", label: "Stamina", value: `${n("stamina")} / 100`, margin: num },
+        { group: "Beside them", label: "Scouts on watch", value: fmt(n("scouts")), note: "they make every mission harder", margin: num },
       ];
     }
 
@@ -308,69 +421,64 @@ function gather(opId: string, t: Player, r: Reader): CovertFact[] {
       const name = (id: BuildingId) => CIVILIAN_BUILDINGS.find((b) => b.id === id)?.name ?? title(id);
       return [
         ...BUILDING_GROUPS.flatMap(([group, ids]) =>
-          ids.map((id) => ({ group, label: name(id), value: `Level ${r.level(level(t, id), maxLevel(id))}`, margin: sure })),
+          ids.map((id) => ({ group, label: name(id), value: `Level ${map("levels")[id] ?? 0}`, margin: sure })),
         ),
-        { group: "Homes", label: "Hearthsteads", value: fmt(r.count(level(t, "hearthstead"))), margin: num },
+        { group: "Homes", label: "Hearthsteads", value: fmt(n("hearthsteads")), margin: num },
       ];
     }
 
     case "map_population": {
-      const idle = r.count(t.idlePeasants);
-      const work = ROLES.map(([role, label]) => ({ label, n: r.count(t.workers[role]) }));
-      const arms = r.count(military(t));
-      const shadow = r.count(a.spies + a.scouts);
-      const all = idle + arms + shadow + work.reduce((s, w) => s + w.n, 0);
+      const work = ROLES.map(([role, label]) => ({ label, n: map("work")[role] ?? 0 }));
+      const all = n("idle") + n("arms") + n("shadow") + work.reduce((s, w) => s + w.n, 0);
       return [
         { group: "The realm", label: "All their people", value: fmt(all), margin: num },
-        { group: "The realm", label: "Under arms", value: fmt(arms), note: "troops and engineers", margin: num },
-        { group: "The realm", label: "Spies and scouts", value: fmt(shadow), margin: num },
-        { group: "At work", label: "Idle peasants", value: fmt(idle), margin: num },
+        { group: "The realm", label: "Under arms", value: fmt(n("arms")), note: "troops and engineers", margin: num },
+        { group: "The realm", label: "Spies and scouts", value: fmt(n("shadow")), margin: num },
+        { group: "At work", label: "Idle peasants", value: fmt(n("idle")), margin: num },
         ...work.map((w) => ({ group: "At work", label: w.label, value: fmt(w.n), margin: num })),
       ];
     }
 
-    case "map_veterancy": {
-      const line = (points: number) => `+${(veterancyBonus(points) * 100 * r.near()).toFixed(1)}%`;
+    case "map_veterancy":
       return [
-        { label: "The battle line", value: line(a.experiencePoints), note: "added to attack and defence", margin: num },
-        { label: "The engineers", value: line(a.siegeExperiencePoints), note: "added to every engine they crew", margin: num },
+        { label: "The battle line", value: `+${n("line").toFixed(1)}%`, note: "added to attack and defence", margin: num },
+        { label: "The engineers", value: `+${n("engineers").toFixed(1)}%`, note: "added to every engine they crew", margin: num },
       ];
-    }
 
     case "map_research":
-      return RESEARCH_DISCIPLINES.flatMap((d) =>
-        d.fields.map((f) => ({
-          group: d.name.replace(/^\S+\s/, ""),
+      return RESEARCH_DISCIPLINES.flatMap((disc) =>
+        disc.fields.map((f) => ({
+          group: disc.name.replace(/^\S+\s/, ""),
           label: RESEARCH_FIELDS.find((x) => x.id === f)?.name ?? title(f),
-          value: `Level ${r.level(researchLevel(t, f), MAX_FIELD_LEVEL)}`,
+          value: `Level ${map("levels")[f] ?? 0}`,
           margin: sure,
         })),
       );
 
     case "map_siege": {
-      const train = (Object.keys(a.siegeGear) as SiegeGearType[]).filter((g) => a.siegeGear[g] > 0);
+      const train = Object.keys(map("gear")) as SiegeGearType[];
       return [
         ...(train.length
           ? train.map((g) => ({
-              group: "The siege train", label: title(g), value: fmt(Math.max(1, r.count(a.siegeGear[g]))),
-              note: `${r.count((a.siegeGearIntegrity[g] ?? 1) * 100, 100)}% sound`, margin: num,
+              group: "The siege train", label: title(g), value: fmt(map("gear")[g]),
+              note: `${map("sound")[g] ?? 100}% sound`, margin: num,
             }))
           : [{ group: "The siege train", label: "Engines", value: "none at all", note: "nothing to bombard with" }]),
-        { group: "The crews", label: "Engineers", value: fmt(r.count(a.siegeEngineers)), margin: num },
+        { group: "The crews", label: "Engineers", value: fmt(n("engineers")), margin: num },
       ];
     }
 
     case "map_defences": {
-      const pieces = (Object.keys(a.siegeCounters) as CounterType[]).filter((c) => a.siegeCounters[c] > 0);
+      const pieces = Object.keys(map("counters")) as CounterType[];
       return [
-        { group: "The wall", label: "Walls", value: `Level ${r.level(level(t, "walls"), maxLevel("walls"))}`, margin: sure },
-        { group: "The wall", label: "Soundness", value: `${r.count(t.wallIntegrity * 100, 100)}%`, margin: num },
-        { group: "The wall", label: "Masonry standing", value: fmt(r.count(wallHealth(t) * t.wallIntegrity)), note: "health", margin: num },
-        { group: "The wall", label: "Engine Yard", value: `Level ${r.level(level(t, "war_foundry"), maxLevel("war_foundry"))}`, margin: sure },
+        { group: "The wall", label: "Walls", value: `Level ${n("walls")}`, margin: sure },
+        { group: "The wall", label: "Soundness", value: `${n("soundness")}%`, margin: num },
+        { group: "The wall", label: "Masonry standing", value: fmt(n("masonry")), note: "health", margin: num },
+        { group: "The wall", label: "Engine Yard", value: `Level ${n("yard")}`, margin: sure },
         ...(pieces.length
           ? pieces.map((c) => ({
-              group: "On the Battlements", label: SIEGE_COUNTERS[c].name, value: fmt(Math.max(1, r.count(a.siegeCounters[c]))),
-              note: SIEGE_COUNTERS[c].group === "engine" ? `${r.count((a.siegeCounterIntegrity[c] ?? 1) * 100, 100)}% sound` : undefined,
+              group: "On the Battlements", label: SIEGE_COUNTERS[c].name, value: fmt(map("counters")[c]),
+              note: c in map("counterSound") ? `${map("counterSound")[c]}% sound` : undefined,
               margin: num,
             }))
           : [{ group: "On the Battlements", label: "Battlements", value: "bare", note: "no engine, work or store" }]),
@@ -378,24 +486,23 @@ function gather(opId: string, t: Player, r: Reader): CovertFact[] {
     }
 
     case "map_orders": {
-      const targets = (order: readonly (keyof typeof TREBUCHET_TARGETS)[]) =>
-        r.list(order).map((x) => TREBUCHET_TARGETS[x].name).join(" → ");
-      const sally = r.flag(Boolean(a.sortieEnabled));
-      const held = r.flag(Boolean(a.firePotsHeld));
+      const targets = (k: string) => list(k).map((x) => TREBUCHET_TARGETS[x as keyof typeof TREBUCHET_TARGETS]?.name ?? x).join(" → ");
+      const named = <T extends Record<string, { name: string }>>(table: T, k: string) => table[d[k] as keyof T]?.name ?? String(d[k] ?? "");
+      const sally = Boolean(d.sally);
       const attack = "When they attack";
       const defend = "When they are attacked";
       return [
-        { group: attack, label: "Trebuchets, castle attack", value: targets(ranked(a.trebuchetOrder, TREBUCHET_ORDER)), margin: sure },
-        { group: attack, label: "Trebuchets, bombardment", value: targets(ranked(a.bombardOrder, BOMBARD_ORDER)), margin: sure },
-        { group: attack, label: "Aim in the town", value: TOWN_AIMS[r.choice(a.townAim ?? "random", keys(TOWN_AIMS))].name, margin: sure },
-        { group: attack, label: "Archers, if you sally", value: ARCHER_ORDERS[r.choice(a.archerOrder ?? "stand", keys(ARCHER_ORDERS))].name, margin: sure },
+        { group: attack, label: "Trebuchets, castle attack", value: targets("trebuchet"), margin: sure },
+        { group: attack, label: "Trebuchets, bombardment", value: targets("bombard"), margin: sure },
+        { group: attack, label: "Aim in the town", value: named(TOWN_AIMS, "aim"), margin: sure },
+        { group: attack, label: "Archers, if you sally", value: named(ARCHER_ORDERS, "archers"), margin: sure },
         { group: defend, label: "Sally", value: sally ? "They ride out" : "Gates shut", margin: sure },
-        { group: defend, label: "Sally target", value: SALLY_ORDERS[r.choice(a.sallyOrder ?? "both", keys(SALLY_ORDERS))].name, note: sally ? undefined : "only if the gates open", margin: sure },
-        { group: defend, label: "Tower Catapults", value: CATAPULT_ORDERS[r.choice(a.catapultOrder ?? "duel", keys(CATAPULT_ORDERS))].name, margin: sure },
-        { group: defend, label: "Fire Pots", value: held ? "Held back" : "Thrown", margin: sure },
-        { group: defend, label: "Fire Pots thrown at", value: r.list(ranked(a.firePotOrder, FIRE_POT_ORDER)).map(title).join(" → "), margin: sure },
-        { group: defend, label: "Scouts' watch", value: SCOUT_ORDERS[r.choice(a.scoutOrder ?? "balanced", keys(SCOUT_ORDERS))].name, note: "what their scouts guard hardest against spies", margin: sure },
-        { group: defend, label: "Parapet manned", value: r.list(ranked(a.parapetOrder, PARAPET_ORDER)).map((c) => SIEGE_COUNTERS[c].name).join(" → "), margin: sure },
+        { group: defend, label: "Sally target", value: named(SALLY_ORDERS, "sallyTarget"), note: sally ? undefined : "only if the gates open", margin: sure },
+        { group: defend, label: "Tower Catapults", value: named(CATAPULT_ORDERS, "catapults"), margin: sure },
+        { group: defend, label: "Fire Pots", value: d.potsHeld ? "Held back" : "Thrown", margin: sure },
+        { group: defend, label: "Fire Pots thrown at", value: list("pots").map(title).join(" → "), margin: sure },
+        { group: defend, label: "Scouts' watch", value: named(SCOUT_ORDERS, "watch"), note: "what their scouts guard hardest against spies", margin: sure },
+        { group: defend, label: "Parapet manned", value: list("parapet").map((c) => SIEGE_COUNTERS[c as CounterType]?.name ?? c).join(" → "), margin: sure },
       ];
     }
   }
@@ -409,12 +516,14 @@ const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T & string)[];
 export interface ScoutOutcome {
   outcome: "report" | "refused" | "failed";
   turnsSpent: number;
-  /** One line for the tidings. */
-  detail: string;
-  /** The telling, picked from three and filed as it was told. */
-  story: string;
+  /** Which of the three tellings. */
+  tale: number;
+  /** A refusal: the turns offered and the least the scouts would ride for. */
+  asked?: number;
+  min?: number;
   reliability?: number;
-  facts?: CovertFact[];
+  /** The figures the scouts brought back; see `scoutFacts`. */
+  data?: CovertData;
 }
 
 /**
@@ -431,17 +540,11 @@ export function scoutMission(
   beacon = 0,
 ): ScoutOutcome {
   const held = scout.spyTurnsAvailable;
-  const pick = <T,>(three: readonly T[]) => three[Math.floor(rng() * three.length)];
+  const roll = (three: readonly unknown[]) => Math.floor(rng() * three.length);
   const minimum = scoutMinimumTurns(op, sent, scout);
 
   if (turns < minimum) {
-    const lost = wasted(turns, held);
-    return {
-      outcome: "refused",
-      turnsSpent: lost,
-      detail: `The scouts refused to ride for ${turns} turns. ${lost} turns wasted.`,
-      story: fill(pick(REFUSALS), { scouts: sent, min: minimum, lost, target: target.name }),
-    };
+    return { outcome: "refused", turnsSpent: wasted(turns, held), tale: roll(REFUSALS), asked: turns, min: minimum };
   }
 
   // Turns past the cap buy nothing, so they are not taken.
@@ -451,22 +554,36 @@ export function scoutMission(
   const reliability = Math.min(1, sent / needed + swing);
 
   if (reliability < SCOUTING.MIN_RELIABILITY) {
-    const lost = wasted(given, held);
-    return {
-      outcome: "failed",
-      turnsSpent: lost,
-      detail: `${op.name}: the scouts came back from ${target.name} with nothing. ${lost} turns spent.`,
-      story: fill(pick(FAILURES), { lost, target: target.name }),
-    };
+    return { outcome: "failed", turnsSpent: wasted(given, held), tale: roll(FAILURES) };
   }
 
-  const story = fill(pick(OPENINGS[op.id] ?? ["Your scouts report."]), { target: target.name });
+  const tale = roll(OPENINGS[op.id] ?? ["Your scouts report."]);
+  return { outcome: "report", turnsSpent: given, reliability, tale, data: read(op.id, target, reader(reliability, rng)) };
+}
+
+/** A scout record's words: the tidings line, the telling and the lines. */
+export function scoutText(r: CovertRecord, opName: string): { detail: string; story: string; facts: CovertFact[] } {
+  const tale = r.tale ?? 0;
+  const lost = r.turnsSpent;
+  if (r.outcome === "refused") {
+    return {
+      detail: `The scouts refused to ride for ${r.asked ?? lost} turns. ${lost} turns wasted.`,
+      story: fill(REFUSALS[tale] ?? REFUSALS[0], { scouts: r.sent, min: r.min ?? 0, lost, target: r.targetName }),
+      facts: [],
+    };
+  }
+  if (r.outcome === "failed") {
+    return {
+      detail: `${opName}: the scouts came back from ${r.targetName} with nothing. ${lost} turns spent.`,
+      story: fill(FAILURES[tale] ?? FAILURES[0], { lost, target: r.targetName }),
+      facts: [],
+    };
+  }
+  const reliability = r.reliability ?? 1;
+  const openings = OPENINGS[r.opId] ?? ["Your scouts report."];
   return {
-    outcome: "report",
-    turnsSpent: given,
-    reliability,
-    story,
-    facts: gather(op.id, target, reader(reliability, rng)),
-    detail: `${op.name}: the scouts are back from ${target.name}. Reliability ${Math.round(reliability * 100)}%.`,
+    detail: `${opName}: the scouts are back from ${r.targetName}. Reliability ${Math.round(reliability * 100)}%.`,
+    story: fill(openings[tale] ?? openings[0], { target: r.targetName }),
+    facts: scoutFacts(r.opId, r.data ?? {}, reliability),
   };
 }

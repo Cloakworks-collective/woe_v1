@@ -485,12 +485,17 @@ export function pushBattle(world: World, report: BattleReport): void {
   // The light entry drops the heavy limbs — and `after`, which is for the two
   // commanders only and must not ride in a doc the whole world reads.
   world.battles.unshift({ ...report, log: [], forces: undefined, after: undefined, steps: undefined });
+  // Kept by age as well as by count: nothing past BATTLE_REPORT_DAYS rides in
+  // the world doc, and never more than 300 even in a busy war.
+  const oldest = world.meta.tickNumber - BATTLE_REPORT_DAYS * TURNS_PER_DAY;
+  const keep = world.battles.findIndex((b) => b.tick < oldest);
+  if (keep >= 0) world.battles.length = keep;
   if (world.battles.length > 300) world.battles.length = 300;
 }
 
 const BATTLES_DIR = path.join(DATA_DIR, "battles");
 /**
- * How long a battle's FULL report outlives the battle: FIVE DAYS. After that
+ * How long a battle's FULL report outlives the battle: BATTLE_REPORT_DAYS. After that
  * it can no longer be opened (`loadBattle`) and its stored copy is deleted —
  * the one-line entry in the chronicle stays. Reports are kilobytes each and
  * the side rows used to accumulate forever, roughly a third of a gigabyte per

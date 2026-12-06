@@ -74,7 +74,7 @@ describe("battle reports ride outside the world doc", () => {
   });
 });
 
-describe("a full report is kept for five days", () => {
+describe("a full report is kept for BATTLE_REPORT_DAYS", () => {
   it("can be opened up to five game days after the battle, and not after", async () => {
     const world = seedWorld();
     const id = "44444444-4444-4444-8444-444444444444";

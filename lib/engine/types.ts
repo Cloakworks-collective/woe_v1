@@ -197,52 +197,85 @@ export interface CovertSeal {
 }
 
 /**
+ * The raw figures of one covert report: what the scouts read (already passed
+ * through their unreliability) or what the spies did. Numbers and ids only;
+ * the words are written when the report is read (`describeCovert`).
+ */
+export type CovertValue = number | string | boolean | number[] | string[] | Record<string, number>;
+export type CovertData = Record<string, CovertValue>;
+
+/**
  * One covert operation, as it happened — the filed report.
  *
- * `detail` is the same sentence the attacker was shown at the time, kept
- * verbatim rather than recomputed: a scout report is a snapshot of what was
- * true when the rangers looked, and re-deriving it later would quietly replace
- * three-day-old intelligence with today's truth, which is the one thing an
- * intelligence log must never do. `facts` is the same snapshot, in columns.
+ * DATA, NOT PROSE. A record holds the snapshot as figures (`data`) and which
+ * of the three tellings was rolled (`tale`), like a battle's `script`; the
+ * title, the tidings line, the telling, the lines and the seal are built from
+ * them by `describeCovert` each time the report is read. The snapshot is still
+ * the one taken when the rangers looked: the figures are stored, never
+ * re-derived from today's realm.
+ *
+ * Records filed before 2026-12-06 carry their text instead (the deprecated
+ * fields below) and are shown from it until they age out of the window.
  */
 export interface CovertRecord {
   id: string;
-  /** The tick it ran on — ages the entry and drives the 5-day window. */
+  /** The tick it ran on — ages the entry and drives the COVERT_LOG_DAYS window. */
   tick: number;
   arm: "spy" | "scout";
   opId: string;
-  opName: string;
   targetId: string;
+  /** The other party's name as it was. On a suffered report, empty unless a
+   *  spy was caught and named the sender. */
   targetName: string;
   sent: number;
   /** Spies caught. Always 0 for scouts. */
   intercepted: number;
   /** Was the sender named? True when any spy was caught. */
   exposed: boolean;
-  detail: string;
-  /** The report proper, when the operation returned figures rather than a
-   *  sentence. Rendered as a table on the intelligence desk. */
-  facts?: CovertFact[];
   /** Whose report this is: the ruler who SENT the mission (the default), or
-   *  the one who SUFFERED it. A suffered report names the sender in
-   *  `targetId`/`targetName` only if a spy was caught. */
+   *  the one who SUFFERED it. */
   side?: "sent" | "suffered";
   /** What became of it. Scouts report, refuse to ride or fail; spies do the
    *  work or refuse to go. */
   outcome?: "report" | "refused" | "failed" | "done";
-  /** The telling, one of three, filed as it was told. */
-  story?: string;
+  /** Which of the three tellings, 0–2. */
+  tale?: number;
+  /** A refusal: the turns offered, the least the party would go for, and
+   *  (spies) whether it was the turns or the danger. */
+  asked?: number;
+  min?: number;
+  why?: "turns" | "danger";
   /** Scout reports: 0.6 to 1 — how far every line can be trusted. */
   reliability?: number;
   /** Spy missions: the party's strength against the watch, 1 = full. */
   strength?: number;
-  /** Spy missions: the result at a glance, shown in the report's seal. */
-  seal?: CovertSeal;
   turnsSpent: number;
+  /** The figures; see CovertData. Absent on a refusal or a failure. */
+  data?: CovertData;
   resourcesDestroyed?: number;
   /** Carried off rather than burned — see CovertResult. */
   resourcesStolen?: number;
   gearDestroyed?: number;
+
+  /** @deprecated text of a record filed before 2026-12-06. */
+  opName?: string;
+  /** @deprecated */
+  detail?: string;
+  /** @deprecated */
+  facts?: CovertFact[];
+  /** @deprecated */
+  story?: string;
+  /** @deprecated */
+  seal?: CovertSeal;
+}
+
+/** A covert record as it is shown: the record and its words. */
+export interface CovertView extends CovertRecord {
+  opName: string;
+  detail: string;
+  story: string;
+  facts: CovertFact[];
+  seal?: CovertSeal;
 }
 
 export interface Player {
