@@ -12,6 +12,11 @@ const RACED = new Set(["workers", "units", "advisors"]);
  *  them as a real fallback when a race has no portrait of its own. */
 const HUMAN_DEFAULT = new Set(["workers", "units"]);
 
+/** Bump when a picture is REPLACED under the same name, so every browser
+ *  fetches the new one instead of showing its cached copy. (6: the six race portraits redrawn in
+ *  the advisors' style, 2026-12-06; 5: the Human advisor armed.) */
+export const ART_VERSION = 6;
+
 /**
  * The file a request actually resolves to, race swap and all.
  *
@@ -41,7 +46,7 @@ export function Art({
 
   return (
     <img
-      src={`/art/${src}.png`}
+      src={`/art/${src}.png?v=${ART_VERSION}`}
       width={size}
       height={size}
       alt={title ?? path}

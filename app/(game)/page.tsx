@@ -2,7 +2,6 @@ import { Btn } from "@/components/Btn";
 import Link from "next/link";
 import { KeyPanel } from "@/components/KeyPanel";
 import { Art } from "@/components/Art";
-import { BuildingArt } from "@/components/BuildingArt";
 import { Census } from "@/components/Census";
 import { CmdForm } from "@/components/CmdForm";
 import { Flash } from "@/components/Flash";
@@ -14,11 +13,9 @@ import { Panel } from "@/components/Panel";
 import { ResIcon } from "@/components/ResIcon";
 import { CollegiumCall } from "@/components/CollegiumCall";
 import { RegentCharges } from "@/components/RegentCharges";
-import { ResearchView } from "@/components/ResearchView";
 import { SettlementView } from "@/components/SettlementView";
 import { StatTile } from "@/components/StatTile";
 import { StatTip } from "@/components/StatTip";
-import { TiredArt } from "@/components/TiredArt";
 import { LocalTime } from "@/components/LocalTime";
 import { RecruitHourPicker } from "@/components/RecruitHourPicker";
 import { TaxAndRates } from "@/components/TaxAndRates";
@@ -31,9 +28,7 @@ import {
   HOUSING_PER_HEARTHSTEAD,
   POP_GROWTH,
   MILITARY_BUILDINGS,
-  RACES,
   RACE_NAMES,
-  SIEGE_GEAR,
   STAMINA,
   STORAGE_BUILDING,
   VACATION_DAYS_PER_ERA,
@@ -49,7 +44,6 @@ import {
   TICKS_PER_HOUR,
   TURN_MINUTES,
   TURNS_PER_DAY,
-  WAR_FOUNDRY_LADDER,
   EXPERIENCE,
   maxLevel,
 } from "@/lib/constants";
@@ -57,8 +51,6 @@ import {
   bankedRes,
   buildingIntegrity,
   civilians,
-  crewGear,
-  covertCap,
   foodUpkeepPerTurn,
   level,
   shelterCapacity,
@@ -68,7 +60,6 @@ import {
   rankingBreakdown,
   rankingScore,
   settlementTitle,
-  structureIntegrity,
   totalPopulation,
   unbankedGold,
   unstored,
@@ -80,20 +71,14 @@ import {
   guardRatio,
   type Resource,
   veterancyBonus,
-  researchDiscount,
 } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 import { fmt } from "@/lib/format";
-import { rebuiltOnRules } from "../../lib/constants/rules";
 
 export const metadata = { title: "Command" };
 
 export const dynamic = "force-dynamic";
 
-const GEAR_KEYS = ["ropes", "ladders", "rams", "ballistae", "siege_towers", "trebuchets"] as const;
-const WEAPON_NAME: Record<(typeof GEAR_KEYS)[number], string> = rebuiltOnRules(() => (Object.fromEntries(
-  WAR_FOUNDRY_LADDER.filter((s) => s.gearKey).map((s) => [s.gearKey!, s.name]),
-) as Record<(typeof GEAR_KEYS)[number], string>));
 const RES_LABELS: { key: Resource; label: string; icon: string }[] = [
   { key: "food", label: "Food", icon: "🍞" },
   { key: "wood", label: "Wood", icon: "🪵" },
@@ -156,15 +141,6 @@ export default async function CommandView({
     makeHolding("gold", "Gold", <ResIcon kind="gold" size={20} />),
     ...RES_LABELS.map(({ key, label, icon }) => makeHolding(key, label, icon)),
   ];
-  const nextFoundrySteps = WAR_FOUNDRY_LADDER.filter((s) => s.level === level(p, "war_foundry") + 1);
-  // Siege: having an engine and having it MANNED are different — an uncrewed
-  // engine can't fire. Compute what's actually fielded.
-  const crewed = crewGear(p.army.siegeGear, p.army.siegeEngineers);
-  const enginesBuilt = GEAR_KEYS.reduce((s, k) => s + p.army.siegeGear[k], 0);
-  const enginesManned = GEAR_KEYS.reduce((s, k) => s + crewed[k], 0);
-  const enginesUnmanned = enginesBuilt - enginesManned;
-  const engineersBusy = GEAR_KEYS.reduce((s, k) => s + crewed[k] * SIEGE_GEAR[k].crew, 0);
-  const engineersIdleCount = Math.max(0, p.army.siegeEngineers - engineersBusy);
   const revengeOpen = p.recentAttackers.filter(
     (a) => world.meta.tickNumber - a.tick <= 108 && !p.revengeUsed.includes(a.playerId),
   );
@@ -239,7 +215,7 @@ export default async function CommandView({
       <Panel title={`The ${settlementTitle(p)} of ${p.name} — ${RACE_NAMES[p.race]}`}>
         <div className="throne">
           <span className="throne-portrait">
-            <Art path={`races/${p.race}`} size={230} title={RACE_NAMES[p.race]} />
+            <Art path={`races/${p.race}`} size={210} title={RACE_NAMES[p.race]} />
             <span className="cap">{RACE_NAMES[p.race]}</span>
           </span>
           <div className="throne-body">
@@ -607,105 +583,6 @@ export default async function CommandView({
       <Panel title="The People — your census">
         <Census player={p} />
       </Panel>
-
-      <Panel title="The Collegium — your research">
-        <ResearchView player={p} discount={researchDiscount(p.clanId ? world.clans[p.clanId] : undefined)} />
-      </Panel>
-
-      <div className="panel-row">
-        <Panel title={`The Siege Train — ${enginesManned} of ${enginesBuilt} engines manned`}>
-          <div className="stat-grid">
-            <StatTile
-              icon={<TiredArt path="units/engineer" stamina={p.army.stamina} size={46} title="Siege engineers" race={p.race} />}
-              label="Engineer crews"
-              value={fmt(p.army.siegeEngineers)}
-              sub={`${fmt(engineersBusy)} manning · ${fmt(engineersIdleCount)} idle`}
-              tone={enginesUnmanned > 0 ? "warn" : undefined}
-            />
-            <StatTile
-              icon={<BuildingArt id="war_foundry" level={level(p, "war_foundry")} size={46} title="Engine Yard" integrity={structureIntegrity(p, "war_foundry")} />}
-              label="Engine Yard"
-              value={`level ${level(p, "war_foundry")} / ${maxLevel("war_foundry")}`}
-              sub={nextFoundrySteps.length > 0 ? `next: ${nextFoundrySteps.map((s) => s.name).join(" & ")}` : "the full ladder is forged"}
-            />
-            {GEAR_KEYS.map((key) => {
-              const built = p.army.siegeGear[key];
-              const manned = crewed[key];
-              return (
-                <StatTile
-                  key={key}
-                  icon={<Art path={`siege/${key}`} size={46} title={WEAPON_NAME[key]} />}
-                  label={WEAPON_NAME[key]}
-                  value={
-                    <>
-                      {fmt(manned)}
-                      <span style={{ color: "var(--ink-soft)", fontWeight: 400 }}> / {fmt(built)}</span>
-                    </>
-                  }
-                  sub={built === 0 ? `none built · crew ${SIEGE_GEAR[key].crew}` : `manned / built · crew ${SIEGE_GEAR[key].crew}`}
-                  tone={built > 0 && manned < built ? "warn" : built > 0 ? "good" : undefined}
-                />
-              );
-            })}
-          </div>
-          {enginesUnmanned > 0 ? (
-            <p className="siege-warn" style={{ marginTop: 8 }}>
-              ⚠ <b>{enginesUnmanned}</b> of your <b>{enginesBuilt}</b> engines stand <b>unmanned</b> —
-              they can&apos;t fire without crews.{" "}
-              <Link href="/siege">🔧 Train engineers at the Siege Works →</Link>
-            </p>
-          ) : (
-            <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 8, marginBottom: 0 }}>
-              {RACES[p.race].siege !== 1 && (
-                <>
-                  {RACE_NAMES[p.race]} work engines at{" "}
-                  <b>×{RACES[p.race].siege.toFixed(2).replace(/0$/, "")}</b> force.{" "}
-                </>
-              )}
-              <Link href="/siege">To the Siege Works →</Link>
-            </p>
-          )}
-        </Panel>
-
-        <Panel title="The Shadow Work — spies & scouts">
-          <div className="stat-grid">
-            <StatTile
-              icon={<Art path="units/spy" size={46} title="Spies" race={p.race} />}
-              label="Spies"
-              value={fmt(p.army.spies)}
-              sub={`up to ${fmt(covertCap(p, "spy"))} of your own`}
-            />
-            <StatTile
-              icon={<Art path="units/scout" size={46} title="Scouts" race={p.race} />}
-              label="Scouts"
-              value={fmt(p.army.scouts)}
-              sub={`up to ${fmt(covertCap(p, "scout"))} of your own. They are your only guard against spies`}
-            />
-            <StatTile
-              icon={<BuildingArt id="shadow_guild" level={level(p, "shadow_guild")} size={46} title="Shadow Guild" integrity={structureIntegrity(p, "shadow_guild")} />}
-              label="Shadow Guild"
-              value={`level ${level(p, "shadow_guild")}`}
-              sub="one spy mission per level, and stronger spies"
-            />
-            <StatTile
-              icon={<BuildingArt id="rangers_lodge" level={level(p, "rangers_lodge")} size={46} title="Ranger's Lodge" integrity={structureIntegrity(p, "rangers_lodge")} />}
-              label="Ranger's Lodge"
-              value={`level ${level(p, "rangers_lodge")}`}
-              sub="one scouting mission per level, and a stronger watch"
-            />
-          </div>
-          <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginTop: 8, marginBottom: 0 }}>
-            {RACES[p.race].spy !== 1 && (
-              <>
-                {RACE_NAMES[p.race]} run missions at <b>×{RACES[p.race].spy.toFixed(2).replace(/0$/, "")}</b>{" "}
-                effect.{" "}
-              </>
-            )}
-            Train them at the <Link href="/train">Levy</Link>; loose them from the{" "}
-            <Link href="/rankings">Rankings</Link>.
-          </p>
-        </Panel>
-      </div>
 
       {paying.length > 0 && (
         <Panel title="Paying war reparations">

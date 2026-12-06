@@ -1,12 +1,11 @@
 // The Collegium Examination — 25 questions that teach the manual.
 //
 // NOT a test. Every answer is revealed the moment it is given, with the reason
-// and a link to the chapter it came from, and the endowment is paid for
-// FINISHING rather than for scoring. A quiz that gates a reward behind a pass
-// mark teaches people to hunt for answers; one that explains itself as you go
-// teaches the game. The score at the end is a boast, not a grade.
+// and a link to the chapter it came from. The endowment is paid on reaching
+// EXAM_PASS_MARK, but a miss can be retaken at once, free, as often as needed —
+// so the explanations, not the mark, are the point.
 //
-// Sat once per age. It vanishes from the realm the moment it is finished — a
+// Endowed once per age. It vanishes from the realm the moment it is passed — a
 // tutorial that lingers after you have done it is clutter, and the endowment
 // can only ever be paid once (see the `exam` command in lib/server/pipeline.ts).
 //

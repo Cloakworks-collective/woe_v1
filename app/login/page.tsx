@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Flash } from "@/components/Flash";
+import { ART_VERSION } from "@/components/Art";
 import { NameField } from "@/components/NameField";
 import { RACES, RACE_NAMES } from "@/lib/constants";
 import type { Race, RaceModifiers } from "@/lib/constants/races";
@@ -15,41 +16,74 @@ import { getWorld } from "@/lib/server/world";
 
 export const dynamic = "force-dynamic";
 
-// The six peoples, as a muster line. Tone = the race's heraldic tincture,
-// held muted so the six read as one banner-hall, not a rainbow. Boon is honest
+// The six peoples, each shown by its Military Advisor standing for it at the
+// muster. Tone = the race's heraldic tincture, for its banner. Boon is honest
 // to the race modifiers in lib/constants/races.ts.
 const CHAMPIONS: { race: Race; tone: string; boon: string }[] = [
-  { race: "human", tone: "#8a2d2a", boon: "Plenty & spycraft" },
-  { race: "elf", tone: "#3f6130", boon: "Archers & the greenwood" },
-  { race: "orc", tone: "#9a4a1e", boon: "The cavalry horde" },
-  { race: "troll", tone: "#59636e", boon: "Stone & siege engines" },
+  { race: "human", tone: "#9b2f2a", boon: "Plenty & spycraft" },
+  { race: "elf", tone: "#3f6a33", boon: "Archers & the greenwood" },
+  { race: "orc", tone: "#a3501f", boon: "The cavalry horde" },
+  { race: "troll", tone: "#4f6273", boon: "Stone & siege engines" },
   { race: "dwarf", tone: "#8a6a2f", boon: "The iron wall" },
-  { race: "gnoll", tone: "#a98526", boon: "Jackal spymasters" },
+  { race: "gnoll", tone: "#9a7a1f", boon: "Jackal spymasters" },
 ];
 
-// The ledger of gifts & burdens — every race modifier as a % against an
-// unmodified 1.0 (lib/constants/races.ts; balanced by equal-cost army power,
-// not sum-zero). For costs, lower is the gift.
-const BONUS_ROWS: { label: string; get: (m: RaceModifiers) => number; goodWhenLow?: boolean }[] = [
-  { label: "Food", get: (m) => m.production.food },
-  { label: "Wood", get: (m) => m.production.wood },
-  { label: "Stone", get: (m) => m.production.stone },
-  { label: "Ore", get: (m) => m.production.ore },
-  { label: "Defence", get: (m) => m.defence },
-  { label: "Walls", get: (m) => m.walls },
-  { label: "Footmen", get: (m) => m.units.footman },
-  { label: "Archers", get: (m) => m.units.archer },
-  { label: "Cavalry", get: (m) => m.units.cavalry },
-  { label: "Siege", get: (m) => m.siege },
-  { label: "Spying", get: (m) => m.spy },
-  { label: "Scouting", get: (m) => m.scout },
+// The war ledger: every race modifier against an unmodified 1.0, drawn as a
+// bar out of a centre line (lib/constants/races.ts; balanced by equal-cost
+// army power, not sum-zero). For costs, lower is the gift.
+const LEDGER: { group: string; rows: { label: string; get: (m: RaceModifiers) => number; goodWhenLow?: boolean }[] }[] = [
+  {
+    group: "The land",
+    rows: [
+      { label: "Food", get: (m) => m.production.food },
+      { label: "Wood", get: (m) => m.production.wood },
+      { label: "Stone", get: (m) => m.production.stone },
+      { label: "Ore", get: (m) => m.production.ore },
+    ],
+  },
+  {
+    group: "The host",
+    rows: [
+      { label: "Footmen", get: (m) => m.units.footman },
+      { label: "Archers", get: (m) => m.units.archer },
+      { label: "Cavalry", get: (m) => m.units.cavalry },
+      { label: "Siege", get: (m) => m.siege },
+    ],
+  },
+  {
+    group: "The walls & the shadows",
+    rows: [
+      { label: "Defence", get: (m) => m.defence },
+      { label: "Walls", get: (m) => m.walls },
+      { label: "Spying", get: (m) => m.spy },
+      { label: "Scouting", get: (m) => m.scout },
+    ],
+  },
 ];
 
-function BonusValue({ value, goodWhenLow }: { value: number; goodWhenLow?: boolean }) {
+/** How far a bar reaches: ±40% fills its half of the track. */
+const LEDGER_SPAN = 40;
+
+function LedgerRow({ label, value, goodWhenLow }: { label: string; value: number; goodWhenLow?: boolean }) {
   const pct = Math.round((value - 1) * 100);
-  if (pct === 0) return <b className="bonus-zero">0%</b>;
   const good = goodWhenLow ? pct < 0 : pct > 0;
-  return <b className={good ? "bonus-good" : "bonus-bad"}>{pct > 0 ? `+${pct}%` : `${pct}%`}</b>;
+  const reach = Math.min(1, Math.abs(pct) / LEDGER_SPAN);
+  return (
+    <div className="lp-row">
+      <span className="lp-row-label">{label}</span>
+      <span className="lp-track" aria-hidden>
+        {pct !== 0 && (
+          <span
+            className={`lp-bar ${good ? "is-gift" : "is-burden"} ${pct > 0 ? "to-right" : "to-left"}`}
+            style={{ ["--reach" as string]: reach }}
+          />
+        )}
+      </span>
+      <b className={`lp-row-val ${pct === 0 ? "is-even" : good ? "is-gift" : "is-burden"}`}>
+        {pct === 0 ? "—" : pct > 0 ? `+${pct}%` : `${pct}%`}
+      </b>
+    </div>
+  );
 }
 
 export default async function LoginPage({
@@ -84,176 +118,108 @@ export default async function LoginPage({
   const devDoor = dev !== undefined && devOpenAdmin();
   const contending = Object.keys(world.players).length;
 
+  const shield = NEWCOMER_SHIELD_HOURS;
+  const souls = START.IDLE_PEASANTS + START.LIGHT_FOOTMEN;
+
   return (
-    <main className="mst-page">
-      <div className="mst-grain" aria-hidden />
-      <div className="mst-ticks" aria-hidden>
-        <span className="mst-crop tl" />
-        <span className="mst-crop tr" />
-        <span className="mst-crop bl" />
-        <span className="mst-crop br" />
-        <span className="mst-guide-v" />
-        <span className="mst-guide-h" />
-      </div>
+    <main className="lp">
+      <div className="lp-grain" aria-hidden />
 
-      {/* Heraldic sigil watermark — crossed swords beneath a crown. */}
-      <svg className="mst-sigil" viewBox="0 0 260 210" fill="none" aria-hidden>
-        {/* crown */}
-        <path
-          d="M96 60 L104 30 L120 50 L130 22 L140 50 L156 30 L164 60 Z"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <path d="M96 60 H164" stroke="currentColor" strokeWidth="3" />
-        <circle cx="104" cy="30" r="4" fill="currentColor" />
-        <circle cx="130" cy="22" r="4.5" fill="currentColor" />
-        <circle cx="156" cy="30" r="4" fill="currentColor" />
-        {/* crossed swords */}
-        <path d="M70 196 L182 78" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        <path d="M190 196 L78 78" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        <path d="M168 66 L196 94" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        <path d="M92 66 L64 94" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        {/* crossguards */}
-        <path d="M150 108 L178 136" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-        <path d="M110 108 L82 136" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-      </svg>
+      <header className="lp-top">
+        <span className="lp-dateline">
+          {world.meta.eraName} <i aria-hidden>·</i> turn {world.meta.tickNumber.toLocaleString("en-US")} <i aria-hidden>·</i>{" "}
+          {contending} {contending === 1 ? "banner" : "banners"} raised
+        </span>
+        <a className="lp-watch" href="/spectate">Watch the realm live →</a>
+      </header>
 
-      <div className="mst-hero">
-        {err && (
-          <div className="mst-flash">
-            <Flash err={err} />
-          </div>
-        )}
+      <FoundingForm>
+        <section className="lp-hero">
+          {err && (
+            <div className="lp-flash">
+              <Flash err={err} />
+            </div>
+          )}
+          <h1 className="lp-title">
+            War <span>of</span> Empires
+          </h1>
+          <p className="lp-tagline">Choose your people. Raise a banner. Race for the throne.</p>
 
-        <div className="mst-dateline">
-          <span>{world.meta.eraName}</span>
-          <i />
-          <span>
-            Turn <b>{world.meta.tickNumber.toLocaleString()}</b>
-          </span>
-          <i />
-          <span>
-            <b>{contending}</b> banners raised
-          </span>
-        </div>
+          {(world.meta.betweenAges || world.meta.endedAt) && (
+            <div className="lp-flash">
+              <Flash
+                err={
+                  world.meta.betweenAges
+                    ? "No age is open. The next one has not begun — come back when it dawns."
+                    : `${world.meta.eraName} has ended. Its final ladder stands; the next age has not begun.`
+                }
+              />
+            </div>
+          )}
 
-        <h1 className="mst-title">
-          WAR<span className="amp">of</span>EMPIRES
-        </h1>
-        <p className="mst-tagline">Raise a banner at first light. Race for the throne.</p>
-
-        {(world.meta.betweenAges || world.meta.endedAt) && (
-          <div className="mst-flash">
-            <Flash
-              err={
-                world.meta.betweenAges
-                  ? "No age is open. The next one has not begun — come back when it dawns."
-                  : `${world.meta.eraName} has ended. Its final ladder stands; the next age has not begun.`
-              }
-            />
-          </div>
-        )}
-
-        {/* The founding: race muster + charter, one form. */}
-        <FoundingForm>
-          <fieldset className="mst-muster" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="mst-charter-eyebrow" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-              Choose your people
-            </legend>
+          {/* THE MUSTER — six champions on the rampart. The chosen one steps
+              into the torchlight; :has() does the rest, no script. */}
+          <fieldset className="lp-muster">
+            <legend className="lp-sr">Choose your people</legend>
             {CHAMPIONS.map(({ race, tone, boon }, i) => (
-              <label
-                key={race}
-                className="mst-champ"
-                style={{ ["--tone" as string]: tone }}
-              >
+              <label key={race} className="lp-champ" style={{ ["--tone" as string]: tone }}>
                 <input type="radio" name="race" value={race} defaultChecked={i === 0} />
-                <span className="mst-standard">
-                  <span className="mst-pole" />
-                  <span className="mst-pennant" />
-                </span>
-                <span className="mst-roundel">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/art/races/${race}.png`} alt={RACE_NAMES[race]} />
-                </span>
-                <span className="mst-plate">{RACE_NAMES[race]}</span>
-                <span className="mst-boon">{boon}</span>
+                <span className="lp-banner" aria-hidden />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="lp-figure" src={`/art/advisors/${race}/military.png?v=${ART_VERSION}`} alt="" width={192} height={192} />
+                <span className="lp-name">{RACE_NAMES[race]}</span>
+                <span className="lp-boon">{boon}</span>
               </label>
             ))}
+            <span className="lp-rampart" aria-hidden />
           </fieldset>
+        </section>
 
-          {/* Gifts & burdens of the chosen people — swaps with the radio via :has(). */}
-          <div className="mst-boons">
-            {CHAMPIONS.map(({ race }) => (
-              <div key={race} className="mst-boonlist" data-race={race}>
-                <h3>Gifts &amp; burdens of the {RACE_NAMES[race]}</h3>
-                {BONUS_ROWS.map(({ label, get, goodWhenLow }) => (
-                  <span key={label} className="bonus-row">
-                    <span>{label}</span>
-                    <BonusValue value={get(RACES[race])} goodWhenLow={goodWhenLow} />
-                  </span>
-                ))}
-                {race === "human" && (
-                  <span className="bonus-row" style={{ gridColumn: "1 / -1", justifyContent: "center" }}>
-                    <i>The generalists — plenty in every field, spies without equal.</i>
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <section className="mst-charter">
-            <svg className="mst-seal" viewBox="0 0 64 64" aria-hidden>
-              <circle cx="32" cy="32" r="27" fill="#7c1f16" />
-              <circle cx="32" cy="32" r="27" fill="none" stroke="#3f0d08" strokeWidth="1.5" />
-              <circle cx="32" cy="32" r="21" fill="none" stroke="#a83a2c" strokeWidth="1.5" strokeDasharray="2 3" />
-              {/* embossed crown */}
-              <path
-                d="M22 38 L24 26 L28 33 L32 24 L36 33 L40 26 L42 38 Z"
-                fill="#9c3125"
-                stroke="#4a0f09"
-                strokeWidth="1.4"
-                strokeLinejoin="round"
-              />
-              <path d="M22 41 H42" stroke="#4a0f09" strokeWidth="2" strokeLinecap="round" />
-              {/* wax drip */}
-              <path d="M30 58 q2 6 4 0" fill="#7c1f16" />
-            </svg>
-            <div className="mst-charter-eyebrow">Found your empire</div>
-            <div className="mst-charter-body">
-              <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
-                <NameField />
-                <RaiseButton label={returning ? "Raise the banner" : "Play instantly as guest"} />
-              </div>
-              <p className="mst-fineprint">
-                {returning ? (
-                  <>
-                    Welcome back — this founds <b>this age&apos;s</b> empire under the account you
-                    already hold. One empire per age; the name and the people are yours to choose
-                    again.
-                  </>
-                ) : (
-                  <>
-                    No account, no email — the throne is yours the moment you click. You begin with
-                    {START.GOLD.toLocaleString("en-US")} gold, {START.RESOURCES_EACH.toLocaleString("en-US")} of each resource,{" "}
-                    {(START.IDLE_PEASANTS + START.LIGHT_FOOTMEN).toLocaleString("en-US")} souls, and a {NEWCOMER_SHIELD_HOURS}-hour
-                    shield. A guest&apos;s kingdom lasts those {NEWCOMER_SHIELD_HOURS} hours:{" "}
-                    <b>save it</b> with Google, Discord or email at any point to keep it and step
-                    into the wider realm.
-                  </>
-                )}
-              </p>
+        {/* The war ledger of the chosen people — swaps with the radio via :has(). */}
+        <section className="lp-ledger" aria-live="polite">
+          {CHAMPIONS.map(({ race, boon }) => (
+            <div key={race} className="lp-ledger-race" data-race={race}>
+              <h2 className="lp-ledger-title">
+                The {RACE_NAMES[race]}
+                <span>{boon}</span>
+              </h2>
+              {LEDGER.map((g) => (
+                <div key={g.group} className="lp-ledger-group">
+                  <h3>{g.group}</h3>
+                  {g.rows.map((r) => (
+                    <LedgerRow key={r.label} label={r.label} value={r.get(RACES[race])} goodWhenLow={r.goodWhenLow} />
+                  ))}
+                </div>
+              ))}
             </div>
-          </section>
-        </FoundingForm>
-      </div>
+          ))}
+        </section>
 
-      <section className="mst-return">
-        <h2>{returning ? "Signed in" : "Or sign in to keep your realm"}</h2>
+        <section className="lp-charter">
+          <h2 className="lp-charter-title">Found your empire</h2>
+          <div className="lp-charter-row">
+            <NameField />
+            <RaiseButton label={returning ? "Raise the banner" : "Play now — no account"} />
+          </div>
+          <p className="lp-fine">
+            {returning ? (
+              <>Welcome back. This founds <b>this age&apos;s</b> empire under your account — the name and the people are yours to choose again.</>
+            ) : (
+              <>
+                You begin with {START.GOLD.toLocaleString("en-US")} gold, {START.RESOURCES_EACH.toLocaleString("en-US")} of each
+                resource, {souls.toLocaleString("en-US")} souls and a {shield}-hour shield. A guest kingdom lasts {shield} hours —{" "}
+                <b>save it</b> any time to keep it.
+              </>
+            )}
+          </p>
+        </section>
+      </FoundingForm>
+
+      <section className="lp-gate">
+        <h2>{returning ? "Signed in" : "Played before?"}</h2>
         {returning ? (
-          <p style={{ fontSize: 13.5, color: "#7a5a2e" }}>
-            Your account is recognised — you simply have no empire in{" "}
-            <b>{world.meta.eraName}</b> yet. Raise a banner above and the age is yours to enter.
+          <p className="lp-fine">
+            Your account is recognised — you have no empire in <b>{world.meta.eraName}</b> yet. Raise a banner and the age is yours.
           </p>
         ) : devAuth ? (
           <div className="gate-keys">
@@ -263,37 +229,24 @@ export default async function LoginPage({
                 <span>Dev — enter as a saved account</span>
               </button>
             </form>
-            <p className="gate-note">
-              No Supabase keys are set, so Google, Discord and email are replaced by this local
-              stand-in. It is refused outright in a production build.
-            </p>
+            <p className="gate-note">No Supabase keys are set, so this local stand-in replaces Google, Discord and email.</p>
           </div>
         ) : (
           <>
             <SignInButtons />
-            <p className="gate-note">
-              Played before? The same buttons bring you back to your realm. One account,
-              kept across every age.
-            </p>
+            <p className="gate-note">One account, kept across every age.</p>
           </>
         )}
-
         {devDoor && (
-          <div className="mst-devlist">
-            <div className="mst-devlist-head">⚙ Dev — the chamber is unlocked</div>
-            <p style={{ fontSize: 13 }}>
-              Enter any existing empire from the{" "}
-              <a href="/admin">Crown Chamber&apos;s Ledger of Souls →</a>
-            </p>
-          </div>
+          <p className="lp-fine">
+            ⚙ The chamber is unlocked — enter any empire from the <a href="/admin">Crown Chamber →</a>
+          </p>
         )}
-
-        <p className="mst-colophon">
-          One turn every {TURN_MINUTES} minutes · settlers arrive at dawn · the ladder is the world.
-          {" · "}
-          <a href="/spectate">🔭 Watch the realm live →</a>
-        </p>
       </section>
+
+      <footer className="lp-foot">
+        One turn every {TURN_MINUTES} minutes · settlers arrive at dawn · the ladder is the world.
+      </footer>
     </main>
   );
 }

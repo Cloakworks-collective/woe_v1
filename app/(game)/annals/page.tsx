@@ -23,7 +23,7 @@ export default async function AnnalsPage() {
     <>
       <LearnLink href="/guide#winning">How an era is won &amp; named</LearnLink>
       <p style={{ margin: "0 0 8px", fontSize: 13.5 }}>
-        The age still burning is elsewhere: <Link href="/battles">🌍 World Chronicle</Link> ·{" "}
+        The age still burning is elsewhere: <Link href="/battles">🌍 the Herald</Link> ·{" "}
         <Link href="/rankings/records">🏆 Records of the Age ({world.meta.eraName})</Link>
       </p>
 

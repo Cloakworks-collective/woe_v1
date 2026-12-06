@@ -482,7 +482,7 @@ export default function GuidePage() {
           <b>{Math.round(MERCENARIES.CAP_RATIO * 100)}% of the regulars of their own arm</b>, they
           take a Muster Hall bed like anyone else, and they are{" "}
           <b>paid off the moment too few of your own remain to command them</b>. They score{" "}
-          <b>{pc(SCORE.MERC_POWER_FACTOR)}</b> of what a regular does on the ladder and never count toward the army floors.
+          <b>{pc(SCORE.MERC_POWER_FACTOR)}</b> of what a regular does on the ladder and never count toward the victory floors.
         </p>
         <h4 id="veterancy">Veterancy &amp; stamina</h4>
         <ul>
@@ -1479,7 +1479,7 @@ export default function GuidePage() {
             ruler&apos;s marks follow them to any clan.
           </li>
           <li>No new truce in that war for {TRUCE.AFTER_BREAK_DAYS} days.</li>
-          <li>The world chronicle names who did it.</li>
+          <li>The Herald names who did it.</li>
         </ul>
         <p>
           <b>What a mark costs.</b> Each is {Math.round(TRUST.TAX_PER_POINT * 100)}% more lost on what you{" "}

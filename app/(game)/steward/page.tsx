@@ -4,6 +4,8 @@ import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
 import { Flash } from "@/components/Flash";
 import { Panel } from "@/components/Panel";
+import { Art } from "@/components/Art";
+import { BuildingArt } from "@/components/BuildingArt";
 import { StewardOrderForm } from "@/components/StewardOrderForm";
 import {
   CIVILIAN_BUILDINGS,
@@ -20,7 +22,6 @@ import {
   type OrderAction,
   type OrderCondition,
 } from "@/lib/engine";
-import { buildingCost } from "@/lib/engine";
 import { getGame } from "@/lib/server/session";
 import { fmt } from "@/lib/format";
 
@@ -57,6 +58,19 @@ function describeOrder(c: OrderCondition, a: OrderAction): string {
   return `Once ${once}, the Steward will ${then}${how}.`;
 }
 
+/** The picture of what an order will do. */
+function OrderArt({ a, race }: { a: OrderAction; race: string }) {
+  const size = 44;
+  switch (a.kind) {
+    case "trainTroops": return <Art path={`units/${a.type}`} race={race} size={size} title={a.type} />;
+    case "trainEngineers": return <Art path="units/engineer" race={race} size={size} title="Siege engineers" />;
+    case "trainSpies": return <Art path="units/spy" race={race} size={size} title="Spies" />;
+    case "trainScouts": return <Art path="units/scout" race={race} size={size} title="Scouts" />;
+    case "build": return <BuildingArt id={a.building} level={1} size={size} title={buildingName(a.building)} />;
+    case "setTax": return <Art path="resources/gold" size={size} title="Tax" />;
+  }
+}
+
 /** How far a training order has got. */
 function progress(a: OrderAction): string | null {
   if (!("remaining" in a)) return null;
@@ -69,7 +83,7 @@ function QueueCancel({ name, index, path }: { name: string; index: number; path:
     <CmdForm name={name} path={path}>
       <input type="hidden" name="index" value={index} />
       <ReqTip heading="Remove from queue" body="Drop this entry from the Steward's queue — it won't be built or studied, and later entries move up.">
-        <Btn className="btn" aria-label="Remove from queue">✕</Btn>
+        <Btn className="btn btn-mini btn-recall sof-remove" aria-label="Remove from queue">✕ Remove</Btn>
       </ReqTip>
     </CmdForm>
   );
@@ -133,14 +147,11 @@ export default async function StewardPage({
               <tbody>
                 {bq.map((id, i) => {
                   const target = level(p, id) + 1 + bq.slice(0, i).filter((b) => b === id).length;
-                  const cost = buildingCost(id, target);
                   return (
                     <tr key={`${id}-${i}`}>
                       <td>{i + 1}.</td>
+                      <td className="sq-art"><BuildingArt id={id} level={target} size={40} title={buildingName(id)} /></td>
                       <td><b>{buildingName(id)}</b> → level {target}</td>
-                      <td className="num" style={{ fontSize: 13.5 }}>
-                        🪙{fmt(cost.gold)} 🪵{fmt(cost.wood)} 🪨{fmt(cost.stone)} ⚒️{fmt(cost.ore)}
-                      </td>
                       <td><QueueCancel name="queueBuildCancel" index={i} path="/steward" /></td>
                     </tr>
                   );
@@ -159,6 +170,7 @@ export default async function StewardPage({
                 {rq.map((e, i) => (
                   <tr key={`${e.field}-${e.toLevel}`}>
                     <td>{i + 1}.</td>
+                    <td className="sq-art"><Art path={`research/${e.field}`} size={40} title={fieldName(e.field)} /></td>
                     <td>
                       <b>{fieldName(e.field)}</b> → level {e.toLevel}
                       {researchLevel(p, e.field) >= e.toLevel && " (reached)"}
@@ -182,7 +194,8 @@ export default async function StewardPage({
           <ul className="sof-list">
             {orders.map((o) => (
               <li key={o.id} className="sof-item">
-                <div>
+                <OrderArt a={o.then} race={p.race} />
+                <div className="sof-item-text">
                   <span>📜 {describeOrder(o.when, o.then)}</span>
                   {(progress(o.then) || conditionMet(p, o.when)) && (
                     <span className="sof-status">
@@ -192,7 +205,7 @@ export default async function StewardPage({
                 </div>
                 <CmdForm name="orderRemove" path="/steward">
                   <input type="hidden" name="orderId" value={o.id} />
-                  <Btn className="btn btn-mini btn-recall" aria-label="Remove this standing order" title="The Steward stops watching for this and never acts on it.">
+                  <Btn className="btn btn-mini btn-recall sof-remove" aria-label="Remove this standing order" title="The Steward stops watching for this and never acts on it.">
                     ✕ Remove
                   </Btn>
                 </CmdForm>

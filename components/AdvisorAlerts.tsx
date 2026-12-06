@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { Art } from "@/components/Art";
+import { Dismissible } from "@/components/Dismissible";
 import { Glyph, glyphs } from "@/components/Glyph";
-import { advisorFor, advisorHref, type AdvisorKey } from "@/lib/constants/advisors";
+import {
+  advisorFor,
+  advisorHref,
+  type AdvisorKey,
+} from "@/lib/constants/advisors";
 import {
   bareTiers,
   buildingIntegrity,
@@ -17,7 +22,14 @@ import {
   type Player,
 } from "@/lib/engine";
 import type { BuildingId } from "@/lib/constants/buildings";
-import { CASUALTY_SPLIT, HOUSING_PER_HEARTHSTEAD, MERCENARIES, POP_GROWTH, SCATTERING, WALL_REPAIR_COST_FACTOR } from "@/lib/constants";
+import {
+  CASUALTY_SPLIT,
+  HOUSING_PER_HEARTHSTEAD,
+  MERCENARIES,
+  POP_GROWTH,
+  SCATTERING,
+  WALL_REPAIR_COST_FACTOR,
+} from "@/lib/constants";
 
 const STORE_NAMES: { id: BuildingId; name: string }[] = [
   { id: "counting_house", name: "Counting House" },
@@ -31,11 +43,23 @@ const STORE_NAMES: { id: BuildingId; name: string }[] = [
  *  the engine, so a cracked one quietly earns less every single tick. */
 const WORKS: { id: BuildingId; name: string; costs: string }[] = [
   { id: "grange", name: "Grange", costs: "food from your farmers" },
-  { id: "sawyers_mill", name: "Sawyer's Mill", costs: "timber from your lumberjacks" },
-  { id: "masons_quarry", name: "Mason's Quarry", costs: "stone from your quarrymen" },
+  {
+    id: "sawyers_mill",
+    name: "Sawyer's Mill",
+    costs: "timber from your lumberjacks",
+  },
+  {
+    id: "masons_quarry",
+    name: "Mason's Quarry",
+    costs: "stone from your quarrymen",
+  },
   { id: "deepvein_mine", name: "Deepvein Mine", costs: "ore from your miners" },
   { id: "collegium", name: "Collegium", costs: "research from your scholars" },
-  { id: "market_square", name: "Market Square", costs: "the load every caravan carries" },
+  {
+    id: "market_square",
+    name: "Market Square",
+    costs: "the load every caravan carries",
+  },
 ];
 
 /**
@@ -83,13 +107,18 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: "the granaries are empty — the empire is frozen",
       body: (
         <>
-          Food hit zero, so production, research, tax income, growth, and attacks are all suspended
-          until your people eat — and upkeep is taken <i>before</i> each harvest, so one farmer&apos;s
-          tick won&apos;t save you. Buy food now, or assign more farmers.
+          Food hit zero, so production, research, tax income, growth, and
+          attacks are all suspended until your people eat — and upkeep is taken{" "}
+          <i>before</i> each harvest, so one farmer&apos;s tick won&apos;t save
+          you. Buy food now, or assign more farmers.
         </>
       ),
       ctas: [
-        { href: "/market#buy-food", label: "⚖ Buy food at the Bazaar", primary: true },
+        {
+          href: "/market#buy-food",
+          label: "⚖ Buy food at the Bazaar",
+          primary: true,
+        },
         { href: "/train#w-farmers", label: "👥 Assign farmers", primary: true },
       ],
       manual: "/guide#grow",
@@ -106,15 +135,15 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: "your people are about to scatter",
       body: (
         <>
-          Only <b>{mil}</b> soldiers guard <b>{civ}</b> civilians — below the <b>{scatterLine}</b>{" "}
-          needed to hold the {Math.round(SCATTERING.TROOP_RATIO * 100)}% line. At the next dawn, unprotected peasants will walk away for
-          good, and lost population drags your ranking down hard. Raise more troops above the line
-          before then.
+          Only <b>{mil}</b> soldiers guard <b>{civ}</b> civilians — below the{" "}
+          <b>{scatterLine}</b> needed to hold the{" "}
+          {Math.round(SCATTERING.TROOP_RATIO * 100)}% line. At the next dawn,
+          unprotected peasants will walk away for good, and lost population
+          drags your ranking down hard. Raise more troops above the line before
+          then.
         </>
       ),
-      ctas: [
-        { href: "/troops#train", label: "⚔ Raise troops", primary: true },
-      ],
+      ctas: [{ href: "/troops#train", label: "⚔ Raise troops", primary: true }],
       manual: "/guide#battle",
     });
   }
@@ -129,14 +158,21 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: "the walls are breached",
       body: (
         <>
-          {theWallName(p)} is battered to <b>{Math.round(p.wallIntegrity * 100)}%</b> — and the
-          rubble frightens off settlers: whole and fully manned it would draw{" "}
-          <b>{wallLvl * POP_GROWTH.WALLS_PER_LEVEL}</b> a day, and today it draws <b>{wallsGrowth(p)}</b>. A repair costs
-          only {Math.round(WALL_REPAIR_COST_FACTOR * 100)}% of the damage in materials; send the masons before the next assault.
+          {theWallName(p)} is battered to{" "}
+          <b>{Math.round(p.wallIntegrity * 100)}%</b> — and the rubble frightens
+          off settlers: whole and fully manned it would draw{" "}
+          <b>{wallLvl * POP_GROWTH.WALLS_PER_LEVEL}</b> a day, and today it
+          draws <b>{wallsGrowth(p)}</b>. A repair costs only{" "}
+          {Math.round(WALL_REPAIR_COST_FACTOR * 100)}% of the damage in
+          materials; send the masons before the next assault.
         </>
       ),
       ctas: [
-        { href: "/buildings?tab=military#b-walls", label: "🧱 Repair the walls", primary: true },
+        {
+          href: "/buildings?tab=military#b-walls",
+          label: "🧱 Repair the walls",
+          primary: true,
+        },
       ],
       manual: "/guide#defense",
     });
@@ -156,14 +192,20 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: "there are no beds for the dawn's settlers",
       body: (
         <>
-          <b>{perDay}</b> settlers will arrive at dawn but only <b>{vacant}</b> bed
-          {vacant === 1 ? "" : "s"} stand{vacant === 1 ? "s" : ""} empty — the other{" "}
-          <b>{turnedAway}</b> will find no roof and walk on, <b>lost for good</b> (arrivals are never
-          queued). Every Hearthstead houses 10; raise them ahead of the crowd.
+          <b>{perDay}</b> settlers will arrive at dawn but only <b>{vacant}</b>{" "}
+          bed
+          {vacant === 1 ? "" : "s"} stand{vacant === 1 ? "s" : ""} empty — the
+          other <b>{turnedAway}</b> will find no roof and walk on,{" "}
+          <b>lost for good</b> (arrivals are never queued). Every Hearthstead
+          houses 10; raise them ahead of the crowd.
         </>
       ),
       ctas: [
-        { href: "/buildings#b-hearthstead", label: "🏠 Raise Hearthsteads", primary: true },
+        {
+          href: "/buildings#b-hearthstead",
+          label: "🏠 Raise Hearthsteads",
+          primary: true,
+        },
       ],
       manual: "/guide#grow",
     });
@@ -171,7 +213,9 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
 
   // 5 · Storehouses bombarded — cracked vaults shelter less and spill goods
   //     back into the open (Treasurer Poll).
-  const brokenStores = STORE_NAMES.filter(({ id }) => level(p, id) > 0 && buildingIntegrity(p, id) < 0.999);
+  const brokenStores = STORE_NAMES.filter(
+    ({ id }) => level(p, id) > 0 && buildingIntegrity(p, id) < 0.999,
+  );
   if (!p.starving && brokenStores.length > 0) {
     alerts.push({
       key: "stores",
@@ -187,13 +231,18 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
               <b>{s.name}</b> ({Math.round(buildingIntegrity(p, s.id) * 100)}%)
             </span>
           ))}{" "}
-          {brokenStores.length === 1 ? "is" : "are"} cracked — each shelters only its capacity ×
-          integrity, so the overflow has spilled back into the open where raiders and spies can take
-          it. Repair the stores to seal your gold and goods away again.
+          {brokenStores.length === 1 ? "is" : "are"} cracked — each shelters
+          only its capacity × integrity, so the overflow has spilled back into
+          the open where raiders and spies can take it. Repair the stores to
+          seal your gold and goods away again.
         </>
       ),
       ctas: [
-        { href: `/buildings#b-${brokenStores[0].id}`, label: "🔧 Repair the storehouses", primary: true },
+        {
+          href: `/buildings#b-${brokenStores[0].id}`,
+          label: "🔧 Repair the storehouses",
+          primary: true,
+        },
       ],
       manual: "/guide#defense",
     });
@@ -205,10 +254,18 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   //      and a shelled Muster Hall stops accepting recruits, and a regent can
   //      go days wondering why growth has stalled. This is the only place the
   //      game says so out loud.
-  const brokenRoofs = ([
-    { id: "hearthstead" as BuildingId, name: "Hearthsteads", loses: "beds for new settlers" },
-    { id: "muster_hall" as BuildingId, name: "Muster Halls", loses: "bunks for new troops" },
-  ]).filter(({ id }) => level(p, id) > 0 && buildingIntegrity(p, id) < 0.999);
+  const brokenRoofs = [
+    {
+      id: "hearthstead" as BuildingId,
+      name: "Hearthsteads",
+      loses: "beds for new settlers",
+    },
+    {
+      id: "muster_hall" as BuildingId,
+      name: "Muster Halls",
+      loses: "bunks for new troops",
+    },
+  ].filter(({ id }) => level(p, id) > 0 && buildingIntegrity(p, id) < 0.999);
   if (!p.starving && brokenRoofs.length > 0) {
     alerts.push({
       key: "roofs",
@@ -224,15 +281,17 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
               <b>{r.name}</b> ({Math.round(buildingIntegrity(p, r.id) * 100)}%)
             </span>
           ))}{" "}
-          {brokenRoofs.length === 1 ? "stands" : "stand"} in ruins. <b>Nobody has been driven out</b>
-          {" "}— every peasant and every soldier you had is still here. What you have lost is{" "}
-          {brokenRoofs.map((r) => r.loses).join(" and ")}, so your empire cannot grow by a single
-          head until the roofs are mended.
+          {brokenRoofs.length === 1 ? "stands" : "stand"} in ruins.{" "}
+          <b>Nobody has been driven out</b> — every peasant and every soldier
+          you had is still here. What you have lost is{" "}
+          {brokenRoofs.map((r) => r.loses).join(" and ")}, so your empire cannot
+          grow by a single head until the roofs are mended.
           <br />
           <i>
-            While you were away this cost you nothing — burnt housing does not count against your
-            settlers until you are back to answer it, so a barrage at three in the morning is not
-            a reason to lose sleep. You are back now, so from this moment it counts. Mend them.
+            While you were away this cost you nothing — burnt housing does not
+            count against your settlers until you are back to answer it, so a
+            barrage at three in the morning is not a reason to lose sleep. You
+            are back now, so from this moment it counts. Mend them.
           </i>
         </>
       ),
@@ -272,14 +331,19 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
               <b>{w.name}</b> ({Math.round(buildingIntegrity(p, w.id) * 100)}%)
             </span>
           ))}{" "}
-          {brokenWorks.length === 1 ? "is" : "are"} damaged, and every one of them pays out{" "}
-          <b>× its integrity</b> — you are losing{" "}
-          {brokenWorks.map((w) => w.costs).join(", ")} on <i>every single tick</i>, not once.
-          Nothing else in the game compounds like an unrepaired workshop: mend them first.
+          {brokenWorks.length === 1 ? "is" : "are"} damaged, and every one of
+          them pays out <b>× its integrity</b> — you are losing{" "}
+          {brokenWorks.map((w) => w.costs).join(", ")} on{" "}
+          <i>every single tick</i>, not once. Nothing else in the game compounds
+          like an unrepaired workshop: mend them first.
         </>
       ),
       ctas: [
-        { href: `/buildings#b-${brokenWorks[0].id}`, label: "🔧 Repair the works", primary: true },
+        {
+          href: `/buildings#b-${brokenWorks[0].id}`,
+          label: "🔧 Repair the works",
+          primary: true,
+        },
       ],
       manual: "/guide#defense",
     });
@@ -298,7 +362,11 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   //     is enough to matter, and a small empire whose whole population is idle
   //     is told regardless of how small it is.
   const idle = p.idlePeasants;
-  if (!p.starving && idle > 0 && (idle >= HOUSING_PER_HEARTHSTEAD || idle === civ)) {
+  if (
+    !p.starving &&
+    idle > 0 &&
+    (idle >= HOUSING_PER_HEARTHSTEAD || idle === civ)
+  ) {
     alerts.push({
       key: "idle",
       variant: "warn",
@@ -307,14 +375,19 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: `${idle} idle peasant${idle === 1 ? "" : "s"} await your word`,
       body: (
         <>
-          Idle hands produce nothing — no gold, no goods, no research. Put them to a trade (farmers
-          feed the realm first, then split the rest across your producers), or raise them into
-          soldiers. Assignment is <b>free and reversible</b>, so there is no reason to leave a
-          single one standing about.
+          Idle hands produce nothing — no gold, no goods, no research. Put them
+          to a trade (farmers feed the realm first, then split the rest across
+          your producers), or raise them into soldiers. Assignment is{" "}
+          <b>free and reversible</b>, so there is no reason to leave a single
+          one standing about.
         </>
       ),
       ctas: [
-        { href: "/train#workers", label: "👥 Assign them to a trade", primary: true },
+        {
+          href: "/train#workers",
+          label: "👥 Assign them to a trade",
+          primary: true,
+        },
         { href: "/troops#train", label: "⚔ Raise them as soldiers" },
       ],
       manual: "/guide#grow",
@@ -336,15 +409,23 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       headline: `${scholars} scholar${scholars === 1 ? " is" : "s are"} studying nothing`,
       body: (
         <>
-          Your Collegium is manned and <b>every point it makes is being thrown away</b> — with no
-          field chosen the turn banks nothing at all, so this is not slow progress, it is no
-          progress. Pick any field and the work starts landing on the very next turn; you can
-          change your mind later for a small loss.
+          Your Collegium is manned and{" "}
+          <b>every point it makes is being thrown away</b> — with no field
+          chosen the turn banks nothing at all, so this is not slow progress, it
+          is no progress. Pick any field and the work starts landing on the very
+          next turn; you can change your mind later for a small loss.
         </>
       ),
       ctas: [
-        { href: "/research", label: "🎓 Choose a field to study", primary: true },
-        { href: "/train#w-researchers", label: "👥 Recall the scholars instead" },
+        {
+          href: "/research",
+          label: "🎓 Choose a field to study",
+          primary: true,
+        },
+        {
+          href: "/train#w-researchers",
+          label: "👥 Recall the scholars instead",
+        },
       ],
       manual: "/guide#grow",
     });
@@ -384,10 +465,11 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
         : `your ${arms} are thinly screened`,
       body: (
         <>
-          A blow kills the <b>cheapest rank of an arm first</b> and empties it before the next
-          is touched — so sellswords in a cheaper rank shield your own completely, and
-          sellswords in the <b>same rank</b> take{" "}
-          <b>{Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}%</b> of what lands there.{" "}
+          A blow kills the <b>cheapest rank of an arm first</b> and empties it
+          before the next is touched — so sellswords in a cheaper rank shield
+          your own completely, and sellswords in the <b>same rank</b> take{" "}
+          <b>{Math.round(CASUALTY_SPLIT.MERC_SHARE * 100)}%</b> of what lands
+          there.{" "}
           {naked ? (
             <>
               Your <b>{arms}</b> have none in front of them or beside them
@@ -395,15 +477,20 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
           ) : (
             <>You have barely any of that arm</>
           )}
-          , so those blows land on your <b>own people</b>. Regular dead are the one loss you never
-          get back: they cost population, they drag your ranking down for days, and your veterancy
-          dies with them. A hired blade costs only gold, and they are capped against the
-          regulars of their own arm, so hire to that line — at that rank or a cheaper one — before
-          the next raid.
+          , so those blows land on your <b>own people</b>. Regular dead are the
+          one loss you never get back: they cost population, they drag your
+          ranking down for days, and your veterancy dies with them. A hired
+          blade costs only gold, and they are capped against the regulars of
+          their own arm, so hire to that line — at that rank or a cheaper one —
+          before the next raid.
         </>
       ),
       ctas: [
-        { href: "/troops#mercenaries", label: "🛡 Hire a screen", primary: true },
+        {
+          href: "/troops#mercenaries",
+          label: "🛡 Hire a screen",
+          primary: true,
+        },
         { href: "/research", label: "🎓 Free Companies — cheaper contracts" },
       ],
       manual: "/guide#regulars",
@@ -417,37 +504,56 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
       {alerts.map((a) => {
         const who = advisorFor(a.advisor, p.race);
         return (
-          <div key={a.key} className={`alert alert-${a.variant}`} role="alert">
-            {/* The councillor's own face, in your people — with the topic glyph
+          <Dismissible key={a.key}>
+            <div className={`alert alert-${a.variant}`} role="alert">
+              {/* The councillor's own face, in your people — with the topic glyph
                 badged on it, so a banner says WHO and WHAT before it is read. */}
-            <span className="alert-icon" style={{ ["--accent" as string]: who.accent }}>
-              <Art path={`advisors/${a.advisor}`} race={p.race} size={44} title={who.fullName} />
-              <span className="alert-icon-badge" aria-hidden>
-                {glyphs(a.icon)}
+              <span
+                className="alert-icon"
+                style={{ ["--accent" as string]: who.accent }}
+              >
+                <Art
+                  path={`advisors/${a.advisor}`}
+                  race={p.race}
+                  size={44}
+                  title={who.fullName}
+                />
+                <span className="alert-icon-badge" aria-hidden>
+                  {glyphs(a.icon)}
+                </span>
               </span>
-            </span>
-            <div>
-              <div className="alert-title">
-                <span className="alert-who">{who.fullName}</span>
-                {": "}
-                {a.headline}
-              </div>
-              <div className="alert-body">{a.body}</div>
-              <div className="alert-actions">
-                {a.ctas.map((c) => (
-                  <Link key={c.href} className={c.primary ? "alert-cta" : "alert-cta alert-cta-ghost"} href={c.href}>
-                    {glyphs(c.label)}
+              <div>
+                <div className="alert-title">
+                  <span className="alert-who">{who.fullName}</span>
+                  {": "}
+                  {a.headline}
+                </div>
+                <div className="alert-body">{a.body}</div>
+                <div className="alert-actions">
+                  {a.ctas.map((c) => (
+                    <Link
+                      key={c.href}
+                      className={
+                        c.primary ? "alert-cta" : "alert-cta alert-cta-ghost"
+                      }
+                      href={c.href}
+                    >
+                      {glyphs(c.label)}
+                    </Link>
+                  ))}
+                  <Link
+                    className="alert-cta alert-cta-ghost"
+                    href={advisorHref(a.advisor)}
+                  >
+                    Ask {who.person} →
                   </Link>
-                ))}
-                <Link className="alert-cta alert-cta-ghost" href={advisorHref(a.advisor)}>
-                  Ask {who.person} →
-                </Link>
-                <Link className="alert-cta alert-cta-ghost" href={a.manual}>
-                  <Glyph char="📜" /> Field Manual
-                </Link>
+                  <Link className="alert-cta alert-cta-ghost" href={a.manual}>
+                    <Glyph char="📜" /> Field Manual
+                  </Link>
+                </div>
               </div>
             </div>
-          </div>
+          </Dismissible>
         );
       })}
     </>

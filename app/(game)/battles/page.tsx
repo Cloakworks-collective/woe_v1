@@ -8,8 +8,9 @@ import { BATTLE_REPORT_DAYS } from "@/lib/constants";
 import { paginate } from "@/lib/paginate";
 import { getGame } from "@/lib/server/session";
 import { battleReportOnFile, readChronicle } from "@/lib/server/store";
+import { NEWS_BATTLE_DEAD } from "@/lib/server/pipeline";
 
-export const metadata = { title: "Battles" };
+export const metadata = { title: "Herald" };
 
 export const dynamic = "force-dynamic";
 
@@ -66,8 +67,8 @@ export default async function WorldNewsPage({
     <>
       <LearnLink href="/guide#battle">How battles &amp; wars are fought</LearnLink>
       <Panel
-        title={`📜 The Grand Chronicle — ${world.meta.eraName}`}
-        info={`The whole realm's story as it happens — crowns won and lost, wars declared, castles sacked. When the age ends this chronicle is sealed into the Annals for good. A battle that made the news links to its report for ${BATTLE_REPORT_DAYS} days. What each army had left afterwards stays with the two commanders: send scouts and spies if you would know more, and ride to your own Chronicle for your story.`}
+        title={`📯 The Herald — ${world.meta.eraName}`}
+        info={`The realm's big news, as it happens: wars declared, won and ended, truces and alliances, victory clocks started, snatched and stopped, and major battles, where ${NEWS_BATTLE_DEAD} or more regular troops fall (hired mercenaries are not counted). Everyday raiding stays between the two who fought it. When the age ends this chronicle is sealed into the Annals for good. A battle that made the news links to its report for ${BATTLE_REPORT_DAYS} days. What each army had left afterwards stays with the two commanders: send scouts and spies if you would know more, and ride to your own Chronicle for your story.`}
       >
         <p style={{ fontSize: 13.5, marginBottom: 8 }}>
           <Link href="/rankings/records">⚔ War Records of this age</Link> ·{" "}

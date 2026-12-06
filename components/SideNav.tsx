@@ -81,7 +81,7 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
       { href: "/rankings", label: "Empire Ranks", icon: "trophy", desc: "The standings — every empire in the age, by score", exact: true },
       { href: "/rankings/clans", label: "Clan Ranks", icon: "clan", desc: "The standings of the banners" },
       { href: "/rankings/records", label: "Records", icon: "medal", desc: "Champions & titles of this age — still being written" },
-      { href: "/battles", label: "World Chronicle", icon: "world", desc: "The whole realm's story as it happens — crowns, wars, castles sacked" },
+      { href: "/battles", label: "Herald", icon: "world", desc: "The realm's big news — wars, victory clocks, major battles" },
     ],
   },
 ];

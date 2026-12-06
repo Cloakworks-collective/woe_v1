@@ -4,7 +4,7 @@ import { newEmpire, type Player } from "../engine";
 import { ARMY_FLOORS, HOLD_CLOCKS } from "../constants";
 import type { World } from "./store";
 import type { BuildingId } from "../constants/buildings";
-import { inboxOf } from "../testing/logs";
+import { chronicleOf, inboxOf } from "../testing/logs";
 
 // A fresh world containing exactly the given players and no clans/bots.
 function worldWith(...players: Player[]): World {
@@ -114,5 +114,32 @@ describe("§14.3 — event-driven, ms-accurate hold clocks", () => {
     updateCrown(w, HOLD_CLOCKS.CUMULATIVE_HOURS * MS_PER_HOUR);
     expect(w.meta.winner?.kind).toBe("overlord");
     expect(w.meta.winner?.id).toBe("A");
+  });
+});
+
+describe("the Herald: the clocks are news, #1 alone is not", () => {
+  const news = (w: World) => chronicleOf(w).map((e) => e.text);
+
+  it("cries a clock started, snatched and stopped — and never the bare change of #1", () => {
+    const a = bigPop("A");
+    const b = bigPop("B");
+    b.idlePeasants = 100;
+    const w = worldWith(a, b);
+    w.outbox = [];
+
+    updateCrown(w, 0);
+    expect(news(w)[0]).toMatch(/A starts the Grand Overlord's clock/);
+
+    b.idlePeasants = 60_000; // B overtakes, above the floor
+    updateCrown(w, 1_000);
+    expect(news(w)[0]).toMatch(/B snatches the Grand Overlord's clock from A/);
+
+    b.idlePeasants = 100;
+    b.army.footmen.light = 0;
+    a.idlePeasants = 0; // A drops under the floor too: nobody holds it
+    a.army.footmen.light = 0;
+    updateCrown(w, 2_000);
+    expect(news(w)[0]).toMatch(/clock for the Grand Overlord stops/);
+    expect(news(w).some((t) => /crown passes/.test(t))).toBe(false);
   });
 });

@@ -580,6 +580,17 @@ function advanceAccrual(
  * exact elapsed ms, so in the endgame the crown can flip many times inside a
  * tick and each holder is credited precisely for the moment they held it.
  */
+/**
+ * A victory clock changing hands is world news: who started one, who took it
+ * from whom, whose stopped. (Being #1 alone is not — the top of the ladder can
+ * trade places all day, and the clocks are what decide the age.)
+ */
+function clockNews(world: World, crown: string, was: string | false | undefined, now: string | false | undefined): void {
+  if (now && was) pushChronicle(world, "crown", `⏳ ${now} snatches ${crown}'s clock from ${was}!`);
+  else if (now) pushChronicle(world, "crown", `⏳ ${now} starts ${crown}'s clock — hold it ${HOLD_CLOCKS.CUMULATIVE_HOURS} hours and the age is theirs.`);
+  else if (was) pushChronicle(world, "crown", `⏳ ${was}'s clock for ${crown} stops.`);
+}
+
 export function updateCrown(world: World, nowMs = Date.now()): void {
   if (ageFrozen(world)) return;
   // Guests are unlisted, so they are never #1 and never hold a clock.
@@ -595,21 +606,10 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
   const scores = new Map(players.map((p) => [p.id, rankingScore(p)]));
   const top = players.reduce((a, b) => ((scores.get(b.id) ?? 0) > (scores.get(a.id) ?? 0) ? b : a));
 
-  // The crown is public — note it in the Annals whenever it changes hands.
-  if (world.meta.crownHolderId !== top.id) {
-    const hadPrev = world.meta.crownHolderId !== undefined;
-    const prevName = world.meta.crownHolderId ? world.players[world.meta.crownHolderId]?.name : undefined;
-    world.meta.crownHolderId = top.id;
-    if (hadPrev) {
-      pushChronicle(
-        world,
-        "crown",
-        prevName
-          ? `👑 The crown passes to ${top.name}, wrested from ${prevName}.`
-          : `👑 ${top.name} claims the vacant crown — now #1 in all the realm.`,
-      );
-    }
-  }
+  // Who is #1 is kept, but no longer cried abroad each time it changes: the
+  // top of the ladder can trade places all day. The realm hears about the
+  // CLOCKS instead — see clockNews.
+  world.meta.crownHolderId = top.id;
 
   // Only the #1 accrues, and only with a real army standing AND clean hands.
   //
@@ -628,6 +628,7 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
       pushInbox(world, prevOverlord, { type: "crownClock", scope: "overlord", gained: false, who: world.players[prevOverlord]?.name ?? "" });
     if (overlordEligible)
       pushInbox(world, overlordEligible, { type: "crownClock", scope: "overlord", gained: true, who: world.players[overlordEligible]?.name ?? "" });
+    clockNews(world, "the Grand Overlord", prevOverlord && world.players[prevOverlord]?.name, overlordEligible && world.players[overlordEligible]?.name);
   }
   world.meta.overlordClocksMs ??= {};
   world.meta.overlordAccruing = advanceAccrual(world.meta.overlordClocksMs, world.meta.overlordAccruing ?? null, overlordEligible, nowMs);
@@ -678,6 +679,7 @@ export function updateCrown(world: World, nowMs = Date.now()): void {
     };
     if (prevClan) notify(prevClan, false);
     if (clanEligible) notify(clanEligible, true);
+    clockNews(world, "the clan crown", prevClan && world.clans[prevClan]?.name, clanEligible && world.clans[clanEligible]?.name);
   }
   world.meta.clanClocksMs ??= {};
   world.meta.clanAccruing = advanceAccrual(world.meta.clanClocksMs, world.meta.clanAccruing ?? null, clanEligible, nowMs);

@@ -88,8 +88,8 @@ export interface ScorePart {
  * a second implementation.
  *
  * Only what a besieger could see from outside the gate is here. Gold, food,
- * housing, civilian buildings, your siege train and your spies are all excluded
- * on purpose, and the UI says so.
+ * housing, civilian buildings and your siege train are all excluded on
+ * purpose, and the UI says so. (Spies and scouts DO count — hired ones at half.)
  */
 export function rankingBreakdown(p: Player, told = true): ScorePart[] {
   // The sentences are for the tooltip. The ladder, the crown and every tick

@@ -31,7 +31,7 @@ export function SettlementView({ player }: { player: Player }) {
           // only the LEVELLED structures can truly reach their zenith.
           const zenith = built && !isCounted(id) && l >= maxLevel(id);
           // Key structures and higher levels stand a little taller.
-          const size = built ? (id === "walls" || id === "hearthstead" ? 88 : 70 + Math.min(l, 4) * 3) : 60;
+          const size = built ? (id === "walls" || id === "hearthstead" ? 106 : 84 + Math.min(l, 4) * 4) : 72;
           return (
             <Link
               key={id}

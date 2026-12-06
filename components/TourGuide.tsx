@@ -22,7 +22,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { finishTour } from "@/app/actions";
-import { NEWCOMER_SHIELD_HOURS } from "@/lib/constants";
+import { ARMY_FLOORS, NEWCOMER_SHIELD_HOURS } from "@/lib/constants";
 import { rebuiltOnRules } from "../lib/constants/rules";
 
 type Step = { path: string; sel: string | null; title: string; text: string };
@@ -38,7 +38,7 @@ const STEPS: Step[] = rebuiltOnRules(() => ([
     path: "/",
     sel: ".vt",
     title: "The Race to the Throne",
-    text: "Hold the first rank in the land long enough and the age is named for you, forever. Watch the balance of power turn here.",
+    text: `Hold the first rank in the land long enough — with ${ARMY_FLOORS.INDIVIDUAL.toLocaleString("en-US")}+ people of your own (${ARMY_FLOORS.CLAN.toLocaleString("en-US")}+ across a clan) — and the age is named for you, forever. Watch the balance of power turn here.`,
   },
   {
     path: "/",

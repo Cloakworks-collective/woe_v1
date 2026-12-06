@@ -57,7 +57,10 @@ export function RegentCharges({ player }: { player: Player }) {
               heading="Played before?"
               body="Hide the checklist for good and take every remaining gift with you — all of it, at once, exactly as if you had worked through the list. Nothing is forfeited and the panel does not come back."
             >
-              <Btn type="submit" className="">Played before? Skip &amp; take the gifts</Btn>
+              <Btn type="submit" className="charges-skip-btn">
+                Played before? Skip &amp; take the gifts
+                <small>Every gift paid at once — nothing is lost</small>
+              </Btn>
             </ReqTip>
           </form>
         </div>
@@ -97,7 +100,7 @@ export function RegentCharges({ player }: { player: Player }) {
             heading="Dismiss the checklist"
             body="Hide the Regent's Charges for good, and take every gift you have not yet sealed with you — waiving pays the full bounty, so an experienced regent loses nothing by skipping."
           >
-            <Btn type="submit" className="">I rule unaided — dismiss &amp; keep the bounty</Btn>
+            <Btn type="submit" className="charges-waive-btn">⚑ I rule unaided — dismiss &amp; keep the bounty</Btn>
           </ReqTip>
         </form>
       </div>

@@ -106,8 +106,8 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
           </Link>
         </h3>
         <div className="body">
-          <p className="vt-rule">
-            <b>Not yet contested.</b> No empire or clan has raised an army big enough for a crown to
+          <div className="vt-rule">
+            <b>Not yet contested.</b> No empire or clan has grown big enough for a crown to
             be in play, so the clocks are hidden until one does — then this panel stays for the rest
             of the age.{" "}
             <Info
@@ -120,7 +120,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
               ]}
               guide="/guide#winning"
             />
-          </p>
+          </div>
         </div>
       </section>
     );
@@ -137,7 +137,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
   }
   if (!leaderClanFree) {
     soloMissing.push(
-      "Joined a clan this age — the solo crown is closed for good, and no army fixes it",
+      "Joined a clan this age — the solo crown is closed for good, and no number of people fixes it",
     );
   }
 
@@ -203,7 +203,7 @@ export function VictoryTracker({ world, me }: { world: World; me: Player }) {
                 title={clanMissing.length > 0 ? "Clocks frozen — what is missing" : undefined}
                 tip={
                   clanMissing.length > 0
-                    ? `${topClan?.c.name ?? "The leading clan"} leads the clan ladder, but its clocks only tick while both gates are met. The army proves the banner can fight; the Wonder proves it can build.`
+                    ? `${topClan?.c.name ?? "The leading clan"} leads the clan ladder, but its clocks only tick while both gates are met. The people prove the banner holds a realm; the Wonder proves it can build.`
                     : `Same clocks for the #1 clan (sum of member scores). Two gates: ${fmt(ARMY_FLOORS.CLAN)} people summed across its members (hired hands do not count), AND a completed Clan Wonder (level ${WONDER_MAX_LEVEL}). The people prove the banner can hold a realm; the Wonder proves it can build.`
                 }
                 bullets={clanMissing.length > 0 ? clanMissing : undefined}

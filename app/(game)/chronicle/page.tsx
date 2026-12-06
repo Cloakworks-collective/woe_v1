@@ -40,7 +40,7 @@ export default async function ChroniclePage({
       <LearnLink href="/guide#revenge">Struck? How to take effective revenge</LearnLink>
       <Panel
         title={`The Chronicle of ${p.name} — as the scribes have set it down`}
-        info="Your own tidings and battles. For the wider realm — clan wars and who is falling upon whom — ride to the World Chronicle."
+        info="Your own tidings and battles. For the wider realm — clan wars and who is falling upon whom — listen to the Herald."
       >
         <span id="tidings" />
         {inbox.length === 0 ? (

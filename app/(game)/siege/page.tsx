@@ -60,16 +60,16 @@ const GEAR_ART: Record<string, string> = {
   siege_towers: "siege/siege_towers",
 };
 
-// The Battlements, each with its art (keyed by counter type). The Tower
-// Catapult is the wheeled throwing arm; the Springald is the bolt-thrower.
+// The Battlements, each with its art (keyed by counter type; each file is
+// named after its id).
 const COUNTER_ART: Record<CounterType, string> = {
   rocks: "siege/rocks",
   forkpoles: "siege/forkpoles",
   boiling_oil: "siege/boiling_oil",
   hoardings: "siege/hoardings",
   fire_pots: "siege/fire_pots",
-  counter_engine: "siege/ballistae",
-  springalds: "siege/counter_engine",
+  counter_engine: "siege/counter_engine",
+  springalds: "siege/springalds",
 };
 
 // The three kinds of thing on a wall, in the order a ruler should read them.

@@ -360,6 +360,10 @@ export async function runCommand(
  * share, a message to pin, the letters already sent today to an AI ruler. The
  * outbox holds whatever is newer.
  */
+/** A battle reaches the realm's news when at least this many REGULARS die in
+ *  it, the two sides together (hired mercenaries are not counted). */
+export const NEWS_BATTLE_DEAD = 10;
+
 export function logsForCommand(playerId: string, name: string, args: Record<string, unknown>): LogQuery[] {
   switch (name) {
     case "clanShareReport":
@@ -1097,17 +1101,14 @@ function doAttack(
   pushInbox(world, a.id, { type: "battleResult", battleId, victor: outcome.report.victor, mode, targetName: d.name });
   pushInbox(world, d.id, { type: "attacked", byId: a.id, byName: a.name, mode, battleId });
 
-  // A sacked castle is world news worth recording in the Annals.
-  if (mode === "siege" && outcome.report.victor === "attacker") {
-    const gold = Math.floor(outcome.report.loot.gold);
-    pushChronicle(
-      world,
-      "danger",
-      gold > 0
-        ? `🏰 ${a.name} storms the castle of ${d.name}, carrying off ${gold.toLocaleString("en-US")} gold.`
-        : `🏰 ${a.name} breaches the walls of ${d.name} and sacks the castle.`,
-      battleId,
-    );
+  // A battle is world news only when it is a major one: NEWS_BATTLE_DEAD or
+  // more regulars dead, the two sides together (hired mercenaries are not
+  // counted). Everyday raiding stays between the two who fought it.
+  const dead = outcome.report.regularsKilled.attacker + outcome.report.regularsKilled.defender;
+  if (dead >= NEWS_BATTLE_DEAD) {
+    const won = outcome.report.victor === "attacker";
+    const what = mode === "siege" ? (won ? "storms the castle of" : "is thrown back from the walls of") : mode === "revenge" ? "takes revenge on" : won ? "routs" : "is beaten off by";
+    pushChronicle(world, "danger", `⚔ ${a.name} ${what} ${d.name} — ${dead.toLocaleString("en-US")} regulars fall.`, battleId);
   }
 
   // Clan war ledger: regular kills decide wars.

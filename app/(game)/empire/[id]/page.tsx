@@ -188,7 +188,7 @@ export default async function EmpireProfilePage({
       <Panel title="Recent battles">
         <PublicBattleTable battles={mine.slice(0, 25)} highlightId={p.id} nowTick={tick} />
         <p style={{ fontSize: 13.5, marginTop: 6 }}>
-          <Link href="/battles">→ the World Chronicle</Link>
+          <Link href="/battles">→ the Herald</Link>
         </p>
       </Panel>
     </>

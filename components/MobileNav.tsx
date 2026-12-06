@@ -78,7 +78,7 @@ export function MobileNav({ premium }: { premium: boolean }) {
         { href: "/rankings", label: "📜 Empire Ranks — the standings" },
         { href: "/rankings/clans", label: "🛡️ Clan Ranks" },
         { href: "/rankings/records", label: "🏆 Records of the Age" },
-        { href: "/battles", label: "🌍 World Chronicle" },
+        { href: "/battles", label: "🌍 Herald" },
         { href: "/annals", label: "📚 Annals — sealed ages" },
         { href: "/messages", label: "✉️ Letters" },
       ],
