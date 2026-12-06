@@ -15,7 +15,7 @@ const HUMAN_DEFAULT = new Set(["workers", "units"]);
 /** Bump when a picture is REPLACED under the same name, so every browser
  *  fetches the new one instead of showing its cached copy. (6: the six race portraits redrawn in
  *  the advisors' style, 2026-12-06; 5: the Human advisor armed.) */
-export const ART_VERSION = 10;
+export const ART_VERSION = 11;
 
 /**
  * The file a request actually resolves to, race swap and all.
