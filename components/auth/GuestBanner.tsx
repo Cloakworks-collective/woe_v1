@@ -23,23 +23,18 @@ export function GuestBanner({
   );
   return (
     <Dismissible>
-      <div className="alert alert-danger" role="status">
-        <span className="alert-icon">📜</span>
-        <div>
-          <div className="alert-title">
-            Unsaved kingdom — {hoursLeft} {hoursLeft === 1 ? "hour" : "hours"}{" "}
-            left, then it is gone
-          </div>
-          <div className="alert-body">
-            You rule as a guest: your own realm is yours to build, but the
-            ladder, attacks, the Bazaar and clans open only once the kingdom is
-            saved.
-          </div>
-          <div className="alert-actions">
-            <Link className="alert-cta" href="/save">
-              📜 Save your kingdom
-            </Link>
-          </div>
+      <div className="alert alert-brief alert-danger" role="status">
+        <span className="alert-icon alert-icon-glyph">📜</span>
+        <div className="alert-line">
+          <span className="alert-title">
+            Unsaved kingdom — gone in {hoursLeft} {hoursLeft === 1 ? "hour" : "hours"}.
+          </span>{" "}
+          <span className="alert-body">Save it to unlock the ladder, attacks, the Bazaar and clans.</span>
+        </div>
+        <div className="alert-actions">
+          <Link className="alert-cta" href="/save">
+            📜 Save your kingdom
+          </Link>
         </div>
       </div>
     </Dismissible>

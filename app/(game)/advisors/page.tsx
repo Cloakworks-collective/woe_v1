@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Art } from "@/components/Art";
+import { AlarmCounsel, councilAlarms } from "@/components/AdvisorAlerts";
 import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { ADVISORS, RACE_NAMES } from "@/lib/constants";
@@ -12,8 +13,13 @@ export const metadata = { title: "Advisors" };
 export const dynamic = "force-dynamic";
 
 export default async function AdvisorsPage() {
-  const { player: p } = await getGame();
-  const counsel = advisorCounsel(p);
+  const { player: p, world } = await getGame();
+  const counsel = advisorCounsel(p, {
+    tick: world.meta.tickNumber,
+    orders: world.orders,
+    clan: p.clanId ? world.clans[p.clanId] : undefined,
+  });
+  const alarms = councilAlarms(p);
   const race = RACE_NAMES[p.race];
 
   return (
@@ -23,7 +29,7 @@ export default async function AdvisorsPage() {
         <p style={{ fontSize: 14.5, lineHeight: 1.5 }}>
           Four voices of your own <b>{race}</b>, four appetites for your gold. They speak from your
           empire&apos;s real numbers — when two agree, listen; when all four shout at once, you are
-          already in trouble. The red and amber banners atop every page are these same councillors;
+          already in trouble. The red and amber banners atop every page are these same councillors in brief; their full warning is on their card below;
           the <Link href="/guide">Field Manual</Link> holds the how.
         </p>
       </Panel>
@@ -47,10 +53,17 @@ export default async function AdvisorsPage() {
                 <span className="advisor-office"> — {a.name}</span>
               </b>
               <div className="advisor-charge">{a.charge}</div>
+              {alarms
+                .filter((x) => x.advisor === a.key)
+                .map((x) => (
+                  <AlarmCounsel key={x.key} alarm={x} />
+                ))}
               <ul className="advisor-counsel">
-                {counsel[a.key].map((line, i) => (
+                {counsel[a.key]
+                  .filter((line) => !line.covers || !alarms.some((x) => x.key === line.covers))
+                  .map((line, i) => (
                   <li key={i} style={{ ["--advisor-accent" as string]: a.accent }}>
-                    {line}
+                    {line.text}
                   </li>
                 ))}
               </ul>

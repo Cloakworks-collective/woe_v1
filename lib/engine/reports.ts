@@ -33,18 +33,27 @@ import {
   SCOUT_OPS,
   SPY_OPS,
   SCOUTING,
+  MERCENARIES,
+  STEWARD_QUEUE_CAP,
 } from "../constants";
+import type { Clan, MarketOrder } from "./types";
+import { RESEARCH_FIELDS } from "../constants/research";
+import { covertCap, engineerCap } from "./caps";
 import type { BuildingId } from "../constants/buildings";
 import type { ResearchField } from "../constants/research";
 import { civilianLevels, popPerDay, vacantHousing } from "./dailyReset";
 import { caravanDeliveryTurns } from "./marketOps";
-import { PRODUCTION, foodUpkeepPerTurn, productionPerWorker } from "./tick";
+import { PRODUCTION, foodUpkeepPerTurn, productionPerWorker, taxIncomePerTurn } from "./tick";
 import {
   buildingIntegrity,
   civilians,
   level,
+  mercMilitary,
+  mercTroops,
   military,
   researchLevel,
+  shelterCapacity,
+  troopTotal,
   totalPopulation,
   veterancyBonus,
   type Player,
@@ -316,98 +325,236 @@ export function advisorReport(p: Player): AdvisorReport {
 /** The Council Chamber's bulleted counsel — several short, numbered advises per
  *  advisor, drawn from the same live figures as the one-line advisorReport
  *  (which the top-of-page banners and the API keep using). */
+/**
+ * One line of a councillor's counsel. `covers` names the banner (see
+ * components/AdvisorAlerts) that says the same thing louder: while that banner
+ * is up, its full warning heads the card and this line is dropped, so the card
+ * never says one thing twice.
+ */
+export interface CounselLine {
+  text: string;
+  covers?: string;
+}
 export interface AdvisorCounsel {
-  defensive: string[];
-  military: string[];
-  economic: string[];
-  population: string[];
+  defensive: CounselLine[];
+  military: CounselLine[];
+  economic: CounselLine[];
+  population: CounselLine[];
 }
 
-export function advisorCounsel(p: Player): AdvisorCounsel {
+/**
+ * The council's standing counsel: read from this empire's own numbers, most
+ * pressing first. Not warnings — the banners are those — but the next thing
+ * worth doing in each councillor's charge, said with the figures that make it
+ * true for THIS realm rather than any realm.
+ */
+/** What the council can see beyond the empire's own walls. All optional: a
+ *  caller with only the Player still gets every line that needs nothing more. */
+export interface CounselContext {
+  tick: number;
+  /** The Bazaar's order book — this empire's caravans are read from it. */
+  orders?: MarketOrder[];
+  /** This empire's clan, if it has one. */
+  clan?: Clan;
+}
+
+export function advisorCounsel(p: Player, ctx?: CounselContext): AdvisorCounsel {
   const civ = civilians(p);
   const mil = military(p);
+  const pop = totalPopulation(p);
   const wallLvl = level(p, "walls");
   const wallBonus = wallBonusAtLevel(wallLvl) * 100;
   const n = (x: number) => Math.floor(x).toLocaleString("en-US");
+  const say = (text: string, covers?: string): CounselLine => ({ text, covers });
 
   // ── Defensive ──
-  const defensive: string[] = [];
+  const defensive: CounselLine[] = [];
   if (wallLvl === 0) {
-    defensive.push(`Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +${WALL_EDGE_PCT()}% harder to kill.`);
+    defensive.push(say(`Not one course of stone rings the town — raise The Walls; even a Timber Palisade makes every defender +${WALL_EDGE_PCT()}% harder to kill, and walls draw up to +${WALL_SETTLERS_MAX()} settlers a day.`));
   } else if (p.wallIntegrity < 1) {
-    defensive.push(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}%, and a damaged wall draws fewer of the up to +${WALL_SETTLERS_MAX()} settlers a day that walls bring. Repair costs only ${WALL_REPAIR_PCT()}% of the damage.`);
+    defensive.push(say(`${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}% — its bonus is cut to +${Math.round(wallBonus * p.wallIntegrity)}% and it draws fewer settlers. Repair costs only ${WALL_REPAIR_PCT()}% of the damage.`, p.wallIntegrity < 0.6 ? "walls" : undefined));
   } else {
-    defensive.push(`${theWallName(p)} holds firm — +${Math.round(wallBonus)}% to every defender${wallLvl < 10 ? "; another level adds wall health, not a bigger edge" : ""}.`);
+    defensive.push(say(`${theWallName(p)} holds firm — +${Math.round(wallBonus)}% to every defender. Further levels add wall health (harder to batter down), not a bigger edge.`));
   }
   const countersBuilt = Object.values(p.army.siegeCounters ?? {}).reduce((a, b) => a + b, 0);
-  defensive.push(
+  defensive.push(say(
     countersBuilt === 0
-      ? "Your Battlements stand empty — no Tower Catapults, no Springalds, no Fire Pots in store. A besieger's engines will work unanswered (Siege Works → The Battlements)."
-      : `${n(countersBuilt)} pieces stand in your Battlements — engineers man the Wall Engines when you are attacked, and the Fire Pots, Boiling Oil and Rocks are spent as they are used, so keep them stocked.`,
-  );
-  if (p.gold > 10000) {
-    defensive.push(`${n(p.gold)} gold lies loose on the table — bank it in the Counting House before a siege takes it.`);
+      ? "Your Battlements stand empty — no Tower Catapults, Springalds or Fire Pots. A besieger's engines would work unanswered (Siege Works → The Battlements)."
+      : `${n(countersBuilt)} pieces stand in your Battlements. Fire Pots, Boiling Oil and Rocks are spent as they are used — restock after every siege.`,
+  ));
+  // Gold: only "loose" gold is at risk, and banking only helps while the vault has room.
+  const vault = Math.floor(shelterCapacity(p, "counting_house") * buildingIntegrity(p, "counting_house"));
+  const room = Math.max(0, vault - p.bankedGold);
+  if (p.gold > 10_000) {
+    if (level(p, "counting_house") === 0) {
+      defensive.push(say(`${n(p.gold)} gold lies in the open and you have no Counting House to bank it in. Build one — a raid takes loose gold first.`));
+    } else if (room > 0) {
+      defensive.push(say(`${n(p.gold)} gold lies loose and the Counting House has room for ${n(Math.min(room, p.gold))} more — bank it before a raid finds it.`));
+    } else {
+      defensive.push(say(`The Counting House is full (${n(vault)} banked) and ${n(p.gold)} gold still lies loose. Spend it, or raise the Counting House to shelter more.`));
+    }
+  }
+  if (p.army.scouts === 0 && pop >= SCATTERING.EXEMPT_BELOW_POPULATION) {
+    defensive.push(say("You have no scouts of your own. Scouts make your realm harder to spy on and show you an enemy before you march — a few from the Ranger's Lodge go a long way."));
   }
 
   // ── Military ──
-  const militaryB: string[] = [];
+  const militaryB: CounselLine[] = [];
   const scatterLine = Math.ceil(SCATTERING.TROOP_RATIO * civ);
-  militaryB.push(
-    mil < scatterLine
-      ? `Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the ${SCATTER_PCT()}% line demands. Unguarded peasants scatter at dawn: raise troops now.`
-      : `${n(mil)} under arms against a guard line of ${n(scatterLine)} — the peasants sleep sound.`,
-  );
-  militaryB.push(
-    p.army.stamina < 40
-      ? `Stamina ${p.army.stamina}/${STAMINA.MAX} — the army is spent and swings weak. Rest them before you march.`
-      : `Stamina ${p.army.stamina}/${STAMINA.MAX} — fit to march. An even fight pays full experience; beating a stronger realm pays ${XP_PUNCH_UP()}.`,
-  );
-  if (p.army.experiencePoints > 0) {
-    militaryB.push(
-      `Experience ${Math.round(p.army.experiencePoints).toLocaleString("en-US")} points — +${(veterancyBonus(p.army.experiencePoints) * 100).toFixed(1)}% to power AND health. Killing regulars earns it; losing your own spends it.`,
-    );
+  if (pop < SCATTERING.EXEMPT_BELOW_POPULATION) {
+    militaryB.push(say(`Under ${n(SCATTERING.EXEMPT_BELOW_POPULATION)} people your peasants never scatter. Past that, you need soldiers equal to ${SCATTER_PCT()}% of your civilians — plan for it now.`));
+  } else if (mil < scatterLine) {
+    militaryB.push(say(`Only ${n(mil)} soldiers guard ${n(civ)} civilians — below the ${n(scatterLine)} the ${SCATTER_PCT()}% line demands.`, "scatter"));
+  } else {
+    const spare = mil - scatterLine;
+    militaryB.push(say(`${n(mil)} under arms against a guard line of ${n(scatterLine)} — ${n(spare)} to spare before the peasants grow restless.`));
   }
-  // Screening is per RANK, not per arm — see `bareTiers`, which is the one
-  // definition of that and is shared with the advisor prose and the UI badges.
+  const bunks = Math.floor(level(p, "muster_hall") * TROOPS_PER_MUSTER_HALL * buildingIntegrity(p, "muster_hall")) - mil - mercMilitary(p.army.mercenaries);
+  if (bunks <= 0) {
+    militaryB.push(say("The Muster Halls are full — not one more soldier or sellsword can be raised until you build or repair them."));
+  } else if (bunks < 50) {
+    militaryB.push(say(`Only ${n(bunks)} bunks left in the Muster Halls — raise another before your next levy.`));
+  }
+  if (p.army.stamina < 40) {
+    militaryB.push(say(`Stamina ${p.army.stamina}/${STAMINA.MAX} — the army is spent and swings weak. Resting costs food, not turns: buy back the points before you march.`));
+  } else if (troopTotal(p.army.footmen) + troopTotal(p.army.archers) + troopTotal(p.army.cavalry) > 0) {
+    militaryB.push(say(`Stamina ${p.army.stamina}/${STAMINA.MAX} — fit to march. Beating a stronger realm pays ${XP_PUNCH_UP()}.`));
+  }
+  if (p.army.experiencePoints > 0) {
+    militaryB.push(say(`Veterancy: +${(veterancyBonus(p.army.experiencePoints) * 100).toFixed(1)}% power and health. Every enemy who falls to you earns it; every veteran of yours who dies takes a share of it with him.`));
+  }
   const bare = bareRankNames(p);
   if (bare.length > 0) {
-    militaryB.push(
-      `Your ${bare.join(", ")} stand bare — no hired blades at that rank or a cheaper one in the same arm, so these take the whole blow on your own people. Hire sellswords in that arm, at that rank or below it.`,
-    );
+    militaryB.push(say(`Your ${bare.join(", ")} stand bare — hire sellswords in that arm at that rank or below.`, "bare-arms"));
+  }
+  const regs = troopTotal(p.army.footmen) + troopTotal(p.army.archers) + troopTotal(p.army.cavalry);
+  if (regs > 0) {
+    const cap = Math.floor(regs * MERCENARIES.CAP_RATIO);
+    const hired = mercTroops(p.army.mercenaries);
+    if (hired < cap / 2) {
+      militaryB.push(say(`Your regulars could command ${n(cap)} sellswords and you have ${n(hired)}. Hired blades die in your soldiers' place, eat their own food, and cost only gold.`));
+    }
+  }
+  const engCap = engineerCap(p);
+  const gear = Object.values(p.army.siegeGear ?? {}).reduce((a, b) => a + b, 0);
+  if (gear > 0 && p.army.siegeEngineers === 0) {
+    militaryB.push(say(`You own ${n(gear)} siege engines and no engineers to crew them — they will not fire. Your regulars allow up to ${n(engCap)} engineers.`));
   }
 
   // ── Economic ──
   const rates = productionRates(p);
   const upkeep = foodUpkeepPerTurn(p);
-  const economic: string[] = [];
+  const economic: CounselLine[] = [];
   if (p.starving) {
-    economic.push("THE GRANARIES ARE EMPTY — everything is frozen until the people are fed. Buy food at the Bazaar or assign farmers this instant.");
+    economic.push(say("The granaries are empty.", "starving"));
   } else if (rates.food < upkeep) {
-    economic.push(`Food runs ${n(rates.food)}/turn against ${n(upkeep)}/turn eaten — the stores are draining. Assign farmers or buy at the Bazaar.`);
+    const turnsLeft = Math.floor(p.resources.food / Math.max(1, upkeep - rates.food));
+    economic.push(say(`Food runs ${n(rates.food)}/turn against ${n(upkeep)}/turn eaten — about ${n(turnsLeft)} turns until the granaries are empty. Assign farmers or buy at the Bazaar.`));
   } else {
-    economic.push(`Food holds: ${n(rates.food)}/turn grown against ${n(upkeep)}/turn eaten.`);
+    economic.push(say(`Food holds: ${n(rates.food)}/turn grown against ${n(upkeep)}/turn eaten. Every worker eats a labourer's ration on top of a person's — add farmers as you add workers.`));
   }
-  const worst = (Object.entries(rates) as [Resource, number][]).sort((a, b) => a[1] - b[1])[0];
-  economic.push(`The thinnest yield is ${worst[0]} at ${n(worst[1])}/turn — raise its building's level or assign more workers there.`);
-  economic.push(`Tax sits at ${Math.round(p.taxRate * 100)}% — lower it to speed production, raise it to bank war-gold. Statecraft softens the trade.`);
+  if (!p.starving) {
+    const yields = (Object.entries(rates) as [Resource, number][]).filter(([r]) => r !== "food");
+    const zero = yields.filter(([, v]) => v === 0).map(([r]) => r);
+    if (zero.length > 0) {
+      economic.push(say(`Nothing is coming in of ${zero.join(", ")} — assign workers (and raise the building) if you mean to build with it.`));
+    } else if (yields.length > 0) {
+      const worst = yields.sort((a, b) => a[1] - b[1])[0];
+      economic.push(say(`The thinnest yield is ${worst[0]} at ${n(worst[1])}/turn — raise its building or assign more workers there.`));
+    }
+  }
+  const taxPct = Math.round(p.taxRate * 100);
+  const tax = taxIncomePerTurn(p);
+  economic.push(say(
+    taxPct >= 70
+      ? `Tax at ${taxPct}% brings ${n(tax)} gold/turn but cuts every worker's output by ${taxPct}%. Statecraft makes the same rate yield more.`
+      : taxPct <= 20
+        ? `Tax at ${taxPct}% brings only ${n(tax)} gold/turn — your workers produce near their best, but the treasury is thin.`
+        : `Tax at ${taxPct}% brings ${n(tax)} gold/turn. Higher banks war-gold, lower lifts production; Statecraft makes the same rate yield more.`,
+  ));
+  if (p.workers.researchers > 0 && p.research?.activeField) {
+    const name = RESEARCH_FIELDS.find((f) => f.id === p.research.activeField)?.name ?? p.research.activeField;
+    economic.push(say(`Your scholars study ${name} at ${n(researchRate(p))} points a turn.`));
+  } else if (p.workers.researchers === 0 && level(p, "collegium") > 0) {
+    economic.push(say("The Collegium stands but no scholars work in it — research is the one gain no raider can take."));
+  }
   const surplus = (Object.entries(p.resources) as [Resource, number][]).sort((a, b) => b[1] - a[1])[0];
   if (surplus[1] > 50000) {
-    economic.push(`${n(surplus[1])} ${surplus[0]} sits loose in the stores — caravans at the Bazaar turn surplus into gold.`);
+    economic.push(say(`${n(surplus[1])} ${surplus[0]} sits loose in the stores — raiders take loose goods. Bank it or send caravans to the Bazaar.`));
   }
 
   // ── Population ──
   const vacant = vacantHousing(p);
   const perDay = popPerDay(p);
-  const population: string[] = [];
-  population.push(
-    vacant < perDay
-      ? `Housing is the bottleneck: ${n(perDay)} settlers arrive each dawn but only ${n(vacant)} beds stand empty — the rest walk on, lost. Raise Hearthsteads.`
-      : `${n(perDay)} settlers arrive daily with ${n(vacant)} beds free — no one is turned away.`,
-  );
-  if (p.idlePeasants > 0) {
-    population.push(`${n(p.idlePeasants)} peasants stand idle — idle hands produce nothing. Assign them in the Assignment Hall.`);
+  const population: CounselLine[] = [];
+  if (vacant < perDay) {
+    population.push(say(`Housing is the bottleneck: ${n(perDay)} settlers a day, ${n(vacant)} beds free.`, "housing"));
+  } else {
+    const days = Math.floor(vacant / Math.max(1, perDay));
+    population.push(say(`${n(perDay)} settlers arrive daily with ${n(vacant)} beds free — room for about ${n(days)} more day${days === 1 ? "" : "s"} of growth.`));
   }
-  population.push(GROWTH_RULE());
+  if (p.idlePeasants > 0) {
+    const idleAlarm = p.idlePeasants >= HOUSING_PER_HEARTHSTEAD || p.idlePeasants === civ;
+    population.push(say(`${n(p.idlePeasants)} peasants stand idle — idle hands produce nothing. Assign them in the Assignment Hall.`, idleAlarm ? "idle" : undefined));
+  }
+  if (perDay < POP_GROWTH.MAX) {
+    population.push(say(GROWTH_RULE()));
+  }
+  const spyCap = covertCap(p, "spy");
+  if (level(p, "shadow_guild") > 0 && p.army.spies < spyCap / 4) {
+    population.push(say(`Your Shadow Guild could keep ${n(spyCap)} spies and holds ${n(p.army.spies)}. Spies and scouts count as people, so they guard your rank as well as serve.`));
+  }
+
+  // ── The wider world (needs the context) ──
+  if (ctx) {
+    const mine = (ctx.orders ?? []).filter((o) => o.sellerId === p.id && o.remaining > 0);
+    const onRoad = mine.filter((o) => (o.arrivesAtTick ?? 0) > ctx.tick);
+    const atStall = mine.filter((o) => (o.arrivesAtTick ?? 0) <= ctx.tick);
+    if (onRoad.length > 0) {
+      const next = Math.min(...onRoad.map((o) => o.arrivesAtTick!)) - ctx.tick;
+      economic.push(say(`${onRoad.length} caravan${onRoad.length === 1 ? " is" : "s are"} on the road to the Bazaar — the first arrives in ${next} turn${next === 1 ? "" : "s"}.`));
+    }
+    const DAY = Math.round((24 * 60) / TURN_MINUTES);
+    const stale = atStall.filter((o) => ctx.tick - (o.arrivesAtTick ?? o.createdTick) > DAY);
+    if (stale.length > 0) {
+      const o = stale.sort((a, b) => b.remaining - a.remaining)[0];
+      economic.push(say(`${n(o.remaining)} ${o.resource} has sat unsold at ${n(o.pricePerUnit)} gold each for over a day — the price is above what buyers will pay. Recall it or list it cheaper.`));
+    }
+    const idleMerchants = p.workers.merchants - mine.length;
+    if (idleMerchants > 0 && surplus[1] > 20000) {
+      economic.push(say(`${n(idleMerchants)} merchant${idleMerchants === 1 ? " stands" : "s stand"} idle while ${n(surplus[1])} ${surplus[0]} sits in the stores — each merchant leads one caravan.`));
+    }
+
+    // Clan: the military councillor speaks for the war, the defensive for the alliance.
+    const c = ctx.clan;
+    if (!c) {
+      if (pop >= SCATTERING.EXEMPT_BELOW_POPULATION) {
+        defensive.push(say("You stand alone. A clan shares a store, answers raids on its members with revenge, and can take the age together on the clan crown."));
+      }
+    } else {
+      const wars = c.wars ?? [];
+      if (wars.length > 0) {
+        const kills = wars.reduce((a, w) => a + (w.regularKills ?? 0), 0);
+        const losses = wars.reduce((a, w) => a + (w.regularLosses ?? 0), 0);
+        militaryB.push(say(`${c.name} is at war on ${wars.length} front${wars.length === 1 ? "" : "s"} — ${n(kills)} enemy regulars slain against ${n(losses)} of ours. Every regular counts toward the war's score.`));
+      }
+      if ((c.buildings?.storageLevel ?? 0) === 0) {
+        defensive.push(say(`${c.name} has no clan storehouse yet — goods kept there are beyond any raider's reach. Raise it together.`));
+      }
+    }
+
+    // Standing orders and queues — the Steward's own charge.
+    if (p.premium) {
+      const orders = p.standingOrders?.length ?? 0;
+      const builds = p.buildQueue?.length ?? 0;
+      const studies = p.researchQueue?.length ?? 0;
+      if (orders === 0 && builds === 0 && studies === 0) {
+        population.push(say("Your Charter's Steward sits idle — no orders, no build queue, no research queue. Give it a standing order and it works while you sleep."));
+      } else {
+        population.push(say(`The Steward holds ${orders} standing order${orders === 1 ? "" : "s"} (of ${STEWARD_QUEUE_CAP}), ${builds} building${builds === 1 ? "" : "s"} and ${studies} stud${studies === 1 ? "y" : "ies"} in queue.`));
+      }
+    }
+  }
 
   return { defensive, military: militaryB, economic, population };
 }

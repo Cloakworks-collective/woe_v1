@@ -74,33 +74,38 @@ const WORKS: { id: BuildingId; name: string; costs: string }[] = [
  * banner said "Steward Maren", the Chamber said "The Steward", and the portrait
  * beside it was whatever race you had picked).
  */
-export function AdvisorAlerts({ player: p }: { player: Player }) {
+type Cta = { href: string; label: string; primary?: boolean };
+export type Alarm = {
+  key: string;
+  variant: "danger" | "warn";
+  /** Who is speaking — supplies the name, the portrait and the "Ask …" link. */
+  advisor: AdvisorKey;
+  /** A topic glyph, badged onto the portrait: what the alarm is ABOUT. */
+  icon: string;
+  /** The alarm itself. The councillor's name is prefixed on render. */
+  headline: string;
+  /** One short line for the banner. The full counsel lives on the advisor page. */
+  brief: string;
+  body: React.ReactNode;
+  /** Actions that fix it. The banner shows only the first. */
+  ctas: Cta[];
+  manual: string;
+};
+
+/** Every alarm the council is raising right now, most urgent first. */
+export function councilAlarms(p: Player): Alarm[] {
   const civ = civilians(p);
   const mil = military(p);
-  const scatterLine = Math.ceil(0.3 * civ);
+  const scatterLine = Math.ceil(SCATTERING.TROOP_RATIO * civ);
   const wallLvl = level(p, "walls");
 
-  type Cta = { href: string; label: string; primary?: boolean };
-  type Alert = {
-    key: string;
-    variant: "danger" | "warn";
-    /** Who is speaking — supplies the name, the portrait and the "Ask …" link. */
-    advisor: AdvisorKey;
-    /** A topic glyph, badged onto the portrait: what the alarm is ABOUT. */
-    icon: string;
-    /** The alarm itself. The councillor's name is prefixed on render. */
-    headline: string;
-    body: React.ReactNode;
-    /** Actions that fix it. The "Ask …" and Field Manual links are appended. */
-    ctas: Cta[];
-    manual: string;
-  };
-  const alerts: Alert[] = [];
+  const alerts: Alarm[] = [];
 
   // 1 · Starvation — the empire is frozen (Treasurer Poll).
   if (p.starving) {
     alerts.push({
       key: "starving",
+      brief: "Food is at zero, so everything is frozen until your people eat.",
       variant: "danger",
       advisor: "economic",
       icon: "☠",
@@ -126,9 +131,10 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   }
 
   // 2 · Population about to scatter (General Vosk).
-  if (!p.starving && totalPopulation(p) >= 500 && mil < scatterLine) {
+  if (!p.starving && totalPopulation(p) >= SCATTERING.EXEMPT_BELOW_POPULATION && mil < scatterLine) {
     alerts.push({
       key: "scatter",
+      brief: `${mil} soldiers guard ${civ} civilians. You need ${scatterLine} by dawn.`,
       variant: "warn",
       advisor: "military",
       icon: "🏃",
@@ -152,6 +158,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   if (!p.starving && wallLvl > 0 && p.wallIntegrity < 0.6) {
     alerts.push({
       key: "walls",
+      brief: `${theWallName(p)} stands at ${Math.round(p.wallIntegrity * 100)}%, and fewer settlers come until it is mended.`,
       variant: "warn",
       advisor: "defensive",
       icon: "🧱",
@@ -186,6 +193,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
     const turnedAway = perDay - vacant;
     alerts.push({
       key: "housing",
+      brief: `${turnedAway} settler${turnedAway === 1 ? "" : "s"} will be turned away at dawn. Raise Hearthsteads.`,
       variant: "warn",
       advisor: "population",
       icon: "🏠",
@@ -219,6 +227,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   if (!p.starving && brokenStores.length > 0) {
     alerts.push({
       key: "stores",
+      brief: "Cracked stores leave your goods open to raiders and spies.",
       variant: "warn",
       advisor: "economic",
       icon: "🔥",
@@ -269,6 +278,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   if (!p.starving && brokenRoofs.length > 0) {
     alerts.push({
       key: "roofs",
+      brief: "Burnt roofs mean no new settlers or recruits until they are mended.",
       variant: "warn",
       advisor: "population",
       icon: "🏚️",
@@ -319,6 +329,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   if (!p.starving && brokenWorks.length > 0) {
     alerts.push({
       key: "works",
+      brief: "Damaged works earn less on every turn until repaired.",
       variant: "warn",
       advisor: "economic",
       icon: "⚒️",
@@ -369,6 +380,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   ) {
     alerts.push({
       key: "idle",
+      brief: "They produce nothing until you give them a trade.",
       variant: "warn",
       advisor: "population",
       icon: "👥",
@@ -403,6 +415,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
   if (!p.starving && scholars > 0 && !p.research?.activeField) {
     alerts.push({
       key: "no-research",
+      brief: "No field is chosen, so every research point is wasted.",
       variant: "danger",
       advisor: "economic",
       icon: "🎓",
@@ -457,6 +470,7 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
     const arms = (naked ? bare : thin).map((a) => a.label).join(", ");
     alerts.push({
       key: "bare-arms",
+      brief: naked ? "Nothing shields them, so your own soldiers die first." : "Too few hired blades to last a battle.",
       variant: naked ? "danger" : "warn",
       advisor: "military",
       icon: "🛡",
@@ -497,65 +511,74 @@ export function AdvisorAlerts({ player: p }: { player: Player }) {
     });
   }
 
+  return alerts;
+}
+
+/**
+ * The banners atop every page: kept to a single line each — who, what, one fix,
+ * and a door to the councillor, whose card on the Council Chamber carries the
+ * full counsel. Closable; a closed one returns on the next load if still true.
+ */
+export function AdvisorAlerts({ player: p }: { player: Player }) {
+  const alerts = councilAlarms(p);
   if (alerts.length === 0) return null;
 
   return (
     <>
       {alerts.map((a) => {
         const who = advisorFor(a.advisor, p.race);
+        const fix = a.ctas[0];
         return (
           <Dismissible key={a.key}>
-            <div className={`alert alert-${a.variant}`} role="alert">
-              {/* The councillor's own face, in your people — with the topic glyph
-                badged on it, so a banner says WHO and WHAT before it is read. */}
-              <span
-                className="alert-icon"
-                style={{ ["--accent" as string]: who.accent }}
-              >
-                <Art
-                  path={`advisors/${a.advisor}`}
-                  race={p.race}
-                  size={44}
-                  title={who.fullName}
-                />
+            <div className={`alert alert-brief alert-${a.variant}`} role="alert">
+              <span className="alert-icon" style={{ ["--accent" as string]: who.accent }}>
+                <Art path={`advisors/${a.advisor}`} race={p.race} size={36} title={who.fullName} />
                 <span className="alert-icon-badge" aria-hidden>
                   {glyphs(a.icon)}
                 </span>
               </span>
-              <div>
-                <div className="alert-title">
-                  <span className="alert-who">{who.fullName}</span>
-                  {": "}
-                  {a.headline}
-                </div>
-                <div className="alert-body">{a.body}</div>
-                <div className="alert-actions">
-                  {a.ctas.map((c) => (
-                    <Link
-                      key={c.href}
-                      className={
-                        c.primary ? "alert-cta" : "alert-cta alert-cta-ghost"
-                      }
-                      href={c.href}
-                    >
-                      {glyphs(c.label)}
-                    </Link>
-                  ))}
-                  <Link
-                    className="alert-cta alert-cta-ghost"
-                    href={advisorHref(a.advisor)}
-                  >
-                    Ask {who.person} →
+              <div className="alert-line">
+                <span className="alert-title">
+                  <span className="alert-who">{who.person}:</span> {a.headline}.
+                </span>{" "}
+                <span className="alert-body">{a.brief}</span>
+              </div>
+              <div className="alert-actions">
+                {fix && (
+                  <Link className="alert-cta" href={fix.href}>
+                    {glyphs(fix.label)}
                   </Link>
-                  <Link className="alert-cta alert-cta-ghost" href={a.manual}>
-                    <Glyph char="📜" /> Field Manual
-                  </Link>
-                </div>
+                )}
+                <Link className="alert-cta alert-cta-ghost" href={`${advisorHref(a.advisor)}`}>
+                  Ask {who.person} →
+                </Link>
               </div>
             </div>
           </Dismissible>
         );
       })}
     </>
+  );
+}
+
+/** The full counsel behind a banner, drawn on that councillor's card. */
+export function AlarmCounsel({ alarm: a }: { alarm: Alarm }) {
+  return (
+    <div className={`alarm-counsel alarm-${a.variant}`}>
+      <b className="alarm-head">
+        {glyphs(a.icon)} {a.headline[0].toUpperCase() + a.headline.slice(1)}
+      </b>
+      <p>{a.body}</p>
+      <div className="alarm-actions">
+        {a.ctas.map((c) => (
+          <Link key={c.href} className={"btn btn-mini"} href={c.href}>
+            {glyphs(c.label)}
+          </Link>
+        ))}
+        <Link className="learn-link" href={a.manual}>
+          <Glyph char="📜" /> Field Manual →
+        </Link>
+      </div>
+    </div>
   );
 }

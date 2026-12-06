@@ -10512,3 +10512,102 @@ html.dark .br-verdict {
 .census-table tr.muted .census-count,
 .census-table tr.muted .census-label { opacity: 0.5; }
 .census-table thead th { white-space: nowrap; }
+
+/* ── Terms & Privacy (/terms) ─────────────────────────────────────────────── */
+.terms { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; font: 16px/1.65 Georgia, serif; color: var(--ink); }
+.terms-eyebrow { font: 600 12px/1 Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; }
+.terms h1 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; }
+.terms-updated { font-style: italic; color: var(--ink-soft); margin: 0 0 20px; }
+.terms-toc { padding: 10px 0; border-block: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); margin-bottom: 12px; font-size: 15px; }
+.terms h2 { font-size: 24px; margin: 36px 0 8px; scroll-margin-top: 16px; }
+.terms h3 { font-size: 17px; margin: 22px 0 4px; }
+.terms ul { padding-left: 22px; margin: 6px 0 12px; }
+.terms li { margin: 4px 0; }
+.terms a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.terms-back { margin-top: 40px; }
+.lp-foot-links { display: block; margin-top: 6px; font-style: normal; }
+
+/* ── Banners in brief: one line — who, what, one fix, ask the councillor.
+   The full warning lives on the councillor's card in the Council Chamber. */
+.alert.alert-brief { align-items: center; gap: 12px; padding: 4px 8px; border-width: 10px 16px; margin-bottom: 8px; }
+.alert-brief .alert-line { flex: 1; min-width: 0; line-height: 1.35; }
+.alert-brief .alert-title { font-size: 15px; }
+.alert-brief .alert-body { font-size: 13.5px; margin: 0; opacity: .92; }
+.alert-brief .alert-actions { margin: 0; flex: none; flex-wrap: nowrap; }
+.alert-brief .alert-icon-badge { width: 18px; height: 18px; font-size: 10px; right: -6px; bottom: -6px; }
+@media (max-width: 720px) {
+  .alert.alert-brief { flex-wrap: wrap; }
+  .alert-brief .alert-line { flex-basis: calc(100% - 60px); }
+  .alert-brief .alert-actions { flex-basis: 100%; flex-wrap: wrap; }
+}
+
+/* The full counsel behind a banner, on its councillor's card. */
+.alarm-counsel { margin: 10px 0 12px; padding: 10px 12px; border-left: 4px solid var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 3px; }
+.alarm-counsel.alarm-danger { border-left-color: #a8321f; background: color-mix(in srgb, #a8321f 9%, transparent); }
+.alarm-counsel .alarm-head { display: block; font-size: 15.5px; margin-bottom: 4px; }
+.alarm-counsel p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; }
+.alarm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dismissible .alert.alert-brief { padding-right: 34px; }
+.alarm-actions .btn { text-decoration: none; }
+.alert-brief .alert-icon-glyph { font-size: 22px; line-height: 1; padding: 6px; }
+
+/* ── Top nav, refined: carved text on the plank rather than a row of sunk
+   plaques. Hover lifts a soft lit panel; the page you are on gets a gold bar
+   beneath it. One caret glyph, no green boxes. */
+.topbar > .topnav .topnav-group { gap: 4px; align-items: center; }
+.topbar > .topnav a,
+.topbar > .topnav .topnav-dd > summary {
+  border: 0;
+  border-image: none;
+  border-radius: 4px;
+  padding: 8px 12px 9px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ead7a8;
+  font: 700 15px var(--font-heading, Georgia), Georgia, serif;
+  letter-spacing: 0.4px;
+  filter: none;
+  background: transparent;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.topbar > .topnav .nav-icon { width: 22px; height: 22px; margin: 0; }
+.topbar > .topnav a:hover,
+.topbar > .topnav .topnav-dd > summary:hover,
+.topbar > .topnav .topnav-dd[open] > summary {
+  background: rgba(255, 226, 160, 0.09);
+  color: #fff3d2;
+  filter: none;
+}
+.topbar > .topnav a.active,
+.topbar > .topnav .topnav-dd > summary.active {
+  border-image: none;
+  background: rgba(255, 226, 160, 0.12);
+  color: #fff3d2;
+  filter: none;
+}
+.topbar > .topnav a.active::before,
+.topbar > .topnav .topnav-dd > summary.active::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #e9b949;
+}
+.topbar > .topnav .topnav-dd > summary::after {
+  content: "▾";
+  width: auto;
+  height: auto;
+  background: none;
+  margin-left: -2px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.topbar > .topnav a.topnav-charter { color: #f2c14e; }
+.topbar > .topnav a.topnav-charter:hover { color: #ffd772; }
+/* A hairline between the realm's name and the links, so the row reads as two parts. */
+.topbar > .topnav { padding-left: 14px; margin-left: 6px; border-left: 1px solid rgba(255, 226, 160, 0.14); }

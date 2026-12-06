@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { ART_VERSION } from "@/components/Art";
 import { NameField } from "@/components/NameField";
@@ -246,6 +247,7 @@ export default async function LoginPage({
 
       <footer className="lp-foot">
         One turn every {TURN_MINUTES} minutes · settlers arrive at dawn · the ladder is the world.
+        <span className="lp-foot-links"><Link href="/terms">Terms &amp; Privacy</Link></span>
       </footer>
     </main>
   );
