@@ -338,7 +338,8 @@ export async function TopBar({
           hover (or keyboard focus) away instead. */}
       <div className="throne">
         <button type="button" className="throne-name" aria-haspopup="menu" aria-expanded="false">
-          👑 {player.name}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/art/ui/icons/crown.png" alt="" className="nav-icon" /> {player.name} <span className="throne-caret" aria-hidden>▾</span>
         </button>
         <div className="throne-pop" role="menu">
           {player.guest && (

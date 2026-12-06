@@ -10638,3 +10638,44 @@ html.dark .br-verdict {
 .ag-note { font: 500 12px Verdana, sans-serif; color: var(--ink-soft); margin-left: 8px; text-transform: none; letter-spacing: 0; }
 .ag-tabs .flat-btn.is-on { box-shadow: inset 0 0 0 2px #f2d796; text-decoration: none; }
 @media (max-width: 600px) { .ag-cards { grid-template-columns: 1fr; } }
+
+/* The theme switch and the throne sit on the same plank as the nav links, so
+   they wear the same clothes: carved text, a 22px emblem, a soft lit panel on
+   hover — not a boxed button and a smaller bold label of their own. */
+.topbar .whoami { margin-right: 2px; }
+.topbar .theme-toggle {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  border-image: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.topbar .theme-toggle:hover { background: rgba(255, 226, 160, 0.09); }
+.topbar .throne-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ead7a8;
+  font: 700 15px var(--font-heading, Georgia), Georgia, serif;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.topbar .throne-name .nav-icon { width: 22px; height: 22px; margin: 0; }
+.topbar .throne:hover .throne-name,
+.topbar .throne:focus-within .throne-name { background: rgba(255, 226, 160, 0.09); color: #fff3d2; }
+.throne-caret { font-size: 12px; opacity: 0.7; margin-left: -2px; }
