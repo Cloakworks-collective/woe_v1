@@ -83,7 +83,7 @@ export default async function StewardPage({
         <Panel title="👑 The Royal Charter — a locked chamber">
           <p style={{ fontSize: 14.5 }}>
             An empty desk gathers dust. The Steward — the automation you unlock with the{" "}
-            <a href="/premium">Royal Charter (premium)</a> — serves only empires that hold it: build
+            <a href="/account/premium">Royal Charter (premium)</a> — serves only empires that hold it: build
             queues, research queues, and standing orders like{" "}
             <i>“once the Drill Yard is built, train 1,000 light footmen.”</i>
           </p>

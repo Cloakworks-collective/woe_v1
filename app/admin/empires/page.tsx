@@ -2,7 +2,8 @@ import { ladderScores } from "@/lib/server/ladder";
 import { RACE_NAMES } from "@/lib/constants";
 import { settlementTitle, totalPopulation } from "@/lib/engine";
 import { getWorld } from "@/lib/server/world";
-import { adminEnterAs, adminGrant, adminReturnToSelf, adminSetBan, adminSetPremium } from "../actions";
+import { adminEnterAs, adminGrant, adminReturnToSelf, adminSetBan } from "../actions";
+import { adminToggleEmpireCharter } from "../premiumActions";
 import { impersonatedPlayerId } from "@/lib/server/admin";
 import { fmt } from "@/lib/format";
 
@@ -132,7 +133,7 @@ export default async function AdminEmpiresPage({
                           {p.banned ? "Pardon" : "Banish"}
                         </button>
                       </form>
-                      <form action={adminSetPremium} className="flat-shrink">
+                      <form action={adminToggleEmpireCharter} className="flat-shrink">
                         <input type="hidden" name="playerId" value={p.id} />
                         <input type="hidden" name="flag" value={p.premium ? "0" : "1"} />
                         <button className="flat-btn is-ghost is-small" type="submit">

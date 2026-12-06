@@ -170,6 +170,7 @@ function regularKills(l: UnitLosses): number {
  *
  *   syncPlayer       page-load housekeeping; §14.2 breaks without it
  *   grantCharter     a payment that lands after the bell is still honoured
+ *   revokeCharter    …and so is a refund
  *   chat             let people congratulate the winner
  *   dismissOnboarding / finishTour   dismissing a panel is not a game action
  *
@@ -180,6 +181,7 @@ function regularKills(l: UnitLosses): number {
 const ALLOWED_AFTER_VICTORY: ReadonlySet<string> = new Set([
   "syncPlayer",
   "grantCharter",
+  "revokeCharter",
   "chat",
   "dismissOnboarding",
   // Reading is still allowed once the age is won — the endowment is worthless
@@ -390,6 +392,7 @@ export function logsForCommand(playerId: string, name: string, args: Record<stri
 export const INTERNAL_COMMANDS: ReadonlySet<string> = new Set([
   "createEmpire", // founding goes through the sign-in flow, which owns the account
   "grantCharter", // only a verified payment may seal a Charter
+  "revokeCharter", // …and only a refund or the admin may break it
   "syncPlayer", // page-load housekeeping
   "claimEmpire", // a guest's kingdom passing to the account that signed in
 ]);
@@ -503,6 +506,11 @@ function dispatch(
       }
       return { ok: true, message: "The Royal Charter is sealed." };
     }
+    case "revokeCharter":
+      // A refund, or the admin. The queues and orders stay where they are,
+      // asleep: they are the ruler's, and wake if the Charter returns.
+      player.premium = false;
+      return { ok: true, message: "The Royal Charter is withdrawn." };
     case "dismissOnboarding":
       return dismissOnboardingGrant(player), undefined;
     case "finishTour":

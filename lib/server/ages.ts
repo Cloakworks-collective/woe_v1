@@ -45,6 +45,9 @@ export interface Amendment {
 /** Choices made once, when an age opens, that are not rules. */
 export interface AgeOpening {
   botPlan?: { bots?: number; botClans?: number; botClanSize?: number };
+  /** Whether the Royal Charter is on sale in this age. Unset: closed for a
+   *  beta, open otherwise. The admin flips it (spec/premium.md). */
+  salesOpen?: boolean;
 }
 
 export interface Age {
@@ -295,6 +298,24 @@ function blankAge(name: string, number: number): Age {
 // ── Drafts, opening, amending, ending, deleting ─────────────────────────────
 
 /** The number the next sealed age takes: one past the highest non-beta age. */
+/** Is the Royal Charter on sale in this age? */
+export const salesOpen = (age: Age): boolean => age.opening.salesOpen ?? !age.beta;
+
+/** The age that is open now, if any. */
+export async function currentOpenAge(): Promise<Age | undefined> {
+  return (await listAges()).find((a) => a.status === "open");
+}
+
+/** Open or close Charter sales in an age. */
+export async function setSalesOpen(id: string, open: boolean): Promise<Age> {
+  const age = await getAge(id);
+  if (!age) throw new Error("No such age.");
+  const next = { ...age, opening: { ...age.opening, salesOpen: open } };
+  await writeAge(next);
+  invalidateAges();
+  return next;
+}
+
 export function nextAgeNumber(ages: Age[]): number {
   return Math.max(0, ...ages.filter((a) => !a.beta).map((a) => a.number)) + 1;
 }

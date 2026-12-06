@@ -169,7 +169,7 @@ export default async function ResearchPage({
         }
         upsell={
           <>
-            Charting a course of study is a <a href="/premium">Royal Charter</a> perk: line up the
+            Charting a course of study is a <a href="/account/premium">Royal Charter</a> perk: line up the
             next {WORK_QUEUE_CAP} levels and the Steward keeps the scholars moving through them
             while you sleep. You can still set one field at a time by hand, free, below.
           </>

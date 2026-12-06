@@ -1723,7 +1723,8 @@ export default function GuidePage() {
 
       <Guide id="charter" title="👑 The Royal Charter — the Steward" illo="buildings/counting_house">
         <p>
-          The <Link href="/premium">Royal Charter</Link> is optional and lasts <b>one age</b>. It
+          The <Link href="/account/premium">Royal Charter</Link> is optional, and bought on your
+          account, outside the game: for <b>one age</b>, or for <b>every age</b> (lifetime). It
           buys no troops, no resources and no combat advantage — it buys{" "}
           <b>not having to be at the keyboard</b>.
         </p>

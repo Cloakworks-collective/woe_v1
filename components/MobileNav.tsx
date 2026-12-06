@@ -92,7 +92,7 @@ export function MobileNav({ premium }: { premium: boolean }) {
         { href: "/almanac", label: "⚖ Codex of Balance" },
         premium
           ? { href: "/steward", label: "👑 Premium" }
-          : { href: "/premium", label: "👑 Premium" },
+          : { href: "/account/premium", label: "👑 Premium" },
       ],
     },
   ];

@@ -9,14 +9,15 @@ import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import type { Race } from "@/lib/constants/races";
 import { createAccount, ensureAccount } from "@/lib/server/accounts";
-import { clearSession, currentPlayerId, playerIdForAccount } from "@/lib/server/auth";
+import { clearSession, currentAccountId, currentPlayerId, playerIdForAccount } from "@/lib/server/auth";
 import { mintKey, revokeKey } from "@/lib/server/apiKeys";
 import { setClaimCookie, takeClaim } from "@/lib/server/claim";
 import { removeGuestAccount } from "@/lib/server/guestSweep";
 import { devAuthEnabled, devSignIn, sessionActor } from "@/lib/server/identity";
-import { emulatedCardOutcome, grantCharter, paymentMode } from "@/lib/server/premium";
+import { emulatedPurchase, paymentMode } from "@/lib/server/premium";
 import { runClientCommand, runCommand } from "@/lib/server/pipeline";
 import { getWorld } from "@/lib/server/world";
+import { syncCharter } from "@/lib/server/purchases";
 
 /** What a command tells the herald. `at` is a nonce so two identical results in
  *  a row still register as fresh news on the client. */
@@ -103,6 +104,8 @@ export async function createEmpire(formData: FormData): Promise<void> {
     guest: !actor!.verified,
   });
   if (!r.ok) toLogin(r.message ?? "That did not work.");
+  // A Charter the account already holds (lifetime, or bought before founding).
+  if (actor!.verified) await syncCharter(actor!.accountId).catch((e) => console.error("[charter]", e));
   revalidatePath("/", "layout");
   redirect("/");
 }
@@ -143,7 +146,10 @@ export async function completeSignIn(next: string): Promise<void> {
       const r = await runCommand(kingdom, "claimEmpire", { accountId: actor!.accountId });
       // Refused only when this account already rules an empire this age. The
       // guest's kingdom is left where it stands and lapses with its shield.
-      if (r.ok) await removeGuestAccount(guestId).catch((e) => console.error("[claim]", e));
+      if (r.ok) {
+        await removeGuestAccount(guestId).catch((e) => console.error("[claim]", e));
+        await syncCharter(actor!.accountId).catch((e) => console.error("[charter]", e));
+      }
       else notice = r.message ?? "";
     }
   }
@@ -235,25 +241,23 @@ export async function toggleTheme(formData: FormData): Promise<void> {
   redirect(back || "/");
 }
 
-// ── The Royal Charter (spec/clans.md) ─────────────────────────────────────
+// ── The Royal Charter (spec/premium.md) ───────────────────────────────────
 
 /** Test-terminal purchase — active only when Stripe keys are absent.
  *  Emulates Stripe test-mode cards (4242 4242 4242 4242 succeeds). */
 export async function emulatorPurchase(formData: FormData): Promise<void> {
-  const world = await getWorld();
-  const playerId = await currentPlayerId(world);
-  if (!playerId) redirect("/login");
-  if (world.players[playerId!]?.guest) redirect("/save");
+  const accountId = await currentAccountId();
+  if (!accountId) redirect("/login");
   if (paymentMode() !== "emulator") {
-    redirect(`/premium?err=${encodeURIComponent("Stripe is configured — use the checkout button.")}`);
+    redirect(`/account/premium?err=${encodeURIComponent("Stripe is configured — use the checkout button.")}`);
   }
-  const outcome = emulatedCardOutcome(
-    String(formData.get("card") ?? ""),
-    String(formData.get("exp") ?? ""),
-    String(formData.get("cvc") ?? ""),
-  );
-  if (outcome) redirect(`/premium?err=${encodeURIComponent(outcome)}`);
-  await grantCharter(playerId!);
+  const kind = String(formData.get("kind")) === "lifetime" ? "lifetime" : "age";
+  const why = await emulatedPurchase(accountId!, kind, {
+    number: String(formData.get("card") ?? ""),
+    exp: String(formData.get("exp") ?? ""),
+    cvc: String(formData.get("cvc") ?? ""),
+  });
+  if (why) redirect(`/account/premium?err=${encodeURIComponent(why)}`);
   revalidatePath("/", "layout");
-  redirect(`/premium?ok=${encodeURIComponent("Payment accepted (test mode) — the Royal Charter is sealed!")}`);
+  redirect(`/account/premium?ok=${encodeURIComponent("Payment accepted (test mode) — the Royal Charter is sealed!")}`);
 }

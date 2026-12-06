@@ -13,6 +13,7 @@ import type { Race } from "@/lib/constants/races";
 import { bearerOf, keyActor } from "@/lib/server/identity";
 import { runCommand } from "@/lib/server/pipeline";
 import { getWorld } from "@/lib/server/world";
+import { syncCharter } from "@/lib/server/purchases";
 
 export async function POST(req: NextRequest) {
   const actor = await keyActor(bearerOf(req));
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: r.message }, { status: /taken|already rule/i.test(r.message ?? "") ? 409 : 400 });
   }
 
+  if (actor.verified) await syncCharter(actor.accountId).catch((e) => console.error("[charter]", e));
   const world = await getWorld();
   return NextResponse.json({ ok: true, playerId: id, name, race, era: world.meta.eraName, tick: world.meta.tickNumber });
 }

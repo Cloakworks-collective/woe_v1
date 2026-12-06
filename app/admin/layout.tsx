@@ -13,6 +13,7 @@ const ROOMS: { href: string; label: string; hint: string }[] = [
   { href: "/admin", label: "Overview", hint: "Vitals, the world clock, maintenance" },
   { href: "/admin/ages", label: "Ages", hint: "Open, change, end and delete ages; each age's rules" },
   { href: "/admin/empires", label: "Empires", hint: "The ledger: ban, grant, enter as" },
+  { href: "/admin/premium", label: "Charter", hint: "Sales on or off, grants, and every purchase" },
   { href: "/admin/bots", label: "AI rulers", hint: "Each bot's character, kind and last session" },
   { href: "/admin/heartbeat", label: "Heartbeat", hint: "Tick history and health" },
   { href: "/admin/balance", label: "Balance", hint: "Every curve and constant" },

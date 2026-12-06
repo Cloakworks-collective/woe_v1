@@ -128,25 +128,6 @@ export async function adminSetBan(formData: FormData): Promise<void> {
   back(r.msg, r.ok);
 }
 
-export async function adminSetPremium(formData: FormData): Promise<void> {
-  await requireAdmin();
-  const id = String(formData.get("playerId") ?? "");
-  const on = formData.get("flag") === "1";
-  const r = await decree((world) => {
-    const p = world.players[id];
-    if (!p) return { ok: false, msg: "No such empire.", dirty: false };
-    p.premium = on;
-    if (p.premium) {
-      pushInbox(world, p.id, {
-        type: "info",
-        detail: "👑 The Royal Charter is sealed by decree — the Steward enters your service.",
-      });
-    }
-    return { ok: true, msg: `${p.name}: Royal Charter ${p.premium ? "granted" : "revoked"}.` };
-  });
-  revalidatePath("/admin");
-  back(r.msg, r.ok);
-}
 
 export async function adminGrant(formData: FormData): Promise<void> {
   await requireAdmin();

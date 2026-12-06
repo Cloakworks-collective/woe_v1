@@ -440,7 +440,7 @@ export default async function BuildingsPage({
         }
         upsell={
           <>
-            The build queue is a <a href="/premium">Royal Charter</a> perk: line up{" "}
+            The build queue is a <a href="/account/premium">Royal Charter</a> perk: line up{" "}
             {WORK_QUEUE_CAP} constructions and the Steward raises each one the moment you can
             afford it, even while you sleep. Building by hand is free and always will be.
           </>

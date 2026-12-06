@@ -16,7 +16,7 @@ describe("internal commands are unreachable from a client", () => {
   });
 
   it("covers the commands whose authority is not the player's", () => {
-    expect([...INTERNAL_COMMANDS].sort()).toEqual(["claimEmpire", "createEmpire", "grantCharter", "syncPlayer"]);
+    expect([...INTERNAL_COMMANDS].sort()).toEqual(["claimEmpire", "createEmpire", "grantCharter", "revokeCharter", "syncPlayer"]);
   });
 
   it("is the only way either client entry point reaches the pipeline", () => {

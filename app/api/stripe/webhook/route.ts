@@ -1,11 +1,11 @@
-// POST /api/stripe/webhook — production grant path. Verifies the Stripe
-// signature (STRIPE_WEBHOOK_SECRET) and grants the Charter on
-// checkout.session.completed. Dev without webhooks uses the success-redirect
-// verification on /premium instead; granting is idempotent so both may run.
+// POST /api/stripe/webhook — the production path (spec/premium.md). Verifies
+// the Stripe signature (STRIPE_WEBHOOK_SECRET), records a paid Checkout
+// Session as a purchase, and withdraws one that is refunded. The return from
+// Checkout records it too; recording is idempotent per session, so both may run.
 
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
-import { grantCharter, stripeClient } from "@/lib/server/premium";
+import { landRefund, landSession, stripeClient } from "@/lib/server/premium";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const stripe = stripeClient();
@@ -22,10 +22,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "bad signature" }, { status: 400 });
   }
 
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object;
-    if (session.payment_status === "paid" && session.client_reference_id) {
-      await grantCharter(session.client_reference_id);
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+      await landSession(event.data.object);
+      break;
+    case "charge.refunded": {
+      const charge = event.data.object;
+      const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      // A partial refund leaves the Charter where it is; a full one takes it back.
+      if (pi && charge.refunded) await landRefund(pi);
+      break;
     }
   }
   return NextResponse.json({ received: true });

@@ -12,7 +12,7 @@
 import { writeFileSync } from "node:fs";
 import { runSim } from "../bots/sim";
 import { ARMY_FLOORS, HOLD_CLOCKS } from "../lib/constants";
-import { rankingScore, regularTroops, totalPopulation, growthBreakdown } from "../lib/engine";
+import { rankingScore, regularTroops, victoryHeadcount, growthBreakdown } from "../lib/engine";
 import { memoryLogCount } from "../lib/server/logs";
 import { activeWorldId } from "../lib/server/store";
 
@@ -33,18 +33,18 @@ async function main() {
     onDay: (day, _tick, w) => {
       const ps = Object.values(w.players);
       for (const p of ps) {
-        const g = regularTroops(p);
+        const g = victoryHeadcount(p);
         if (!peak[p.id] || g > peak[p.id].regs) peak[p.id] = { name: p.name, regs: g, day };
-        if (g >= ARMY_FLOORS.INDIVIDUAL && floorDay[p.name] === undefined) floorDay[p.name] = day;
+        if (g >= ARMY_FLOORS.INDIVIDUAL && !p.everJoinedClan && floorDay[p.name] === undefined) floorDay[p.name] = day;
       }
       const clanRows = Object.values(w.clans).map((c) => {
-        const regs = c.members.reduce((a, id) => a + (w.players[id] ? regularTroops(w.players[id]) : 0), 0);
+        const regs = c.members.reduce((a, id) => a + (w.players[id] ? victoryHeadcount(w.players[id]) : 0), 0);
         if (c.buildings.wonderLevel >= 3 && wonderDay[c.name] === undefined) wonderDay[c.name] = day;
         if (regs >= ARMY_FLOORS.CLAN && c.buildings.wonderLevel >= 3 && clanFloorDay[c.name] === undefined) clanFloorDay[c.name] = day;
         return { name: c.name, members: c.members.length, regs, hall: c.buildings.hallLevel, wonder: c.buildings.wonderLevel };
       });
       const top = ps
-        .map((p) => ({ name: p.name, score: Math.round(rankingScore(p)), regs: regularTroops(p), pop: totalPopulation(p), growth: growthBreakdown(p) }))
+        .map((p) => ({ name: p.name, score: Math.round(rankingScore(p)), regs: regularTroops(p), pop: victoryHeadcount(p), clan: p.everJoinedClan ? "clan" : "lone", growth: growthBreakdown(p) }))
         .sort((a, b) => b.score - a.score)
         .slice(0, 5);
       const m = w.meta;
@@ -58,9 +58,9 @@ async function main() {
         const t = top[0];
         console.error(
           `[day ${day}] world ${kb}KB · heap ${heap}MB · ${logs} log entries · clocks ${JSON.stringify(clocks)} clan clocks ${JSON.stringify(clanClocks)}\n` +
-          `   top ${t?.name}: ${t?.regs} regulars, ${t?.pop} people, growth ${t?.growth.total}/day ` +
+          `   top ${t?.name} (${t?.clan}): ${t?.pop} people (${t?.regs} soldiers), growth ${t?.growth.total}/day ` +
           `(safety ${t?.growth.safety}, prosperity ${t?.growth.prosperity}, walls ${t?.growth.walls})\n` +
-          `   clans ${clanRows.map((c) => `${c.name}: ${c.members} members, ${c.regs} regulars, H${c.hall} W${c.wonder}`).join(" | ")}`,
+          `   clans ${clanRows.map((c) => `${c.name}: ${c.members} members, ${c.regs} people, H${c.hall} W${c.wonder}`).join(" | ")}`,
         );
       }
     },
@@ -70,11 +70,11 @@ async function main() {
   const last = daily[daily.length - 1] as { clocks: { name: string; hours: number }[]; clanClocks: { name: string; hours: number }[]; winner: unknown };
   console.error(`\n=== ${r.wonAtTick !== null ? `WON at tick ${r.wonAtTick} (day ${Math.ceil(r.days)})` : `no winner in ${days} days`} ===`);
   console.error(`Winner: ${JSON.stringify(last.winner)}`);
-  console.error(`Floors: Grand Overlord ${ARMY_FLOORS.INDIVIDUAL} regulars; clan ${ARMY_FLOORS.CLAN} + Wonder 3; hold ${HOLD_CLOCKS.CUMULATIVE_HOURS}h (${HOLD_CLOCKS.STREAK_HOURS}h in a row)`);
+  console.error(`Floors: Grand Overlord ${ARMY_FLOORS.INDIVIDUAL} people (never clanned); clan ${ARMY_FLOORS.CLAN} people + Wonder 3; hold ${HOLD_CLOCKS.CUMULATIVE_HOURS}h (${HOLD_CLOCKS.STREAK_HOURS}h in a row)`);
   console.error(`Reached the Grand Overlord floor: ${JSON.stringify(floorDay)}`);
   console.error(`Clans past their floor: ${JSON.stringify(clanFloorDay)} · Wonder 3 on day: ${JSON.stringify(wonderDay)}`);
   console.error(`Hold clocks at the end: ${JSON.stringify(last.clocks)} · clan: ${JSON.stringify(last.clanClocks)}`);
-  console.error(`Most regulars any empire held: ${JSON.stringify(peaks)}`);
+  console.error(`Most people any empire held: ${JSON.stringify(peaks)}`);
   console.error(`Starved at any point: ${r.starved} · wars declared: ${r.warsDeclared} · session errors: ${r.sessionErrors.length}`);
   if (out) writeFileSync(out, JSON.stringify({ result: { wonAtTick: r.wonAtTick, days: r.days, top: r.top, clans: r.clans, war: r.war.overall }, floorDay, clanFloorDay, wonderDay, peaks, daily }, null, 1));
 }

@@ -61,7 +61,7 @@ To build (after auth and the bots):
       and open it. Built 2026-12-06; not yet done on the live project.
 - [x] **End the beta without sealing it** — a beta age is never sealed:
       ending it leaves no Annals page; deleting it removes it entirely.
-- [ ] **No payment in beta** — `/premium` must not offer a purchase.
+- [x] **No payment in beta** — Charter sales are closed by default in a beta; the admin can open them to test (`spec/premium.md`, 2026-12-06).
 - [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
 - [ ] Terms and privacy pages. Google's consent screen asks for them.
 - [ ] Bring `progress.md` up to date; its header and "Working now" section
@@ -180,7 +180,8 @@ The First Dawn (age 1, open, on `main`).
       switched off authenticator-app MFA and email confirmation and changed
       the email code length before being put back.
 - [ ] Email code: change Supabase's email template to show the code, then test.
-- [ ] Phase 7 — record Charter purchases against the account and grant from them.
+- [x] Phase 7 — Charter purchases recorded against the account (one age $14.99, lifetime $69), sold outside the game at `/account/premium`; admin grants and ledger at `/admin/premium` (`spec/premium.md`, 2026-12-06).
+- [ ] **USER: Stripe for real money** — test keys in Vercel for the beta; the webhook endpoint (`/api/stripe/webhook`) and `STRIPE_WEBHOOK_SECRET`; taxes (Stripe Tax or a merchant of record) and the Terms page before live keys.
 - [x] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
       per-bot limit, operator keys on the admin page.
 - [ ] The keep-one choice when a guest signs in to an account that already

@@ -591,7 +591,7 @@ export default async function CommandView({
               <>
                 <b>Store all</b> shelters the most each vault can hold — safe from raiders and spies.
                 The granary always feeds your people first. Holders of the{" "}
-                <Link href="/premium">Royal Charter</Link> have the Steward shelter everything
+                <Link href="/account/premium">Royal Charter</Link> have the Steward shelter everything
                 automatically. <Info tip={ACTION_INFO.bank} guide={ACTION_GUIDE.bank} />
               </>
             )}{" "}

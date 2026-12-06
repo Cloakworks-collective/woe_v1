@@ -1,13 +1,32 @@
-// The Royal Charter — purchase plumbing (spec/clans.md).
-// Dual-mode like the store: real Stripe Checkout when STRIPE_SECRET_KEY is
-// set (test keys → Stripe's own 4242… test cards); otherwise a built-in
-// emulator of Stripe's test-mode card behavior so the flow is exercisable
-// with zero setup. Granting is idempotent either way.
+// The Royal Charter — selling it (spec/premium.md).
+//
+// Sold to an ACCOUNT, outside the game: one age (the age open now) or
+// lifetime (every age). Dual-mode like the store: real Stripe Checkout when
+// STRIPE_SECRET_KEY is set (test keys → Stripe's sandbox and its 4242… cards);
+// otherwise a built-in emulator of Stripe's test cards, so the whole flow
+// runs with no setup. Recording is idempotent per Checkout Session, so the
+// webhook and the return from Checkout may both land it.
 
 import Stripe from "stripe";
-import { CHARTER_PRICE_CENTS, CHARTER_PRODUCT_DESC, CHARTER_PRODUCT_NAME } from "../constants";
-import { getWorld } from "./world";
-import { runCommand } from "./pipeline";
+import {
+  CHARTER_PRICE_CENTS,
+  CHARTER_PRODUCT_DESC,
+  CHARTER_PRODUCT_NAME,
+  LIFETIME_PRICE_CENTS,
+  LIFETIME_PRODUCT_DESC,
+  LIFETIME_PRODUCT_NAME,
+} from "../constants";
+import { findAccount } from "./accounts";
+import { currentOpenAge, salesOpen, type Age } from "./ages";
+import {
+  entitlementOf,
+  purchasesOf,
+  recordPurchase,
+  refundPayment,
+  syncCharter,
+  type Purchase,
+  type PurchaseKind,
+} from "./purchases";
 
 const g = globalThis as unknown as { __woeStripe?: Stripe };
 
@@ -22,56 +41,145 @@ export function paymentMode(): "stripe" | "emulator" {
   return stripeClient() ? "stripe" : "emulator";
 }
 
-/** Set the premium flag and tell the player. Idempotent. Routed as a command so
- *  it lands through the active writer (single-writer service §14.2 or CAS §14.1). */
-export async function grantCharter(playerId: string): Promise<boolean> {
-  const world = await getWorld();
-  if (!world.players[playerId]) return false;
-  const r = await runCommand(playerId, "grantCharter", {});
-  return r.ok;
+export const PRICE_CENTS: Record<PurchaseKind, number> = {
+  age: CHARTER_PRICE_CENTS,
+  lifetime: LIFETIME_PRICE_CENTS,
+};
+
+export const priceLabel = (kind: PurchaseKind) => `$${(PRICE_CENTS[kind] / 100).toFixed(2)}`;
+
+// ── What may be bought ─────────────────────────────────────────────────────
+
+/** What an account sees on the premium page: the open age, whether sales are
+ *  open, what it already holds, and why each item can or cannot be bought. */
+export interface Offer {
+  age: Age | undefined;
+  salesOpen: boolean;
+  lifetime: boolean;
+  thisAge: boolean;
+  /** Null when it may be bought; otherwise why not. */
+  blocked: Record<PurchaseKind, string | null>;
+  purchases: Purchase[];
 }
 
-/** Create a Stripe Checkout Session for the Charter. Caller redirects to url. */
-export async function createCharterCheckout(
-  playerId: string,
-  origin: string,
-): Promise<string> {
+export async function offerFor(accountId: string): Promise<Offer> {
+  const [age, account, purchases] = await Promise.all([currentOpenAge(), findAccount(accountId), purchasesOf(accountId)]);
+  const held = entitlementOf(purchases);
+  const open = age ? salesOpen(age) : false;
+  const thisAge = Boolean(age && (held.lifetime || held.ages.includes(age.id)));
+  const common =
+    !account ? "Sign in first."
+    : !account.verifiedAt ? "Save your kingdom first: a guest cannot hold the Charter."
+    : !open ? (age?.beta ? "Sales are closed during the beta. The admin grants the Charter to testers." : "Sales are closed.")
+    : null;
+  return {
+    age,
+    salesOpen: open,
+    lifetime: held.lifetime,
+    thisAge,
+    purchases,
+    blocked: {
+      age: common ?? (!age ? "No age is open." : held.lifetime ? "Your lifetime Charter covers this age." : thisAge ? "You hold the Charter for this age." : null),
+      lifetime: common ?? (held.lifetime ? "You hold the lifetime Charter." : null),
+    },
+  };
+}
+
+// ── Stripe Checkout ────────────────────────────────────────────────────────
+
+/** Start a Checkout Session. Caller redirects the browser to the url. */
+export async function createCheckout(accountId: string, kind: PurchaseKind, origin: string): Promise<string> {
   const stripe = stripeClient();
   if (!stripe) throw new Error("Stripe is not configured");
+  const offer = await offerFor(accountId);
+  const why = offer.blocked[kind];
+  if (why) throw new Error(why);
+  const ageId = kind === "age" ? offer.age!.id : "";
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
-    client_reference_id: playerId,
+    client_reference_id: accountId,
+    metadata: { accountId, kind, ageId },
     line_items: [
       {
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: CHARTER_PRICE_CENTS,
-          product_data: { name: CHARTER_PRODUCT_NAME, description: CHARTER_PRODUCT_DESC },
+          unit_amount: PRICE_CENTS[kind],
+          product_data:
+            kind === "lifetime"
+              ? { name: LIFETIME_PRODUCT_NAME, description: LIFETIME_PRODUCT_DESC }
+              : { name: `${CHARTER_PRODUCT_NAME} — ${offer.age!.name}`, description: CHARTER_PRODUCT_DESC },
         },
       },
     ],
-    success_url: `${origin}/premium?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/premium?err=${encodeURIComponent("Payment canceled — the Charter awaits.")}`,
+    success_url: `${origin}/account/premium?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/account/premium?err=${encodeURIComponent("Payment canceled — the Charter awaits.")}`,
   });
   if (!session.url) throw new Error("Stripe did not return a checkout URL");
   return session.url;
 }
 
 /**
- * Success-redirect verification (works without a webhook in dev): retrieve
- * the session and grant if paid. The webhook remains the production path.
+ * Record a paid Checkout Session and give the Charter to the account's
+ * empire. Called by the webhook and by the return from Checkout; whichever
+ * comes second finds the purchase already recorded. Returns false when the
+ * session is unpaid or not one of ours.
  */
-export async function verifyCharterSession(playerId: string, sessionId: string): Promise<boolean> {
+export async function landSession(session: Stripe.Checkout.Session): Promise<boolean> {
+  if (session.payment_status !== "paid") return false;
+  const accountId = session.metadata?.accountId ?? session.client_reference_id;
+  const kind = session.metadata?.kind as PurchaseKind | undefined;
+  if (!accountId || (kind !== "age" && kind !== "lifetime")) return false;
+  const ageId = kind === "age" ? session.metadata?.ageId || null : null;
+  if (kind === "age" && !ageId) return false;
+  const payment = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
+  await recordPurchase({
+    accountId,
+    kind,
+    ageId,
+    amountCents: session.amount_total ?? PRICE_CENTS[kind],
+    source: "stripe",
+    stripeSession: session.id,
+    stripePayment: payment,
+  });
+  await syncCharter(accountId);
+  return true;
+}
+
+/** The return from Checkout: fetch the session, and land it if it is this account's. */
+export async function verifySession(accountId: string, sessionId: string): Promise<boolean> {
   const stripe = stripeClient();
   if (!stripe) return false;
   const session = await stripe.checkout.sessions.retrieve(sessionId);
-  if (session.payment_status !== "paid") return false;
-  if (session.client_reference_id !== playerId) return false;
-  return grantCharter(playerId);
+  if ((session.metadata?.accountId ?? session.client_reference_id) !== accountId) return false;
+  return landSession(session);
 }
 
-// ── The emulator (no Stripe keys): Stripe test-mode card behavior ───────────
+/** A refund from Stripe: the purchase is withdrawn, and so is the Charter if nothing else holds it. */
+export async function landRefund(paymentIntent: string): Promise<void> {
+  const hit = await refundPayment(paymentIntent);
+  for (const accountId of new Set(hit.map((p) => p.accountId))) await syncCharter(accountId);
+}
+
+// ── The emulator (no Stripe keys): Stripe's test cards ─────────────────────
+
+/** Buy through the emulator: the same checks, a test card instead of Stripe. */
+export async function emulatedPurchase(accountId: string, kind: PurchaseKind, card: { number: string; exp: string; cvc: string }): Promise<string | null> {
+  const offer = await offerFor(accountId);
+  const why = offer.blocked[kind];
+  if (why) return why;
+  const outcome = emulatedCardOutcome(card.number, card.exp, card.cvc);
+  if (outcome) return outcome;
+  await recordPurchase({
+    accountId,
+    kind,
+    ageId: kind === "age" ? offer.age!.id : null,
+    amountCents: PRICE_CENTS[kind],
+    source: "emulator",
+  });
+  await syncCharter(accountId);
+  return null;
+}
 
 /** Mirrors stripe.com/docs/testing — returns null on success, else an error. */
 export function emulatedCardOutcome(cardNumber: string, exp: string, cvc: string): string | null {
