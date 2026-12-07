@@ -1,3 +1,4 @@
+import { RACES } from "../constants";
 import { describe, expect, it } from "vitest";
 import {
   CATAPULT_ORDERS,
@@ -908,11 +909,12 @@ describe("what the Battlements are worth on the ladder", () => {
     expect(part(over, "Battlements")).toBe(WALL_STORES.HOARDINGS_PER_WALL_LEVEL * 5 * 200);
   });
 
-  it("scores Fork Poles and ammunition at nothing", () => {
+  it("scores Fork Poles and the stores by what they cost (1 point per 100 gold-equivalent)", () => {
     const p = base((x) => {
       x.army.siegeCounters = { ...emptySiegeCounters(), forkpoles: 10, fire_pots: 1000, boiling_oil: 15, rocks: 1000 };
     });
-    expect(part(p, "Battlements")).toBe(0);
+    // 10×800 + 1000×6000 + 15×2500 + 1000×200 gold-equivalent, × 0.01
+    expect(part(p, "Battlements")).toBeCloseTo((10 * 800 + 1000 * 6000 + 15 * 2500 + 1000 * 200) * 0.01 * RACES[p.race].siege);
   });
 
   it("scores civilians at 20, engineers at 30 (hired 25), spies and scouts at 60 (hired 30), sellswords at half", () => {

@@ -1470,9 +1470,14 @@ export const SCORE = {
    *  120,000 gold and was still scoring like three footmen. */
   COUNTER_POWER_FACTOR: 2.5, // ×
   /** Hoardings score flat, and only as many as the wall has room for
-   *  (WALL_STORES.HOARDINGS_PER_WALL_LEVEL). Fork Poles and the Wall Stores —
-   *  Fire Pots, Boiling Oil, Rocks — score nothing: ammunition is not rank. */
+   *  (WALL_STORES.HOARDINGS_PER_WALL_LEVEL). */
   PER_HOARDING: 200, // pts
+  /** Fork Poles and the Wall Stores — Fire Pots, Boiling Oil, Rocks — score by
+   *  what they cost: this many points per gold-equivalent (gold + wood + stone
+   *  + ore). They used to score nothing, and since they are what a growing
+   *  realm actually puts on its wall, the Battlements line sat at zero for
+   *  every race and the siege bonuses decided nothing. 0.01 = 1 point per 100. */
+  PER_STORE_COST: 0.01, // pts per gold-equivalent
   /** Siege scores ONLY when crewed — forty uncrewed trebuchets are lumber, and
    *  this stops rank-farming by hoarding engines you cannot man. */
   SIEGE_REQUIRES_CREW: true,
@@ -1502,9 +1507,12 @@ export const SCORE = {
 };
 
 /** Walls ranking score (pts) as a curve of x = wall level (× integrity applied
- *  by the engine). Quadratic level² × 100 — a Citadel is worth 100× a
- *  palisade, mirroring how much more it absorbs. */
-export const WALLS_SCORE_CURVE: Curve = { kind: "polynomial", coefficients: [0, 0, 100] };
+ *  by the engine). Quadratic level² × 800 — a Citadel is worth 100× a
+ *  palisade, mirroring how much more it absorbs. Raised tenfold (100 → 1,000)
+ *  when a 30-day run showed walls were 2–4% of a top score: a race's walls
+ *  bonus could not move it on the ladder; then eased to 800 (8×) so walls
+ *  lead a top score without swamping the army and research. */
+export const WALLS_SCORE_CURVE: Curve = { kind: "polynomial", coefficients: [0, 0, 800] };
 
 /** Clan score adds building points × integrity. */
 export const CLAN_BUILDING_POINTS = {
@@ -1534,23 +1542,23 @@ export const RACES: Record<Race, RaceModifiers> = {
     mercCost: 1.0,
   },
   elf: {
-    production: { food: 1.2, wood: 1.5, stone: 0.6, ore: 0.5 },
+    production: { food: 1.2, wood: 1.6, stone: 0.7, ore: 0.6 },
     attack: 1.0,
     defence: 0.95,
-    units: { footman: 0.9, archer: 1.35, cavalry: 1.0 },
+    units: { footman: 0.9, archer: 1.45, cavalry: 1.0 }, // archers +10 pts (1.35 → 1.45)
     siege: 0.9,
-    walls: 0.9,
+    walls: 1.0,
     spy: 1.05,
     scout: 1.0,
     mercCost: 1.0,
   },
   orc: {
-    production: { food: 1.4, wood: 0.6, stone: 0.8, ore: 1.4 },
+    production: { food: 1.4, wood: 0.7, stone: 0.8, ore: 1.4 },
     attack: 1.0,
     defence: 1.0,
     units: { footman: 0.9, archer: 1.05, cavalry: 1.25 },
     siege: 0.8,
-    walls: 0.8,
+    walls: 1.0,
     spy: 0.9,
     scout: 1.0,
     mercCost: 1.0,
@@ -1567,7 +1575,7 @@ export const RACES: Record<Race, RaceModifiers> = {
     mercCost: 1.0,
   },
   dwarf: {
-    production: { food: 0.7, wood: 0.4, stone: 1.4, ore: 1.4 },
+    production: { food: 0.7, wood: 0.5, stone: 1.4, ore: 1.4 },
     attack: 1.0,
     defence: 1.05,
     units: { footman: 1.3, archer: 0.8, cavalry: 0.8 },

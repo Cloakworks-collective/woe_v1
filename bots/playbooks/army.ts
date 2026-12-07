@@ -5,7 +5,7 @@
 // work, engineers are never left without a guard, and a tired army is left
 // tired unless somebody has decided it is about to fight.
 
-import { ENGINEER_CAP, ENGINEER_RISK, SIEGE_GEAR, STAMINA, TRAINING_COSTS, TROOPS_PER_MUSTER_HALL, WALL_EDGE, WALL_STORES, WORKER_FOOD_PER_TURN } from "../../lib/constants";
+import { RACES, ENGINEER_CAP, ENGINEER_RISK, SIEGE_GEAR, STAMINA, TRAINING_COSTS, TROOPS_PER_MUSTER_HALL, WALL_EDGE, WALL_STORES, WORKER_FOOD_PER_TURN } from "../../lib/constants";
 import type { BuildingId } from "../../lib/constants";
 import { MAX_FIELD_LEVEL } from "../../lib/constants/research";
 import {
@@ -58,6 +58,27 @@ export { ARMY_SHARE, armyShort, CIVILIAN_FLOOR_SHARE, musterShort, wallArmyShort
 export const LINE_MIX: Record<TroopType, number> = { footman: 0.5, archer: 0.3, cavalry: 0.2 };
 /** Horse and foot that must stand in front of every archer. */
 export const COVER_PER_ARCHER = 1.5;
+/** An archer people (its archers its best arm) needs less cover: one in front of each. */
+export const COVER_PER_ARCHER_SPECIALIST = 1;
+/**
+ * How hard a bot leans into its race. Each arm's share of LINE_MIX is weighted
+ * by the race's factor for it raised to this power: at 4, an elf (archers 1.45,
+ * foot 0.9) trains about four archers for every footman the mix would give, and
+ * a human (1.1 across the board) keeps the plain mix. 0 ignores race entirely.
+ */
+export const RACE_LEAN = 4;
+
+/** The race's factor for each arm — what one of them is worth in battle and on the ladder. */
+const armFactor = (p: Player, a: TroopType): number => RACES[p.race]?.units[a] ?? 1;
+/** The arm this race does best. */
+export const bestArm = (p: Player): TroopType => [...ARMS].sort((a, b) => armFactor(p, b) - armFactor(p, a))[0];
+/** The line mix for this race: LINE_MIX tilted toward what it does best. */
+export function raceMix(p: Player): Record<TroopType, number> {
+  const w = Object.fromEntries(ARMS.map((a) => [a, LINE_MIX[a] * armFactor(p, a) ** RACE_LEAN])) as Record<TroopType, number>;
+  const sum = ARMS.reduce((t, a) => t + w[a], 0);
+  return Object.fromEntries(ARMS.map((a) => [a, w[a] / sum])) as Record<TroopType, number>;
+}
+const coverPerArcher = (p: Player) => (bestArm(p) === "archer" ? COVER_PER_ARCHER_SPECIALIST : COVER_PER_ARCHER);
 /** Most of what the bot holds that one login's muster may spend, line by line. */
 export const MUSTER_SPEND_SHARE = 0.5;
 /** A trainer, Forge or Armoury level is bought only when it costs under this share of what is held. */
@@ -190,16 +211,17 @@ export function musterPlan(p: Player, n: number): Record<TroopType, number> {
   const open = ARMS.filter((a) => bestTier(p, a) !== null);
   if (n <= 0 || !open.length) return plan;
   const have = (a: TroopType) => regularsOfArm(p, a);
-  const mix = open.reduce((s, a) => s + LINE_MIX[a], 0);
+  const want = raceMix(p);
+  const mix = open.reduce((s, a) => s + want[a], 0);
   const total = regularTroops(p) + n;
-  const gap = (a: TroopType) => Math.max(0, (LINE_MIX[a] / mix) * total - have(a) - plan[a]);
+  const gap = (a: TroopType) => Math.max(0, (want[a] / mix) * total - have(a) - plan[a]);
   // One recruit at a time to whichever arm is furthest behind; n is small.
   for (let i = 0; i < n; i++) {
     const arm = [...open].sort((a, b) => gap(b) - gap(a))[0];
     plan[arm]++;
   }
   const front = open.find((a) => a === "footman") ?? open.find((a) => a === "cavalry");
-  const covered = () => Math.floor((have("footman") + plan.footman + have("cavalry") + plan.cavalry) / COVER_PER_ARCHER);
+  const covered = () => Math.floor((have("footman") + plan.footman + have("cavalry") + plan.cavalry) / coverPerArcher(p));
   while (plan.archer > 0 && have("archer") + plan.archer > covered()) {
     plan.archer--;
     if (front) plan[front]++;
@@ -224,7 +246,7 @@ export async function muster(ctx: Ctx, keep: Purse, n: number, only?: TroopType,
   const plan = only ? { footman: 0, archer: 0, cavalry: 0, [only]: n } : musterPlan(p, n);
   if (only === "archer") {
     // Even when archers are asked for by name, the line has to cover them.
-    const cover = Math.floor((regularsOfArm(p, "footman") + regularsOfArm(p, "cavalry")) / COVER_PER_ARCHER);
+    const cover = Math.floor((regularsOfArm(p, "footman") + regularsOfArm(p, "cavalry")) / coverPerArcher(p));
     plan.archer = Math.max(0, Math.min(n, cover - regularsOfArm(p, "archer")));
   }
   const notes: string[] = [];
@@ -255,6 +277,9 @@ export function nextTierUp(ctx: Ctx, keep: Purse): BuildingId | null {
     return (opensAnArm || grown) && canBuy(ctx, keep, nextCost(ctx, id)) >= 1;
   });
   if (!open.length) return null;
+  // The trainer of the race's best arm comes first: that is where its rank is.
+  const mine = TRAINER[bestArm(p)];
+  if (open.includes(mine)) return mine;
   return open.sort((a, b) => (nextCost(ctx, a).gold ?? 0) - (nextCost(ctx, b).gold ?? 0))[0];
 }
 

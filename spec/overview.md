@@ -12,7 +12,7 @@ There are 6 playable races, each with distinct bonuses and penalties:
 |----------|----------------------------------------------------|------------------------------------------|
 | Humans   | +25% all production, best spies, solid troops      | No specialty; average walls and siege    |
 | Elves    | Best archers, wood production                      | Poor stone/ore, frail, weak siege        |
-| Orcs     | Best cavalry, food & ore production                | Poor wood, weak siege, soft walls        |
+| Orcs     | Best cavalry, food & ore production                | Poor wood, weak siege                    |
 | Trolls   | Best siege, stone production, strong footmen       | Poor cavalry, archers, food              |
 | Dwarves  | Best footmen & walls, stone/ore mining             | Very poor wood, poor food, slow cavalry  |
 | Gnolls   | Skirmisher archers, best counter-intel, wood       | Poor stone, frail                        |
@@ -187,12 +187,12 @@ clock (`auth.md` §4). Empires run by agents are ranked and may win.
 | Engineers | 30 each of your own, 25 each hired |
 | Tower Catapults, Springalds | 1,000 each (power × 2.5) × race — **only those engineers can man** |
 | Hoardings | 200 each × race — only as many as the wall holds (10 per wall level) |
-| Walls | level² × 100 × integrity × race, pro rata below 200 regulars per level |
+| Fork Poles, Fire Pots, Boiling Oil, Rocks | 1 point per 100 gold-equivalent of cost × race |
+| Walls | level² × 800 × integrity × race, pro rata below 200 regulars per level |
 | Research (ranked fields) | 1,000 per level |
 
 **Worth zero points:**
 - The whole Siege Train, and unmanned Wall Engines
-- Fork Poles and all ammunition: Fire Pots, Boiling Oil, Rocks
 - Gold, resources, and every building but the wall
 - The covert and trade research fields
 - Clan buildings (they count toward the clan's score, not yours)

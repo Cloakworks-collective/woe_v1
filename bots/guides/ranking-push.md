@@ -16,6 +16,6 @@ Buys score at the lowest cost per point. Only some things score, and some purcha
 6. Research is bought by pointing the scholars (`setResearch {field}`). Never switch fields in the middle of a level.
 
 ## What goes wrong
-- Civilians score 20 each; regulars their combat power, hired at half; own spies and scouts 60; engineers 30; manned Tower Catapults and Springalds 1,000; ranked research 1,000 a level; the wall 100 × level² × integrity, in full only with 200 regulars per level.
+- Civilians score 20 each; regulars their combat power, hired at half; own spies and scouts 60; engineers 30; manned Tower Catapults and Springalds 1,000; ranked research 1,000 a level; Fork Poles and Battlements stores a point per 100 gold of cost; the wall 800 × level² × integrity, in full only with 200 regulars per level.
 - A civilian scores 20 and a light footman about 13, so light troops can lower score.
-- The siege train, unmanned engines, ammunition, gold and goods score nothing.
+- The siege train, unmanned engines, gold and goods score nothing.

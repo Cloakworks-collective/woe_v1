@@ -384,7 +384,7 @@ export function RankingCalculator() {
           <p className="calc-hint">
             Tower Catapults and Springalds count only when your engineers can man them, and
             Hoardings only up to what your wall holds. Fork Poles, Fire Pots, Boiling Oil and
-            Rocks score nothing.
+            Rocks score by what they cost — a point for every 100 gold&apos;s worth.
           </p>
         </details>
 

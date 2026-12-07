@@ -340,7 +340,7 @@ export const RULE_NOTES: Record<string, string> = {
   "WALLS_BANDS": "Walls' own [wood, stone, ore] bands. Level 1 is an even split of timber and stone; stone takes over as the realm grows into masonry.",
   "WALLS_COST": "THE WALLS — priced apart from every other structure, on purpose.",
   "WALLS_COST_CURVE": "Written as an `expr` like every other cost ladder, not a `geometric` with base 1/RATE — that division put 0.35714285714285715 in the constant, which is float dust a reader of the Codex should never see.",
-  "WALLS_SCORE_CURVE": "Walls ranking score (pts) as a curve of x = wall level (× integrity applied by the engine). Quadratic level² × 100 — a Citadel is worth 100× a palisade, mirroring how much more it absorbs.",
+  "WALLS_SCORE_CURVE": "Walls ranking score (pts) as a curve of x = wall level (× integrity applied by the engine). Quadratic level² × 800 — a Citadel is worth 100× a palisade, mirroring how much more it absorbs.",
   "WALL_BREACH_PIVOT": "Bombard fire pounds the walls until integrity falls to this, THEN spills onto the town. Ram crews join the assault at the same threshold.",
   "WALL_EDGE": "The wall's defence edge, and the two things that dilute it. BASE is what a defender enjoys behind whole masonry, and it does NOT grow with wall level — a standing wall is a standing wall. What level buys is durability (WALL_HP_CURVE).",
   "WALL_HP_CURVE": "Wall HEALTH as a curve of x = wall level. Quadratic 30,000 × level²: a Timber Palisade (1) is 30,000 and falls to a few volleys; the Citadel (10) is 3,000,000. Damage persists between battles until repaired.",

@@ -95,7 +95,7 @@ describe("the default curves reproduce the classic formulas exactly", () => {
     expect(wallHealthAtLevel(5)).toBe(750_000);
     // Quadratic: level² × 30,000, so a Citadel soaks 100× a Palisade.
     expect(wallHealthAtLevel(10) / wallHealthAtLevel(1)).toBe(100);
-    expect(wallsScoreAtLevel(8)).toBe(6400);
+    expect(wallsScoreAtLevel(8)).toBe(51200); // 800 × level²
     // Shelter grows 1.9× per level, and the vault starts higher than the barns.
     expect(storageShelterAtLevel(1)).toBe(20_000);
     expect(goldShelterAtLevel(1)).toBe(50_000);

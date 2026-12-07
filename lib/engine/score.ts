@@ -180,11 +180,21 @@ export function rankingBreakdown(p: Player, told = true): ScorePart[] {
     counterPower += k * SIEGE_COUNTERS[t].power;
   }
   const hoardings = Math.min(n(owned.hoardings), WALL_STORES.HOARDINGS_PER_WALL_LEVEL * wallLvl);
+  // Fork Poles and the stores score by what they cost — see SCORE.PER_STORE_COST.
+  let storePoints = 0;
+  let storeCount = 0;
+  for (const t of COUNTER_TYPES) {
+    const c = SIEGE_COUNTERS[t];
+    if (c.group === "engine" || t === "hoardings") continue;
+    const k = n(owned[t as CounterType]);
+    storeCount += k;
+    storePoints += k * (c.gold + c.wood + c.stone + c.ore) * SCORE.PER_STORE_COST;
+  }
   parts.push({
     label: "Battlements",
     points:
-      (counterPower * SCORE.PER_POWER_POINT * SCORE.COUNTER_POWER_FACTOR + hoardings * SCORE.PER_HOARDING) * race.siege,
-    detail: say(() => `${crewedCount.toLocaleString("en-US")} manned Wall Engines, ${hoardings.toLocaleString("en-US")} Hoardings — unmanned engines and ammunition score nothing`),
+      (counterPower * SCORE.PER_POWER_POINT * SCORE.COUNTER_POWER_FACTOR + hoardings * SCORE.PER_HOARDING + storePoints) * race.siege,
+    detail: say(() => `${crewedCount.toLocaleString("en-US")} manned Wall Engines, ${hoardings.toLocaleString("en-US")} Hoardings, ${storeCount.toLocaleString("en-US")} stores & Fork Poles — unmanned engines score nothing`),
   });
 
   // Walls — quadratic in level, scaled by integrity, race, and the GARRISON.

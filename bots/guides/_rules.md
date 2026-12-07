@@ -59,7 +59,7 @@
 
 ## Winning and score
 - Hold first place for 72 hours in total and 12 hours without a break. A lone ruler needs 2,400 regulars and must never have joined a clan this age. A clan needs 25,000 regulars and a level 3 Wonder at 70% health.
-- Score: civilians 20 each; your own spies and scouts 60; engineers 30; troops their power, hired at half; manned Tower Catapults and Springalds 1,000; a garrisoned wall 100 × level²; ranked research 1,000 a level. Gold, goods and the siege train score nothing.
+- Score: civilians 20 each; your own spies and scouts 60; engineers 30; troops their power, hired at half; manned Tower Catapults and Springalds 1,000; Fork Poles and Battlements stores a point per 100 gold of cost; a garrisoned wall 800 × level²; ranked research 1,000 a level. Gold, goods and the siege train score nothing.
 
 ## What you may never do
 Checked in code before every command.

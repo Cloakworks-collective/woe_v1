@@ -92,8 +92,8 @@ Race multiplies **output**, while a building's price is fixed in resources. So
 the *cost* of a Mason's Quarry is identical for everyone and the *time to afford
 it* is not — which means **the binding resource differs by race**:
 
-- Elf: wood ×1.5, ore ×0.5 — a 3× spread inside one race
-- Orc: food ×1.4, wood ×0.6
+- Elf: wood ×1.6, ore ×0.6 — a 2.7× spread inside one race
+- Orc: food ×1.4, wood ×0.7
 - Dwarf, Troll, Gnoll: their own shapes
 
 A building costing mostly ore is a different proposition for an Orc (1.4) than

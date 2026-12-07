@@ -11,7 +11,7 @@ Raises the wall and keeps enough troops behind it for it to count. A wall makes 
 1. Mend first: `repairWalls`, half the build cost of the damaged share. In a clan war, with a bombardment since the last login, leave that to the guide on answering a bombardment.
 2. Men before stone: train toward 200 regulars per wall level, never taking civilians below 60% of the people. The muster rules apply: the mix, the cover for archers, half the purse at most.
 3. Then raise it: `build {id: "walls"}`, levels 1 to 10, one level a login, at most 3 when a plan asks. A plan may raise an unmanned wall on purpose.
-4. Know what a level buys. The defence edge is a flat +50% at any level. Health is 30,000 × level². Score is 100 × level² × integrity, in full only with 200 regulars per level. Each level also holds more on the Battlements.
+4. Know what a level buys. The defence edge is a flat +50% at any level. Health is 30,000 × level². Score is 800 × level² × integrity, in full only with 200 regulars per level. Each level also holds more on the Battlements.
 
 ## What goes wrong
 - A damaged wall cannot be raised.
