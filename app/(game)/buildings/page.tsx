@@ -1,4 +1,5 @@
 import { Btn } from "@/components/Btn";
+import Link from "next/link";
 import { BuildingArt } from "@/components/BuildingArt";
 import { CmdForm } from "@/components/CmdForm";
 import { CostTip } from "@/components/CostTip";
@@ -393,12 +394,12 @@ export default async function BuildingsPage({
       <Flash err={err} ok={ok} />
       <LearnLink href="/guide#grow">How buildings grow your empire</LearnLink>
       <div className="tabs">
-        <a href="/buildings" className={military ? "" : "on"}>
+        <Link scroll={false} href="/buildings" className={military ? "" : "on"}>
           🏘 Civilian — the growth engine
-        </a>
-        <a href="/buildings?tab=military" className={military ? "on" : ""}>
+        </Link>
+        <Link scroll={false} href="/buildings?tab=military" className={military ? "on" : ""}>
           ⚔ Military — the war engine
-        </a>
+        </Link>
       </div>
 
       {/* The real list, in order, where the building is chosen. This used to be
@@ -470,9 +471,9 @@ export default async function BuildingsPage({
                   {onThisTab ? (
                     <span className="repair-hint">— use its 🔨 Repair button below</span>
                   ) : (
-                    <a className="repair-hint" href={`/buildings?tab=${dtab}`}>
+                    <Link scroll={false} className="repair-hint" href={`/buildings?tab=${dtab}`}>
                       — on the {dtab === "military" ? "Military" : "Civilian"} tab →
-                    </a>
+                    </Link>
                   )}
                 </li>
               );

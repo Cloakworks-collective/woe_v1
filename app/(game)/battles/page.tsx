@@ -77,13 +77,14 @@ export default async function WorldNewsPage({
 
         {kinds.length > 1 && (
           <nav className="chron-filter" aria-label="Filter the chronicle">
-            <Link href="/battles" className={active ? undefined : "is-on"} aria-current={active ? undefined : "page"}>
+            <Link scroll={false} href="/battles" className={active ? undefined : "is-on"} aria-current={active ? undefined : "page"}>
               All <span className="chron-filter-n">{chronicle.length}</span>
             </Link>
             {kinds.map((t) => {
               const { label, icon } = toneLabel(t);
               return (
                 <Link
+                  scroll={false}
                   key={t}
                   href={`/battles?kind=${t}`}
                   className={active === t ? "is-on" : undefined}

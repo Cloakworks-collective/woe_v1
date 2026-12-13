@@ -1,4 +1,5 @@
 import { Btn } from "@/components/Btn";
+import Link from "next/link";
 import { Art } from "@/components/Art";
 import { TiredArt } from "@/components/TiredArt";
 import { CountInput } from "@/components/CountInput";
@@ -393,12 +394,12 @@ export default async function SiegePage({
       </Panel>
 
       <div className="tabs">
-        <a href="/siege?tab=offense" className={defensive ? "" : "on"}>
+        <Link scroll={false} href="/siege?tab=offense" className={defensive ? "" : "on"}>
           ⚔ The Siege Train — your engines of attack
-        </a>
-        <a href="/siege?tab=defense" className={defensive ? "on" : ""}>
+        </Link>
+        <Link scroll={false} href="/siege?tab=defense" className={defensive ? "on" : ""}>
           🛡 The Battlements — your wall's defences
-        </a>
+        </Link>
       </div>
 
       {!defensive && (

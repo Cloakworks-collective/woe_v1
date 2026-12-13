@@ -23,6 +23,18 @@ we do not have — made ten hypothetical tasks look like a queue.
 - [ ] **USER: `ADMIN_PASSWORD`** in the Vercel env. Unset, the admin console is
       disabled in production, and it is how an age is opened and closed.
 - [ ] Deploy. Persistence is serverless-safe; nothing else blocks it.
+- [ ] **Move off Vercel and Supabase** (decided 2026-12-13; plan and costs in
+      `docs/infrastructure.md`):
+  - one Fly.io machine (`sjc`) running Next.js, the world service and the bots;
+  - Railway Hobby Postgres;
+  - Better Auth in place of Supabase Auth (Google, Discord, email codes,
+    guests), with codes sent through Brevo;
+  - Cloudflare in front; Porkbun domain.
+  - Steps: migrations without `auth.*`; replace `lib/server/store.ts` and
+    `lib/server/logs.ts`'s Supabase client with plain Postgres; rewrite the
+    sign-in buttons, the callback, the guest founding form, `middleware.ts` and
+    `lib/server/identity.ts`; drop `vercel.json`; one Dockerfile with a
+    process manager.
 
 Stripe keys are **not** needed for the beta (it is free — see below). They come
 back when the first paid age is planned.
@@ -287,6 +299,15 @@ when it matters and pure speculation before then:
         remove it. Admin write ops still go through `saveWorld`, which throws
         under service mode — route each through a command
         (`worldService/README.md`, Caveats).
+  - [ ] **Server size (one box for world service + Next.js + bot server).**
+        Target: 1,000 rulers, ~40 attacks/spy ops each a day, 70-day age.
+        World in RAM is a few MB; Node for all three ≈ 1–1.5 GB.
+        Minimum **2 vCPU, 4 GB RAM, 40 GB disk** (4 GB also leaves room for
+        self-hosted Postgres; without it 2 GB works but is tight). Candidates
+        that fit all three (list prices, check before buying):
+        Hetzner CX22 2 vCPU/4 GB (~€4–5/mo) · Hetzner CPX21 3 vCPU/4 GB (~€8) ·
+        DigitalOcean / Vultr / Linode 2 vCPU/4 GB (~$20–24) ·
+        Fly.io shared-cpu-2x 4 GB (~$20). Put Cloudflare (free) in front.
 - [ ] Per-entity persistence, incremental ladder index, chunked tick. Only if the
       three above stop being enough.
 
@@ -396,84 +417,20 @@ Found by scanning the code for sprites that are borrowed, stale or absent.
 Every other path the code references has its file (buildings, the six races'
 units, workers and advisors, research emblems, resources, UI icons).
 
-**Standing in for something else today**
-
-- [ ] `[pixellab]` **Rocks** — shows the old Bill-hooks sprite
-      (`COUNTER_ART.rocks → siege/bill_hooks`, `app/(game)/siege/page.tsx`).
-- [ ] `[pixellab]` **Springalds** — borrows the ballista's picture; the code
-      comment says "until they have one of their own".
-- [ ] `[pixellab]` **Tower Catapults** — still the sprite drawn for the retired
-      "Counter-Engine" (`siege/counter_engine.png`). A redraw was asked for
-      once and never done.
-- [ ] `[pixellab]` **Hoardings** — the redraw asked for alongside it.
-
 **Missing outright**
 
-- [ ] `[pixellab]` **Damaged clan works** — 24 sprites (Hall, Storage, Wonder,
-      Beacon × 3 stages × hurt/wreck). They can be bombarded and `DamagedArt`
-      is wired, but with no sprites they always render whole.
 - [ ] `[pixellab]` **"Crown" tone emblem** — the seven other tones have one;
       crown events render no glyph (`ToneGlyph`).
 - [ ] `[pixellab]` **Castle crest for the sign-in card** (`spec/auth.md` §3) —
       the card reuses the clan crest until this exists.
 
-**Roadmap items that need generation** (the rest of each is code; see below)
-
-- [ ] `[pixellab]` Isometric settlement tiles and building sprites.
-- [ ] `[pixellab]` Wall ring segments, with damage states.
-- [ ] `[pixellab]` Villager sprites and idle animations (smoke, banners).
-- [ ] `[pixellab]` March animation for an attack.
-- [ ] `[pixellab]` Battle-theater unit sprites in side view.
-- [ ] `[pixellab]` Scene strips for page headers.
-
 How to generate, and the limits found: memory note `woe-pixellab-art-pipeline`
 (building sprites are PixelLab objects with states — make new stages with
 `create_object_state`, never by re-uploading a PNG).
-
-## Product roadmap — the game made visible
-
-Not a queue; a direction. The pixel-art pipeline works (PixelLab via MCP,
-192×192 transparent sprites matching the existing set), so these are unblocked
-whenever they become the priority.
-
-- [ ] **Isometric settlement view** — replace the flat building grid with a town
-      that visibly grows. The single highest-impact visual change available.
-      A view only: no engine or spec change. The sprites exist already (22
-      buildings, isometric, 3 growth stages, hurt + wreck bands each).
-  - [ ] **The layout** — one fixed, hand-placed isometric plan in DOM/CSS,
-        replacing the flat grid in `components/SettlementView.tsx`:
-        gatehouse at the front, Hearthstead cluster at the centre, workshops
-        and stores in one quarter, civic halls in another, war yards in a
-        third. Unbuilt plots stay as bare ground.
-  - [ ] **Counted buildings as clusters** — Hearthsteads and Muster Halls
-        drawn as a group that thickens with the count, capped at a dozen or so
-        sprites.
-  - [ ] **Click-through** — a building opens its upgrade / repair card, so the
-        town is the way into Buildings.
-  - [ ] **Where it shows** — (1) top of the Command View, (2) top of
-        `/buildings` as the picker, (3) later, read-only on `/empire/[id]` and
-        `/spectate`, showing only what the ladder already makes public
-        (settlement title, wall) so it leaks nothing scouts pay for.
-  - [ ] **Open art question** — the wall is one gatehouse sprite, not a ring.
-        A true ring needs wall-segment sprites (see the wall item below).
-- [x] ~~World / realm map~~ — **decided against (2026-12-03).** The ladder is the
-      world; a map adds nothing this game uses.
-- [ ] **Battle replay theater** — Canvas2D side-view playback of a report. The
-      report is already structured per phase with per-side regular losses, so the
-      data it needs exists.
-- [ ] Walls drawn as an actual ring, with damage states.
-- [ ] Villagers, idle animations, march animation on attack.
-- [ ] Scene-framed page headers. (The 9-slice UI kit is built —
-      `public/art/ui`.)
-
-**Rendering verdict (settled):** DOM/CSS sprites first, Canvas2D only for the
-battle theater. Three.js is the wrong tool — 3D fights the pixel-art direction
-and costs more than it returns here.
 
 ## Art still to draw (PixelLab)
 
 - [x] `siege/rocks` drawn (PixelLab, 2026-12-06); Tower Catapult and Springald pictures swapped to match what they are.
 - [ ] `siege/ballistae` — the attackers' Ballistae show a wheeled catapult (the picture the Tower Catapult now uses); they want a bolt-thrower of their own.
-- [ ] Clan works damage states: `clan/{storage,hall,wonder,beacon}/{1,2,3}-{hurt,wreck}` (24 images), as the town buildings have.
 
 `npx tsx scripts/artAudit.ts` lists what the game draws and has no file for.

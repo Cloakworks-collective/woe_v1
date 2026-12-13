@@ -84,6 +84,7 @@ export default async function AlmanacPage({ searchParams }: { searchParams: Prom
       <nav className="cat-tabs" aria-label="Balance categories">
         {CATEGORIES.map((cat) => (
           <Link
+            scroll={false}
             key={cat.key}
             href={`/almanac?c=${cat.key}`}
             className={`cat-tab${cat.key === active.key ? " is-active" : ""}`}

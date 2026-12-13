@@ -54,9 +54,9 @@ export default async function StrategyPage({
 
       <div className="tabs">
         {TABS.map((t) => (
-          <a key={t.key} href={`/strategy?tab=${t.key}`} className={t.key === active ? "on" : ""}>
+          <Link scroll={false} key={t.key} href={`/strategy?tab=${t.key}`} className={t.key === active ? "on" : ""}>
             {t.label}
-          </a>
+          </Link>
         ))}
       </div>
 

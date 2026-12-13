@@ -251,7 +251,7 @@ export default async function ArtPage({ searchParams }: { searchParams: Promise<
         <p className="flat-sub">Every picture in public/art, as the game uses it. Hover a picture for its file path; a red box is a picture the game asks for that does not exist.</p>
         <nav className="ag-tabs">
           {TABS.map((t) => (
-            <Link key={t.key} href={`/admin/art?tab=${t.key}`} className={`flat-btn${t.key === tab ? " is-on" : ""}`}>
+            <Link scroll={false} key={t.key} href={`/admin/art?tab=${t.key}`} className={`flat-btn${t.key === tab ? " is-on" : ""}`}>
               {t.label}
             </Link>
           ))}
@@ -259,8 +259,8 @@ export default async function ArtPage({ searchParams }: { searchParams: Promise<
         {tab === "units" && (
           <p className="ag-sub-tabs">
             Group by:{" "}
-            <Link href="/admin/art?tab=units&by=race" className={by === "race" ? "is-on" : ""}>race</Link> ·{" "}
-            <Link href="/admin/art?tab=units&by=unit" className={by === "unit" ? "is-on" : ""}>unit (races side by side)</Link>
+            <Link scroll={false} href="/admin/art?tab=units&by=race" className={by === "race" ? "is-on" : ""}>race</Link> ·{" "}
+            <Link scroll={false} href="/admin/art?tab=units&by=unit" className={by === "unit" ? "is-on" : ""}>unit (races side by side)</Link>
           </p>
         )}
       </div>
