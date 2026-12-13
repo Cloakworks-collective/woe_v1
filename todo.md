@@ -14,30 +14,73 @@ we do not have — made ten hypothetical tasks look like a queue.
 
 ---
 
-## Blocking launch
+## Blocking launch — infrastructure
 
-- [ ] **USER: Vercel account + env** — set the three Supabase vars, `CRON_SECRET`,
-      and confirm the plan. **Sub-daily cron needs a plan above Hobby**; on Hobby
-      `*/10 * * * *` is silently coerced to daily. Nothing breaks (the two-week
-      catch-up cap absorbs it), but the backlog stops being bounded tightly.
-- [ ] **USER: `ADMIN_PASSWORD`** in the Vercel env. Unset, the admin console is
-      disabled in production, and it is how an age is opened and closed.
-- [ ] Deploy. Persistence is serverless-safe; nothing else blocks it.
-- [ ] **Move off Vercel and Supabase** (decided 2026-12-13; plan and costs in
-      `docs/infrastructure.md`):
-  - one Fly.io machine (`sjc`) running Next.js, the world service and the bots;
-  - Railway Hobby Postgres;
-  - Better Auth in place of Supabase Auth (Google, Discord, email codes,
-    guests), with codes sent through Brevo;
-  - Cloudflare in front; Porkbun domain.
-  - Steps: migrations without `auth.*`; replace `lib/server/store.ts` and
-    `lib/server/logs.ts`'s Supabase client with plain Postgres; rewrite the
-    sign-in buttons, the callback, the guest founding form, `middleware.ts` and
-    `lib/server/identity.ts`; drop `vercel.json`; one Dockerfile with a
-    process manager.
+Decided 2026-12-13; services, costs and how to connect each are in
+[`docs/infrastructure.md`](docs/infrastructure.md). About $43–46 a month.
+The code still runs on Vercel and Supabase; these steps move it.
 
-Stripe keys are **not** needed for the beta (it is free — see below). They come
-back when the first paid age is planned.
+**USER: accounts and keys** (an agent does the rest)
+
+- [ ] Porkbun: buy the domain, turn on API access, point nameservers to Cloudflare.
+- [ ] Cloudflare (Free): create the account and add the site.
+- [ ] Fly.io: create the account, add a card, `fly auth login`.
+- [ ] Railway (Hobby): create the account and add the Postgres template.
+      Check whether Hobby includes backups.
+- [ ] Brevo: create the account and the API key.
+- [ ] healthchecks.io: create the account and the API key.
+- [ ] Google and Discord sign-in apps. Redirect URL:
+      `https://<domain>/api/auth/callback/{google,discord}`.
+      - **Google** — console.cloud.google.com → APIs & Services → OAuth
+        consent screen (External; app name, support email) → Credentials →
+        OAuth client ID → Web application → add the redirect URL.
+      - **Discord** — discord.com/developers/applications → New Application →
+        OAuth2 → add the redirect URL → copy the client ID, reset the secret.
+- [ ] Choose `ADMIN_PASSWORD` for production. Unset, the admin console is
+      disabled, and it is how an age is opened and closed.
+
+**Build**
+
+- [ ] **Postgres off Supabase.** Port the migrations to plain Postgres (drop
+      `auth.users`, `auth.uid()` row policies and the `world_logs_light` view's
+      grants); replace the Supabase client in `lib/server/store.ts`,
+      `lib/server/logs.ts` and the other server readers with a Postgres client
+      on `DATABASE_URL`.
+- [ ] **Better Auth in place of Supabase Auth.** Google, Discord, email codes
+      (`emailOTP`, sent through Brevo) and guests (`anonymous`). Rewrite
+      `components/auth/SignInButtons.tsx`, `app/auth/callback/page.tsx`,
+      `components/auth/FoundingForm.tsx`, `middleware.ts` and
+      `lib/server/identity.ts`. A guest's empire moves to the real account in
+      `onLinkAccount`. Prove it fires on social and email-code sign-in.
+      Update `spec/auth.md`.
+- [ ] **The world service goes live with the launch** (it holds the world in
+      memory and runs the tick; there is no cron). Before it takes players:
+  - [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
+        re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
+        report ids (`randomUUID()`), but the first roll's report is already in
+        `world_logs` — two contradicting reports, one matching no world. Log a
+        per-command seed in each `commands.jsonl` line, draw rolls AND report
+        ids from it, so a replay files the identical rows (the upsert keeps the
+        first copy). Optionally store `seq` on log rows for audits.
+  - [ ] **Convert admin writes.** Admin write ops still go through `saveWorld`,
+        which throws under service mode — route each through a command
+        (`worldService/README.md`, Caveats).
+  - [ ] **Move the tick route's jobs into the service:** the spectator
+        snapshot, the expired-guest sweep and the healthchecks.io check-in.
+        Then delete `/api/tick`, `vercel.json` and `CRON_SECRET`.
+- [ ] **One Fly.io machine** (`sjc`) running Next.js, the world service and the
+      bots under a process manager. One Dockerfile (with a `.dockerignore`, so
+      `.env.local` never goes into the image), one `fly.toml`. Start at
+      shared-cpu-2x, 2 GB, 10 GB volume; `fly scale memory 4096` if tight.
+      Railway Postgres in a US-West region, near `sjc`.
+- [ ] **Cloudflare in front:** DNS, proxied records, SSL mode Full (strict)
+      with a Cloudflare origin certificate on the Fly machine.
+- [ ] **healthchecks.io check:** 10m period, 25m grace; set
+      `HEARTBEAT_PING_URL`.
+- [ ] Deploy, then open the beta (below).
+
+Stripe is **not** needed for the beta (it is free). It returns when the first
+paid age is planned.
 
 ## The beta age
 
@@ -168,46 +211,24 @@ The First Dawn (age 1, open, on `main`).
 
 ## Auth — to finish (`spec/auth.md` §9)
 
-- [ ] **USER: Google and Discord sign-in credentials.** Both buttons are
-      built and untested; each provider needs an app registered in your own
-      account. The redirect URI for both is
-      `https://jmidtuoxclntwluygiab.supabase.co/auth/v1/callback`.
-      - **Google** — console.cloud.google.com → APIs & Services → OAuth
-        consent screen (External; app name, support email) → Credentials →
-        Create credentials → OAuth client ID → Web application → add the
-        redirect URI above. Gives a client ID and client secret.
-      - **Discord** — discord.com/developers/applications → New Application →
-        OAuth2 → add the redirect URI above → copy the client ID and reset
-        the client secret.
-      - Then hand both pairs over (or put them in `.env.local` as
-        `SUPABASE_AUTH_GOOGLE_CLIENT_ID` / `_SECRET` and
-        `SUPABASE_AUTH_DISCORD_CLIENT_ID` / `_SECRET`); they go into
-        `[auth.external.google]` / `[auth.external.discord]` in
-        `supabase/config.toml` and are pushed.
-- [ ] **`supabase config push` pushes the WHOLE file, without asking.** Run
-      from an agent or script the CLI answers its own prompts, and
-      `config.toml` is the local-development default, not a copy of the
-      project. Diff by hand before every push; the first push here briefly
-      switched off authenticator-app MFA and email confirmation and changed
-      the email code length before being put back.
-- [ ] Email code: change Supabase's email template to show the code, then test.
+The Supabase-specific items (`supabase config push`, the email template, the
+Supabase redirect URL) went away with the move to Better Auth; see
+"Blocking launch".
+
 - [x] Phase 7 — Charter purchases recorded against the account (one age $14.99, lifetime $69), sold outside the game at `/account/premium`; admin grants and ledger at `/admin/premium` (`spec/premium.md`, 2026-12-06).
-- [ ] **USER: Stripe for real money** — test keys in Vercel for the beta; the webhook endpoint (`/api/stripe/webhook`) and `STRIPE_WEBHOOK_SECRET`; taxes (Stripe Tax or a merchant of record) and the Terms page before live keys.
+- [ ] **USER: Stripe for real money** (after the beta) — test keys as Fly secrets; the webhook endpoint (`/api/stripe/webhook`) and `STRIPE_WEBHOOK_SECRET`; taxes (Stripe Tax or a merchant of record) and the Terms page before live keys.
 - [x] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
       per-bot limit, operator keys on the admin page.
 - [ ] The keep-one choice when a guest signs in to an account that already
       rules this age (today the existing empire stays).
 - [ ] Mark guest empires in the admin console.
 
-## Auth — deferred, must land before guests are advertised
+## Auth — must land before guests are advertised
 
 - [ ] **Bot check on guest founding** (Cloudflare Turnstile, `spec/auth.md`
-      §4). Deferred by decision; until it exists the only brake on scripted
-      guest creation is Supabase's per-IP limit on anonymous sign-ins. Every
-      guest is an empire the tick walks, so this goes in before any ad or
-      video points at the game. Needs a Turnstile site key and secret.
-- [ ] **A mail provider for email sign-in codes.** Supabase's built-in sender
-      is enough to test with, not to launch on.
+      §4). Every guest is an empire the tick walks, so this goes in before any
+      ad or video points at the game. Needs `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+      and `TURNSTILE_SECRET_KEY` (Cloudflare, free).
 
 ## Bots — AI-run empires
 
@@ -219,10 +240,13 @@ server or a real model yet.
 
 **USER: needed to go live**
 
-- [ ] An OpenRouter key, and the two models (primary and cheap). Until then
-      every bot runs on the rules alone.
-- [ ] Somewhere to host the bot server (`bots/Dockerfile`, `bots/fly.toml`
-      are written, nothing is deployed).
+- [ ] An OpenRouter key with a $20/month credit limit, and the two models
+      (primary and cheap). Until then every bot runs on the rules alone.
+- [ ] **Only 20 of the 100 bots on an LLM** (decided 2026-12-13, to hold the
+      $20 cap); which 20 and how is still to be worked out. The rest run on
+      rules.
+- [ ] Hosting is decided: the bot server runs on the same Fly machine as the
+      game ("Blocking launch").
 - [ ] Mint an operator key on `/admin` and set the bot plan (defaults 100
       bots, 2 bot clans of 16).
 
@@ -260,56 +284,20 @@ server or a real model yet.
 - [ ] Expired clan orders and requests are pruned only when a new one is made.
 - [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
 - [ ] `rest` pays from loose food only, unlike every other purchase.
-- [ ] `worldService/Dockerfile` uses `COPY . .` with no `.dockerignore`, so
-      `.env.local` would be baked into that image.
-
-## Blocked on the user
-
-- [ ] Create the healthchecks.io check (10m period, ~25m grace) and set
-      `HEARTBEAT_PING_URL`. Without it the ping is a no-op and a heartbeat that
-      dies at 3am still dies quietly — including the Hobby-plan case, where a
-      10-minute schedule is silently coerced to daily and every log line we emit
-      still looks healthy.
 
 ## When there are enough players to need it
 
-Not now. The trigger is real load, not a calendar. Each of these is cheap to do
-when it matters and pure speculation before then:
+Not now. The trigger is real load, not a calendar.
 
-- [ ] Evict the append-only logs (battles, chat, chronicle) from the world blob.
-      Every save currently rewrites everything — write amplification is the quiet
-      killer as player count grows.
+- [x] Append-only logs are out of the world blob: battles, spy reports, inbox,
+      letters and the chronicle are rows in `world_logs`; the blob only
+      holds them in its outbox until the save that copies them.
 - [ ] Shaped reads instead of whole-world fetches on hot paths.
-- [ ] Deploy the single-writer world service (§14.2). The code exists and is
-      exercised; this is a deploy decision, not a build. Before it takes real
-      players:
-  - [ ] **Same region as Supabase.** Supabase is `us-west-1`; both
-        `worldService/fly.toml` and `bots/fly.toml` say `iad`. Every attack's
-        report is flushed to `world_logs` before the reply, so cross-country
-        adds ~70 ms per command. Set `primary_region = "sjc"`.
-  - [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
-        re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
-        report ids (`randomUUID()`), but the first roll's report is already in
-        `world_logs` — two contradicting reports, one matching no world. Log a
-        per-command seed in each `commands.jsonl` line, draw rolls AND report
-        ids from it, so a replay files the identical rows (the upsert keeps the
-        first copy). Optionally store `seq` on log rows for audits.
-  - [ ] **Retire the Vercel cron and convert admin writes.** The service runs
-        the tick itself; make `/api/tick` (vercel.json cron) a no-op ping or
-        remove it. Admin write ops still go through `saveWorld`, which throws
-        under service mode — route each through a command
-        (`worldService/README.md`, Caveats).
-  - [ ] **Server size (one box for world service + Next.js + bot server).**
-        Target: 1,000 rulers, ~40 attacks/spy ops each a day, 70-day age.
-        World in RAM is a few MB; Node for all three ≈ 1–1.5 GB.
-        Minimum **2 vCPU, 4 GB RAM, 40 GB disk** (4 GB also leaves room for
-        self-hosted Postgres; without it 2 GB works but is tight). Candidates
-        that fit all three (list prices, check before buying):
-        Hetzner CX22 2 vCPU/4 GB (~€4–5/mo) · Hetzner CPX21 3 vCPU/4 GB (~€8) ·
-        DigitalOcean / Vultr / Linode 2 vCPU/4 GB (~$20–24) ·
-        Fly.io shared-cpu-2x 4 GB (~$20). Put Cloudflare (free) in front.
-- [ ] Per-entity persistence, incremental ladder index, chunked tick. Only if the
-      three above stop being enough.
+- [ ] Smaller battle reports: store the summary, the dice seed and the fight's
+      inputs, rebuild the step-by-step log on open (needs deterministic replay
+      and a rules version on each report).
+- [ ] Per-entity persistence, incremental ladder index, chunked tick. Only if
+      one machine stops being enough.
 
 ## Watch: the fence is an unthrottled gold faucet
 
