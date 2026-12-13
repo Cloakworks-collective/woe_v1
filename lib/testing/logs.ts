@@ -2,16 +2,21 @@
 // and the in-memory log table (the suite runs on the memory backend).
 
 import type { BattleReport, CovertRecord } from "../engine";
-import { readLogsNow } from "../server/logs";
-import { activeWorldId, type ChronicleEntry, type ForumMessage, type InboxItem, type World } from "../server/store";
+import { readLogRowsNow, readLogsNow } from "../server/logs";
+import { activeWorldId, inboxBattles, mergeInbox, type ChronicleEntry, type ForumMessage, type InboxItem, type World } from "../server/store";
 
 /** A ruler's notices, newest first. */
 export const inboxOf = (w: World, playerId: string): InboxItem[] =>
-  readLogsNow<InboxItem>(w, activeWorldId(), { kind: "inbox", key: playerId });
+  mergeInbox(
+    playerId,
+    readLogRowsNow(w, activeWorldId(), { kind: "inbox", key: playerId }),
+    readLogRowsNow(w, activeWorldId(), { ...inboxBattles(w, playerId), limit: undefined }),
+    Infinity,
+  );
 
 /** Light battle entries, newest first: one ruler's, or all. */
 export const battlesOf = (w: World, who?: string): BattleReport[] =>
-  readLogsNow<BattleReport>(w, activeWorldId(), { kind: "battle", key: who });
+  readLogsNow<BattleReport>(w, activeWorldId(), { kind: "battle_full", key: who, light: true });
 
 /** The chronicle, newest first. */
 export const chronicleOf = (w: World): ChronicleEntry[] =>

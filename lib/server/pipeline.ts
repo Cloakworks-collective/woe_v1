@@ -1098,8 +1098,7 @@ function doAttack(
     defenderId: d.id,
     defenderClanName: dClan?.name,
   });
-  pushInbox(world, a.id, { type: "battleResult", battleId, victor: outcome.report.victor, mode, targetName: d.name });
-  pushInbox(world, d.id, { type: "attacked", byId: a.id, byName: a.name, mode, battleId });
+  // No notices filed: both sides read theirs off the battle (readInbox).
 
   // A battle is world news only when it is a major one: NEWS_BATTLE_DEAD or
   // more regulars dead, the two sides together (hired mercenaries are not

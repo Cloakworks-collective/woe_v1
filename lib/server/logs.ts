@@ -51,6 +51,23 @@ export interface LogQuery {
   ids?: string[];
   /** Newest first, at most this many. */
   limit?: number;
+  /** A battle's LIGHT view: the heavy limbs (LIGHT_DROPS) left behind — in
+   *  the database where it can (the `world_logs_light` view), so a list never
+   *  carries the prose log and muster rolls over the wire. */
+  light?: boolean;
+}
+
+/** What a light battle leaves out: the prose log, the step record and the
+ *  muster rolls (kilobytes each), and `after`, which is for the two
+ *  commanders only and must never reach a list the whole world reads. The
+ *  `world_logs_light` view (0010_world_logs_light.sql) drops the same four. */
+export const LIGHT_DROPS = ["log", "forces", "after", "steps"] as const;
+
+function lighten(r: LogRow): LogRow {
+  const doc = { ...(r.doc as Record<string, unknown>) };
+  for (const k of LIGHT_DROPS) delete doc[k];
+  doc.log = []; // readers expect the array, empty
+  return { ...r, doc };
 }
 
 /** The part of a world this file touches. Kept structural so `store.ts` can
@@ -117,6 +134,7 @@ const g = globalThis as unknown as {
   __woeLogFlushed?: Set<string>;
   __woeLogPrunedAt?: number;
   __woeLogPreloaded?: LogRow[];
+  __woeLightViewMissing?: boolean;
 };
 
 /**
@@ -246,14 +264,27 @@ function supabaseBackend(sb: SupabaseClient): Backend {
       }
     },
     async query(worldId, q) {
-      let req = sb.from("world_logs").select(SELECT).eq("world_id", worldId).eq("kind", q.kind);
-      if (q.key !== undefined) req = req.contains("keys", [q.key]);
-      if (q.anyKey) req = req.overlaps("keys", q.anyKey);
-      if (q.sinceTick !== undefined) req = req.gte("tick", q.sinceTick);
-      if (q.ids) req = req.in("id", q.ids.map((i) => rowId(q.kind, i)));
-      const { data, error } = await req.order("n", { ascending: false }).limit(q.limit ?? PAGE);
-      if (error) throw new Error(`log query failed: ${error.message}`);
-      return (data ?? []) as LogRow[];
+      const run = async (from: string): Promise<LogRow[]> => {
+        let req = sb.from(from).select(SELECT).eq("world_id", worldId).eq("kind", q.kind);
+        if (q.key !== undefined) req = req.contains("keys", [q.key]);
+        if (q.anyKey) req = req.overlaps("keys", q.anyKey);
+        if (q.sinceTick !== undefined) req = req.gte("tick", q.sinceTick);
+        if (q.ids) req = req.in("id", q.ids.map((i) => rowId(q.kind, i)));
+        const { data, error } = await req.order("n", { ascending: false }).limit(q.limit ?? PAGE);
+        if (error) throw new Error(`log query failed: ${error.message}`);
+        return (data ?? []) as LogRow[];
+      };
+      if (q.light && !g.__woeLightViewMissing) {
+        try {
+          return await run("world_logs_light");
+        } catch (e) {
+          // The view isn't there yet (migration 0010 not run): read the table
+          // and strip in code. Same answer, heavier on the wire. Said once.
+          g.__woeLightViewMissing = true;
+          console.error(`${(e as Error).message} — light reads fall back to world_logs`);
+        }
+      }
+      return run("world_logs");
     },
     async prune(worldId, kind, beforeTick) {
       const { error } = await sb.from("world_logs").delete().eq("world_id", worldId).eq("kind", kind).lt("tick", beforeTick);
@@ -288,7 +319,16 @@ function backend(): Backend {
 
 /** Entries for a query: the table and the outbox, newest first. */
 export async function readLogs<T>(world: HasOutbox, worldId: string, q: LogQuery): Promise<T[]> {
-  return merge(await queryOrNothing(worldId, q), world.outbox ?? [], q).map((r) => r.doc as T);
+  return (await readLogRows(world, worldId, q)).map((r) => r.doc as T);
+}
+
+/** The same, as whole rows — for a reader that needs `n` or `at` too. */
+export async function readLogRows(world: HasOutbox, worldId: string, q: LogQuery): Promise<LogRow[]> {
+  return finish(merge(await queryOrNothing(worldId, q), world.outbox ?? [], q), q);
+}
+
+function finish(rows: LogRow[], q: LogQuery): LogRow[] {
+  return q.light ? rows.map(lighten) : rows;
 }
 
 /** A failed log read costs the page its history, never the page itself. */
@@ -309,9 +349,14 @@ async function queryOrNothing(worldId: string, q: LogQuery): Promise<LogRow[]> {
  * everything in memory.
  */
 export function readLogsNow<T>(world: HasOutbox, worldId: string, q: LogQuery): T[] {
+  return readLogRowsNow(world, worldId, q).map((r) => r.doc as T);
+}
+
+/** The same, as whole rows. */
+export function readLogRowsNow(world: HasOutbox, worldId: string, q: LogQuery): LogRow[] {
   const inMemory = backend() === memoryBackend ? [...memoryWorld(worldId).candidates(q)] : [];
   const pre = g.__woeLogPreloaded ?? [];
-  return merge([...inMemory, ...pre], world.outbox ?? [], q).map((r) => r.doc as T);
+  return finish(merge([...inMemory, ...pre], world.outbox ?? [], q), q);
 }
 
 /** Fetch what a command will read, before its synchronous step. */

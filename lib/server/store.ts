@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { BATTLE_REPORT_DAYS, COVERT_LOG_DAYS, TURNS_PER_DAY } from "../constants";
-import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogs, type LogKind, type LogRow } from "./logs";
+import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogRows, readLogs, type LogKind, type LogQuery, type LogRow } from "./logs";
 
 export { BATTLE_REPORT_DAYS };
 import type { BattleReport, Clan, CovertRecord, EraRecords, GameEvent, MarketOrder, Player } from "../engine";
@@ -492,29 +492,70 @@ export function pushInbox(world: World, playerId: string, event: GameEvent): voi
   fileLog(world, "inbox", null, [playerId], item);
 }
 
-/** A ruler's newest notices. */
-export function readInbox(world: World, playerId: string, limit = INBOX_SHOWN): Promise<InboxItem[]> {
-  return readLogs<InboxItem>(world, activeWorldId(), { kind: "inbox", key: playerId, limit });
+/** A ruler's newest notices: what was filed for them, and their battles.
+ *
+ *  A battle files no notice of its own. The `battleResult` (to the attacker)
+ *  and `attacked` (to the defender) a ruler sees are read off the battle
+ *  itself, which already says everything they say — one row per fight
+ *  instead of three. */
+export async function readInbox(world: World, playerId: string, limit = INBOX_SHOWN): Promise<InboxItem[]> {
+  const id = activeWorldId();
+  const [filed, battles] = await Promise.all([
+    readLogRows(world, id, { kind: "inbox", key: playerId, limit }),
+    readLogRows(world, id, inboxBattles(world, playerId, limit)),
+  ]);
+  return mergeInbox(playerId, filed, battles, limit);
+}
+
+/** The battles a ruler's notices are read from. */
+export function inboxBattles(world: World, playerId: string, limit = INBOX_SHOWN): LogQuery {
+  return { kind: "battle_full", key: playerId, light: true, sinceTick: world.meta.tickNumber - INBOX_DAYS * TURNS_PER_DAY, limit };
+}
+
+/** The notice a battle stands for, from one side of it. */
+function battleNotice(playerId: string, r: BattleReport): GameEvent {
+  return r.attackerId === playerId
+    ? { type: "battleResult", battleId: r.id, victor: r.victor, mode: r.mode, targetName: r.defenderName }
+    : { type: "attacked", byId: r.attackerId, byName: r.attackerName, mode: r.mode, battleId: r.id };
+}
+
+/** Filed notices and battle notices, newest first (filing order). Notices a
+ *  battle filed before battles stopped filing them are dropped where the
+ *  battle itself is still on file, so no fight shows twice. */
+export function mergeInbox(playerId: string, filed: LogRow[], battles: LogRow[], limit = INBOX_SHOWN): InboxItem[] {
+  const fought = new Set(battles.map((r) => (r.doc as BattleReport).id));
+  const rows: { n: number; item: InboxItem }[] = [];
+  for (const r of filed) {
+    const it = r.doc as InboxItem;
+    const e = it.event;
+    if ((e.type === "attacked" || e.type === "battleResult") && fought.has(e.battleId)) continue;
+    rows.push({ n: r.n, item: it });
+  }
+  for (const r of battles) {
+    const b = r.doc as BattleReport;
+    rows.push({ n: r.n, item: { tick: r.tick, event: battleNotice(playerId, b), at: r.at } });
+  }
+  return rows.sort((a, b) => b.n - a.n).slice(0, limit).map((x) => x.item);
 }
 
 /**
- * File a battle: a LIGHT entry for the lists, and the FULL report — the prose
- * log, the step record and the two muster rolls, kilobytes each — that only
- * the report page opens. Both go to the log table through the outbox, so the
- * report is filed by the same write that fought the battle.
+ * File a battle: ONE entry, the full report. It goes to the log table through
+ * the outbox, so the report is filed by the same write that fought the battle.
+ *
+ * Lists read it LIGHT (`light: true`): the prose log, the step record, the
+ * muster rolls and the commanders-only `after` are left behind in the
+ * database. The two sides' notices are read off it too (readInbox). Older
+ * battles also have a separate light `battle` row; readBattle still finds it.
  */
 export function pushBattle(world: World, report: BattleReport): void {
-  const keys = [report.attackerId, report.defenderId];
-  // The light entry drops the heavy limbs — and `after`, which is for the two
-  // commanders only and must not ride in an entry the whole world reads.
-  fileLog(world, "battle", report.id, keys, { ...report, log: [], forces: undefined, after: undefined, steps: undefined });
-  fileLog(world, "battle_full", report.id, keys, report);
+  fileLog(world, "battle_full", report.id, [report.attackerId, report.defenderId], report);
 }
 
 /** Light battle entries, newest first: one ruler's (`who`), or everyone's. */
 export function readBattles(world: World, opts: { who?: string; limit?: number } = {}): Promise<BattleReport[]> {
   return readLogs<BattleReport>(world, activeWorldId(), {
-    kind: "battle",
+    kind: "battle_full",
+    light: true,
     key: opts.who,
     sinceTick: world.meta.tickNumber - BATTLE_REPORT_DAYS * TURNS_PER_DAY,
     limit: opts.limit ?? 300,

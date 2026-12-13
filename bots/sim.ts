@@ -759,7 +759,7 @@ class Meter {
   /** Read the battles filed since the last call. The world keeps its newest 300, newest first. */
   harvest(): void {
     const fresh: BattleReport[] = [];
-    for (const b of readLogsNow<BattleReport>(this.world, activeWorldId(), { kind: "battle", limit: 300 })) {
+    for (const b of readLogsNow<BattleReport>(this.world, activeWorldId(), { kind: "battle_full", light: true, limit: 300 })) {
       if (this.seen.has(b.id)) break;
       fresh.push(b);
     }
