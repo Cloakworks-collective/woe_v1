@@ -6,9 +6,11 @@
 // one reason — a field the kind does not use must not be in the form at all,
 // or its stale value would be posted with the command.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Btn } from "@/components/Btn";
 import { CmdForm, useFormReset } from "@/components/CmdForm";
+import { CharRing, useCharLimit } from "@/components/CharLimit";
+import { MESSAGE_MAX_CHARS } from "@/lib/constants";
 import {
   ASK_KINDS,
   ASK_KIND_LABEL,
@@ -179,17 +181,40 @@ function Fields({ mode, tick, members = [], targets }: Props) {
         </>
       )}
       {(order || kind === "note") && (
-        <input
-          name="text"
-          maxLength={300}
+        <OrderLine
           required={kind === "note"}
           placeholder={kind === "note" ? "The note" : "Add a line (optional)"}
-          aria-label={kind === "note" ? "The note" : `A line to go with the ${noun}`}
-          size={28}
-          style={FIELD}
+          ariaLabel={kind === "note" ? "The note" : `A line to go with the ${noun}`}
         />
       )}
       <Btn className="btn">{order ? "Give order" : "Post request"}</Btn>
     </>
+  );
+}
+
+/** The order's line of text: MESSAGE_MAX_CHARS characters, counted as you type. */
+function OrderLine({ required, placeholder, ariaLabel }: { required: boolean; placeholder: string; ariaLabel: string }) {
+  const [value, setValue] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  const { count } = useCharLimit(ref, value, MESSAGE_MAX_CHARS);
+  const doneCount = useFormReset();
+  useEffect(() => {
+    if (doneCount > 0) setValue("");
+  }, [doneCount]);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <input
+        ref={ref}
+        name="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        required={required}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        size={28}
+        style={FIELD}
+      />
+      <CharRing count={count} max={MESSAGE_MAX_CHARS} />
+    </span>
   );
 }

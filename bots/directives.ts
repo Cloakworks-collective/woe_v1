@@ -23,8 +23,8 @@
 // The day's count and the victim book are kept here, below the playbooks, so
 // that every playbook and every brain spends from the same budget.
 
-import { REVENGE_WINDOW_HOURS, TURNS_PER_DAY } from "../lib/constants";
-import { engineerCap, foodUpkeepPerTurn, productionRates, regularTroops, type CovertRecord, type Player } from "../lib/engine";
+import { MESSAGE_MAX_CHARS, REVENGE_WINDOW_HOURS, TURNS_PER_DAY } from "../lib/constants";
+import { charCount, engineerCap, foodUpkeepPerTurn, productionRates, regularTroops, type CovertRecord, type Player } from "../lib/engine";
 import { attacksPerDay } from "./character";
 import type { Ctx } from "./types";
 import {
@@ -467,7 +467,7 @@ export function forbids(
     const channel = s(args.channel);
     const body = s(args.body);
     if (!body.trim()) return "directive: nothing to say";
-    if (body.length > 800) return "directive: too long";
+    if (charCount(body) > MESSAGE_MAX_CHARS) return "directive: too long";
     if (BANNED_WORDS.test(body)) return "directive: not in those words";
     if (channel === "clan") {
       if (counters.clanLines >= CLAN_LINES_PER_LOGIN) return "directive: enough said in the hall this login";

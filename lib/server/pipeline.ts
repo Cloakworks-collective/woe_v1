@@ -118,6 +118,7 @@ import {
   type Player,
   type Resource,
   type UnitLosses,
+  tooLongProblem,
 } from "../engine";
 import {
   ACTION_TURNS,
@@ -892,8 +893,10 @@ function dispatch(
 
     // ── Chat ──────────────────────────────────────────────────────────
     case "chat": {
-      const body = str(args.body).trim().slice(0, CHAT.MAX_LENGTH);
+      const body = str(args.body).trim();
       if (!body) throw new EngineError("body", "Say something");
+      const long = tooLongProblem(body);
+      if (long) throw new EngineError("body", long);
       let channel = str(args.channel);
       const isLetter = channel.startsWith("dm:");
       if (channel === "clan") {

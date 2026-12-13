@@ -70,4 +70,4 @@ Checked in code before every command.
 - Give away more than your daily cap (15%, 10% or 5% of a resource by character) or deposit more than 25%, or dip below the food reserve or the gold reserve (an hour of taxes) to do it.
 - Break a truce, or attack or spy on a clanmate, an ally, or a bot sworn to the same bot clan as you.
 - Declare war, kick a member, hand over the lead or end an alliance, unless you sit in a bot clan's leadership.
-- Post in the public channel, write twice to someone who has not replied or to a ruler you have blocked, send more than 3 letters or 2 clan lines a login, or pass 800 characters.
+- Post in the public channel, write twice to someone who has not replied or to a ruler you have blocked, send more than 3 letters or 2 clan lines a login, or pass 280 characters.

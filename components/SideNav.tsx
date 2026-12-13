@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 
 type Item = { href: string; label: string; icon: string; desc: string; exact?: boolean; /** Never lights up — several rows share one href (the three verbs → the ladder). */ noHighlight?: boolean };
 
-// The sidebar holds everything you manage in your OWN empire — court, economy,
-// war — plus THE WIDER WORLD: the ladder and the age's battles. Those two moved
+// The sidebar opens with THE WIDER WORLD (the ladder, the news, Letters), then
+// everything you manage in your OWN empire — court, economy, war. Those two moved
 // down from the header, which had run out of room once it also carried the
 // realm's name and the throne; and the ladder is visited far too often to live
 // behind a dropdown. What stays up top is the meta: annals, messages,
@@ -22,6 +22,20 @@ type Item = { href: string; label: string; icon: string; desc: string; exact?: b
 // the emblem and the section heading already say what the page is, so the
 // sentence is one hover away instead of always underfoot.
 const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
+  // FIRST: the world outside your walls — the ladder, the news, and Letters.
+  // These are the destinations visited most (the ladder is the scoreboard),
+  // and writing to another ruler should never be hard to find.
+  {
+    head: "The Wider World",
+    sub: "standings & the age's story",
+    items: [
+      { href: "/rankings", label: "Empire Ranks", icon: "trophy", desc: "The standings — every empire in the age, by score", exact: true },
+      { href: "/rankings/clans", label: "Clan Ranks", icon: "clan", desc: "The standings of the banners" },
+      { href: "/rankings/records", label: "Records", icon: "medal", desc: "Champions & titles of this age — still being written" },
+      { href: "/battles", label: "Herald", icon: "world", desc: "The realm's big news — wars, victory clocks, major battles" },
+      { href: "/messages", label: "Letters", icon: "letter", desc: "Write to another ruler — trade, treaties, threats" },
+    ],
+  },
   {
     head: "The Court",
     sub: "your seat & council",
@@ -68,20 +82,6 @@ const SECTIONS: { head: string; sub: string; items: Item[] }[] = [
       { href: "/siege", label: "Siege Works", icon: "siege", desc: "Your siege train and your wall's Battlements" },
       { href: "/strategy", label: "Strategy", icon: "flag", desc: "Standing orders — what your captains do on the attack and on your own wall" },
       { href: "/clan", label: "Clan", icon: "clan", desc: "Your banner — hall, works & vault, chat, wars" },
-    ],
-  },
-  // Moved down from the top bar. These are destinations you visit constantly —
-  // the ladder is the game's scoreboard — and the header had run out of room.
-  // A dropdown you have to open is also a worse home for the ranking pages than
-  // permanent rows.
-  {
-    head: "The Wider World",
-    sub: "standings & the age's story",
-    items: [
-      { href: "/rankings", label: "Empire Ranks", icon: "trophy", desc: "The standings — every empire in the age, by score", exact: true },
-      { href: "/rankings/clans", label: "Clan Ranks", icon: "clan", desc: "The standings of the banners" },
-      { href: "/rankings/records", label: "Records", icon: "medal", desc: "Champions & titles of this age — still being written" },
-      { href: "/battles", label: "Herald", icon: "world", desc: "The realm's big news — wars, victory clocks, major battles" },
     ],
   },
 ];

@@ -1276,8 +1276,13 @@ export const CHURN = {
 
 /** Chat retention. A clan hall keeps a rolling window of its own talk — older
  *  words are dropped for good. TOTAL is the backstop across every channel. */
+/** Characters in one letter, clan-hall message or clan order line, counted
+ *  as the composer counts them (charCount). A product limit, not balance: it
+ *  is FIXED (rules.ts), so no age's stored ruleset can raise it, and the
+ *  browser, which never applies a ruleset, always agrees with the server. */
+export const MESSAGE_MAX_CHARS = 280;
+
 export const CHAT = {
-  MAX_LENGTH: 800, // characters in one letter or one clan-hall message
   CLAN_HISTORY: 200, // messages kept per clan channel
   TOTAL_HISTORY: 2000, // hard cap across all channels combined
 };

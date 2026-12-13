@@ -38,6 +38,17 @@ export function MobileNav({ premium }: { premium: boolean }) {
 
   const groups: Group[] = [
     {
+      head: "The Wider World",
+      items: [
+        { href: "/rankings", label: "📜 Empire Ranks — the standings" },
+        { href: "/rankings/clans", label: "🛡️ Clan Ranks" },
+        { href: "/rankings/records", label: "🏆 Records of the Age" },
+        { href: "/battles", label: "🌍 Herald" },
+        { href: "/annals", label: "📚 Annals — sealed ages" },
+        { href: "/messages", label: "✉️ Letters" },
+      ],
+    },
+    {
       head: "The Court · your seat & council",
       items: [
         { href: "/", label: "🏰 Command" },
@@ -70,17 +81,6 @@ export function MobileNav({ premium }: { premium: boolean }) {
         { href: "/siege", label: "🏹 Siege Works" },
         { href: "/strategy", label: "🚩 Strategy" },
         { href: "/clan", label: "🛡️ Clan" },
-      ],
-    },
-    {
-      head: "The Wider World",
-      items: [
-        { href: "/rankings", label: "📜 Empire Ranks — the standings" },
-        { href: "/rankings/clans", label: "🛡️ Clan Ranks" },
-        { href: "/rankings/records", label: "🏆 Records of the Age" },
-        { href: "/battles", label: "🌍 Herald" },
-        { href: "/annals", label: "📚 Annals — sealed ages" },
-        { href: "/messages", label: "✉️ Letters" },
       ],
     },
     {

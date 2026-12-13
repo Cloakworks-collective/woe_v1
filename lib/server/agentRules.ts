@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import {
   EngineError,
   isLeadership,
+  tooLongProblem,
   type Clan,
   type ClanAsk,
   type ClanAskKind,
@@ -28,6 +29,14 @@ import { str, type CommandResult } from "./args";
 import { activeWorldId, pushInbox, type ForumMessage, type World } from "./store";
 import { readLogsNow } from "./logs";
 import { onRulesChange } from "../constants/rules";
+
+/** The optional line on a clan order or request: refused when too long. */
+function orderLine(raw: unknown): string | undefined {
+  const text = str(raw).trim();
+  const long = tooLongProblem(text);
+  if (long) throw new EngineError("text", long);
+  return text || undefined;
+}
 
 /** How many AI rulers a human clan may hold. */
 export let AGENTS_PER_HUMAN_CLAN = CLAN_ORDERS.AGENTS_PER_HUMAN_CLAN;
@@ -240,7 +249,7 @@ export function ordersCommand(
         amount: opt(args.amount) || undefined,
         targetId,
         atTick: opt(args.atTick) > tick ? opt(args.atTick) : undefined,
-        text: str(args.text).trim().slice(0, 300) || undefined,
+        text: orderLine(args.text),
         issuedAtTick: tick,
         expiresAtTick: tick + span(args.forTicks),
         answers: {},
@@ -288,7 +297,7 @@ export function ordersCommand(
         amount: opt(args.amount) || undefined,
         targetId,
         atTick: opt(args.atTick) > tick ? opt(args.atTick) : undefined,
-        text: str(args.text).trim().slice(0, 300) || undefined,
+        text: orderLine(args.text),
         askedAtTick: tick,
         expiresAtTick: tick + span(args.forTicks),
       };

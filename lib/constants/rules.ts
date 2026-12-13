@@ -44,6 +44,7 @@ export const FIXED_RULES: ReadonlySet<string> = new Set([
   "MAX_BUILDING_LEVEL",
   "MAX_TIERED_LEVEL",
   "WONDER_MAX_LEVEL",
+  "MESSAGE_MAX_CHARS",
 ]);
 
 /** Computed from other rules by their own file; never stored. */

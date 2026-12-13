@@ -3,7 +3,7 @@
 // guide. It is hand-kept beside the pipeline; `catalog.test.ts` fails if a
 // command in it is not one the pipeline knows.
 
-import { BUILD_BATCH_MAX, CHAT, CLAN_ORDERS, MERCENARIES, TURNS_PER_DAY } from "../constants";
+import { BUILD_BATCH_MAX, CLAN_ORDERS, MESSAGE_MAX_CHARS, MERCENARIES, TURNS_PER_DAY } from "../constants";
 import { rebuiltOnRules } from "../constants/rules";
 
 export interface CatalogEntry {
@@ -94,7 +94,7 @@ export const CATALOG: CatalogEntry[] = rebuiltOnRules(() => ([
   e("market", "blackMarketBuy", { resource: RES, amount: "int" }),
   e("market", "blackMarketSell", { resource: RES, amount: "int" }),
 
-  e("talk", "chat", { channel: "clan|dm:<empireId>", body: `text, ${CHAT.MAX_LENGTH} characters at most` }),
+  e("talk", "chat", { channel: "clan|dm:<empireId>", body: `text, ${MESSAGE_MAX_CHARS} characters at most` }),
   e("talk", "blockRuler", { targetId: "empire id" }),
   e("talk", "unblockRuler", { targetId: "empire id" }),
 

@@ -5,7 +5,7 @@ import { Btn } from "@/components/Btn";
 import { CmdForm } from "@/components/CmdForm";
 import { ReqTip } from "@/components/CostTip";
 import { TextArea } from "@/components/TextArea";
-import { CHAT, CLAN_PINS } from "@/lib/constants";
+import { CHAT, CLAN_PINS, MESSAGE_MAX_CHARS } from "@/lib/constants";
 import { ticksAgo, type ClanPin } from "@/lib/engine";
 import type { ForumMessage } from "@/lib/server/store";
 
@@ -84,7 +84,7 @@ export function ClanChat({
       </div>
       <CmdForm name="chat" path={path} inline={false} className="comms-form">
         <input type="hidden" name="channel" value="clan" />
-        <TextArea name="body" ariaLabel="Message to your clan" placeholder="Speak to your clan…" maxLength={CHAT.MAX_LENGTH} rows={4} />
+        <TextArea name="body" ariaLabel="Message to your clan" placeholder="Speak to your clan…" maxLength={MESSAGE_MAX_CHARS} rows={4} />
         <ReqTip
           heading="Post to the clan"
           body="Only your own clan can read this channel."

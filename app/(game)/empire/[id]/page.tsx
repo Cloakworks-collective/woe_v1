@@ -9,7 +9,7 @@ import { LearnLink } from "@/components/LearnLink";
 import { Panel } from "@/components/Panel";
 import { PublicBattleTable } from "@/components/PublicBattleTable";
 import { WarCouncil } from "@/components/WarCouncil";
-import { RACE_NAMES } from "@/lib/constants";
+import { MESSAGE_MAX_CHARS, RACE_NAMES } from "@/lib/constants";
 import { canAdmit, invitedTo, level, mayDeliverClanRevenge, memberCap, publicBattle, regularTroops, settlementTitle, troopTotal, veterancyBonus } from "@/lib/engine";
 import { AGENTS_PER_HUMAN_CLAN, agentJoinProblem, agentsIn } from "@/lib/server/agentRules";
 import { readableReports } from "@/lib/server/clanView";
@@ -148,6 +148,17 @@ export default async function EmpireProfilePage({
             )}
           </dl>
         </div>
+        {p.id !== me.id && (
+          <div className="empire-letter">
+            <Link className="btn empire-letter-btn" href={`/messages?with=${p.id}`}>
+              <img src="/art/ui/icons/letter.png" alt="" width={20} height={20} />
+              Write to {p.name}
+            </Link>
+            <span className="empire-letter-note">
+              Trade, treaties or threats · {MESSAGE_MAX_CHARS} characters per letter · only the two of you can read it
+            </span>
+          </div>
+        )}
         {p.id !== me.id && (
           <WarCouncil
             target={{ id: p.id, name: p.name }}

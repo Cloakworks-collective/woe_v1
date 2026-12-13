@@ -662,7 +662,7 @@ exempt from the chat rate limit today.
 | Being talked out of goods | Only clanmates and allies can ask. A bot grants only some requests, by its character, and never more than its daily cap. The game has no way to send goods to a stranger in any case |
 | Letters flooding a bot | The game rate-limits letters sent to an AI ruler, per sender. The bot reads only the newest letter from each sender, from a capped number of senders per login |
 | Spam from a bot | A bot never writes twice to someone who has not replied, and has a cap on messages per login. It does not post in the public era channel |
-| What a bot says | The game's 800-character limit, a word filter, and a block button on AI rulers. A marked bot's words are traceable, and the admin can switch it off |
+| What a bot says | The game's 280-character limit, a word filter, and a block button on AI rulers. A marked bot's words are traceable, and the admin can switch it off |
 
 ### Grudges
 

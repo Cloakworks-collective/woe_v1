@@ -8830,18 +8830,165 @@ tr:target > td {
   gap: 2px;
   width: 100%;
 }
+/* The composer is a plain, modern field — no carved slot. It opts out of the
+   global field art (border-image) on purpose, in both themes; the selectors
+   carry :root[data-theme] so they outrank the night rule for textarea. */
+textarea.comms-write-box,
+:root[data-theme] textarea.comms-write-box,
 .comms-write-box {
-  font: 14.5px Verdana;
-  padding: 7px 8px;
+  box-sizing: border-box;
+  display: block;
   width: 100%;
-  min-height: 84px;
+  min-height: 96px;
+  margin: 0;
+  padding: 10px 12px;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Verdana, sans-serif;
+  color: #2b2116;
+  background: #fffdf7;
+  border: 1px solid #d8c9a6;
+  border-image: none;
+  border-radius: 10px;
   resize: vertical;
-  line-height: 1.45;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+textarea.comms-write-box::placeholder {
+  color: #a8987a;
+}
+textarea.comms-write-box:focus {
+  border-color: #8a6a35;
+  box-shadow: 0 0 0 3px rgba(138, 106, 53, 0.18);
+}
+:root[data-theme="dark"] textarea.comms-write-box,
+:root[data-theme="dark"] .comms-write-mirror {
+  color: #efe4cf;
+  background: #2a231b;
+  border-color: #54452f;
+}
+:root[data-theme="dark"] textarea.comms-write-box:focus {
+  border-color: #b8924e;
+  box-shadow: 0 0 0 3px rgba(184, 146, 78, 0.22);
+}
+.comms-write-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.comms-write-limit {
+  font-weight: 600;
+}
+.comms-write-meta-over .comms-write-limit {
+  color: #c0392b;
+  font-weight: 700;
 }
 .comms-write-count {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── The 280-character limit, as X does it ────────────────────────────────
+   Type past it freely; the overflow is shaded, the ring turns red and counts
+   below zero, and the form will not send (CharLimit.tsx). */
+.comms-write-field {
+  position: relative;
+}
+.comms-write-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  border-color: transparent;
+  pointer-events: none;
+  resize: none;
+}
+.comms-write-mirror mark {
+  color: transparent;
+  background: rgba(220, 50, 40, 0.38);
+  border-radius: 3px;
+}
+.comms-write-field:has(.comms-write-over) .comms-write-mirror {
+  background: #fff3f1;
+}
+:root[data-theme="dark"] .comms-write-field:has(.comms-write-over) .comms-write-mirror {
+  background: #3a2320;
+}
+textarea.comms-write-box.comms-write-over,
+:root[data-theme] textarea.comms-write-box.comms-write-over {
+  position: relative;
+  background: transparent;
+  border: 2px solid #c0392b;
+  padding: 9px 11px; /* keep text where it was under the thicker border */
+}
+textarea.comms-write-box.comms-write-over:focus {
+  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.16);
+}
+.char-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 12px Verdana;
+  font-variant-numeric: tabular-nums;
+}
+.char-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.char-ring-track {
+  stroke: var(--border-light);
+}
+.char-ring-fill {
+  stroke: var(--steel);
+}
+.char-ring-warn .char-ring-fill {
+  stroke: var(--coin);
+}
+.char-ring-warn .char-ring-num {
+  color: var(--coin);
+}
+.char-ring-over .char-ring-track {
+  stroke: #c0392b;
+  fill: rgba(192, 57, 43, 0.12);
+}
+.char-ring-over .char-ring-num {
+  color: #c0392b;
+  font-size: 13px;
+}
+/* ── Writing to an empire, from its page ── */
+.empire-letter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.btn.empire-letter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  padding: 4px 14px;
+  text-decoration: none;
+}
+.empire-letter-btn img {
+  image-rendering: pixelated;
+}
+.empire-letter-note {
+  font-size: 12.5px;
   color: var(--ink-soft);
-  align-self: flex-end;
+}
+
+/* Over the limit: the send button stands down. */
+form:has([data-over-limit]) button[type="submit"],
+form:has([data-over-limit]) .btn {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* ── The letters room: correspondents on the left, the thread on the right ──
@@ -10679,3 +10826,16 @@ html.dark .br-verdict {
 .topbar .throne:hover .throne-name,
 .topbar .throne:focus-within .throne-name { background: rgba(255, 226, 160, 0.09); color: #fff3d2; }
 .throne-caret { font-size: 12px; opacity: 0.7; margin-left: -2px; }
+
+/* Read aloud, never shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

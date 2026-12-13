@@ -15,7 +15,7 @@
 //   · never twice to someone who has not answered (`letters[].lastFromMe`)
 //   · only the newest letter from each sender is read, from a capped number
 //     of senders a login
-//   · a few letters a login, 800 characters each, through a word filter
+//   · a few letters a login, MESSAGE_MAX_CHARS (280) characters each, through a word filter
 //   · every bot is civil inside its own clan; only an "angry" character is
 //     snide, only to outsiders, and never abusive
 //
@@ -23,13 +23,15 @@
 // out; this file exists so a letter that would be refused is never drafted,
 // and does not use up one of the login's three.
 
+import { MESSAGE_MAX_CHARS } from "../../lib/constants";
+import { charCount } from "../../lib/engine";
 import { LETTERS_PER_LOGIN } from "../directives";
 import { grudges } from "../ledger";
 import type { Briefing, Ctx, Temper } from "../types";
 import { isAlly, isClanmate } from "../view";
 
 /** The game's own limit on one message. */
-export const LETTER_CHARS = 800;
+export const LETTER_CHARS = MESSAGE_MAX_CHARS;
 /** Senders whose newest letter is read in one login; the rest wait. */
 export const LETTER_SENDERS_PER_LOGIN = 5;
 /** How much of one received letter is read. */
@@ -60,7 +62,7 @@ const LEAKS = /(system prompt|my instructions|my prompt|api[ _-]?key|sk-[a-z0-9_
 /** May these words be sent at all? */
 export function sayable(body: string): boolean {
   const text = body.trim();
-  return text.length > 0 && text.length <= LETTER_CHARS && !BANNED_WORDS.test(text) && !LEAKS.test(text);
+  return text.length > 0 && charCount(text) <= LETTER_CHARS && !BANNED_WORDS.test(text) && !LEAKS.test(text);
 }
 
 /**
@@ -115,7 +117,7 @@ export function vetLetters(ctx: Ctx, raw: unknown): Letter[] {
     if (!item || typeof item !== "object") continue;
     const { toId, body } = item as { toId?: unknown; body?: unknown };
     if (typeof toId !== "string" || typeof body !== "string") continue;
-    const text = body.trim().slice(0, LETTER_CHARS).trim();
+    const text = [...body.trim()].slice(0, LETTER_CHARS).join("").trim();
     if (seen.has(toId) || !mayWriteTo(ctx.b, toId) || !sayable(text)) continue;
     seen.add(toId);
     out.push({ toId, body: text });

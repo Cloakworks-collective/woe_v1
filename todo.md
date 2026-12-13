@@ -269,7 +269,24 @@ when it matters and pure speculation before then:
       killer as player count grows.
 - [ ] Shaped reads instead of whole-world fetches on hot paths.
 - [ ] Deploy the single-writer world service (§14.2). The code exists and is
-      exercised; this is a deploy decision, not a build.
+      exercised; this is a deploy decision, not a build. Before it takes real
+      players:
+  - [ ] **Same region as Supabase.** Supabase is `us-west-1`; both
+        `worldService/fly.toml` and `bots/fly.toml` say `iad`. Every attack's
+        report is flushed to `world_logs` before the reply, so cross-country
+        adds ~70 ms per command. Set `primary_region = "sjc"`.
+  - [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
+        re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
+        report ids (`randomUUID()`), but the first roll's report is already in
+        `world_logs` — two contradicting reports, one matching no world. Log a
+        per-command seed in each `commands.jsonl` line, draw rolls AND report
+        ids from it, so a replay files the identical rows (the upsert keeps the
+        first copy). Optionally store `seq` on log rows for audits.
+  - [ ] **Retire the Vercel cron and convert admin writes.** The service runs
+        the tick itself; make `/api/tick` (vercel.json cron) a no-op ping or
+        remove it. Admin write ops still go through `saveWorld`, which throws
+        under service mode — route each through a command
+        (`worldService/README.md`, Caveats).
 - [ ] Per-entity persistence, incremental ladder index, chunked tick. Only if the
       three above stop being enough.
 

@@ -386,7 +386,7 @@ cron and to catch-up caps counted in ticks).
 - **P1** — the buried rule numbers are in the balance files: `MAX_BUILDING_LEVEL`,
   `MAX_TIERED_LEVEL`, `COST_BAND_TOP_LEVELS`, `TRAINER_LEVEL_FOR_TIER`,
   `TROOP_COST_FLOOR`, `BUILD_BATCH_MAX`, `ONBOARDING`, `STRENGTH_BANDS`,
-  `CLAN_ORDERS`, `CHAT.MAX_LENGTH`, `SCOUTING.TURNS_CAP_MULTIPLE`,
+  `CLAN_ORDERS`, `MESSAGE_MAX_CHARS` (fixed), `SCOUTING.TURNS_CAP_MULTIPLE`,
   `SCOUTING.TRUST_BANDS`, `ACTION_TURNS.CLAN_BOMBARD_COST`. Values unchanged.
 - **P2** — about 360 literal numbers in the guide, descriptions, research
   blurbs, exam, command catalog, pages, tooltips and server messages now read

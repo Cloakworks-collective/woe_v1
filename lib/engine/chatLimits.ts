@@ -3,10 +3,23 @@
 // Pure functions over a player's own post stamps, so both the era hall and the
 // clan hall are governed by one rule and a test can drive them without a world.
 
-import { CHAT_LIMITS, CLAN_MUTE_DAYS, TICKS_PER_HOUR } from "../constants";
+import { CHAT_LIMITS, CLAN_MUTE_DAYS, MESSAGE_MAX_CHARS, TICKS_PER_HOUR } from "../constants";
 import type { Clan, Player } from "./types";
 
 const MIN = 60_000;
+
+/** Characters as a person counts them: an emoji is one, not two UTF-16 units.
+ *  The composer's counter and the server's check both use this. */
+export function charCount(text: string): number {
+  return [...text].length;
+}
+
+/** Why a message is too long, or null. Refused, never silently cut: a letter
+ *  that loses its last line without warning says something its writer didn't. */
+export function tooLongProblem(text: string, max = MESSAGE_MAX_CHARS): string | null {
+  const n = charCount(text);
+  return n > max ? `Too long: ${n} of ${max} characters. Trim ${n - max} and send again.` : null;
+}
 
 /** Post stamps inside the last 24h, newest last. */
 export function recentStamps(p: Player, nowMs: number): number[] {
