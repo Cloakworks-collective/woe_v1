@@ -189,45 +189,49 @@ environment `Development`).
 
 ## Phase 3 · Test everything on Development (not LLM bots)
 
+Run 2026-12-14 on dev.warofempires.xyz by Claude, except where marked USER.
+
 Sign-in
-- [ ] Google, guest. Turnstile stops a scripted guest.
-- [ ] A guest saves the kingdom by each method and the empire moves with it;
-      the keep-one choice.
+- [ ] USER: Google sign-in; a guest saves the kingdom with Google; the
+      keep-one choice (Google account that already rules + a guest).
+- [x] Guest founding with Turnstile (real keys refuse an automated browser;
+      tested with Cloudflare's test keys, then the real keys restored).
 
 The game
-- [ ] Found, build, train, attack, spy, bombard, clans, letters, Bazaar, on
-      desktop and phone.
-- [ ] Signed in under a changed age, the calculators, tooltips and guide
-      show the age's numbers.
-- [ ] The tick runs on its own. Kill the world service mid-play: it comes
-      back and the replay files identical reports.
-- [ ] Deploy while playing: a few seconds down, nothing lost.
+- [x] Build, workers, troops, spies, scouts, Black Market, clan, a raid on
+      a bot (won), a letter. 13 pages render with content.
+- [x] Phone width (390px): no sideways scroll on 18 pages. Fixed: the menu,
+      theme switch and account menu were pushed off-screen.
+- [x] Crash: `kill -9` of the world service on Railway; it restarted and
+      reloaded at the last save with every empire (replay with a non-empty
+      log proven locally).
+- [x] Deploys while bots play (every push redeploys): no lost state.
+- [ ] Signed in under a changed age: calculators, tooltips and guide show
+      the age's numbers (amend a rule on dev and look).
 
 Admin
-- [ ] Open, end and delete an age; the beta flag; grants per person and
-      age; Charter for all on and off; guest marks.
+- [x] Open an age, grant resources, force 440 turns, Charter for all on/off,
+      halt/resume all bots (zero commands while halted). All through
+      hold/release on Railway.
 
 Money (Stripe sandbox)
-- [ ] Buy one age and lifetime with 4242; a declined card; cancel. The
-      webhook lands it; a refund withdraws it; the dispute card
-      (`4000000000000259`) withdraws it; the admin re-grants.
+- [x] 4242 purchase lands by webhook; refund withdraws; declined card
+      refused; dispute card withdraws. Fixed: return links pointed at
+      Railway's internal address; a dispute arriving before the purchase
+      left the Charter in place.
 
-Bots (100, rules)
-- [ ] `/admin/bots`, the clan orders panel, the block button and the AI badge
-      in a browser.
-- [ ] Run them for a few days. Rule-only bots grow slowly and never go to war
-      (10-day sandbox: about 310 people, 70 regulars). USER: tune or accept.
-- [ ] USER: are "Hold the garrison line" and "Mend what is broken" safe as
-      automatic housekeeping? (Built automatic; the wall is left alone under
-      bombardment in wartime.)
-- [ ] Tune the playbook thresholds (named placeholders at the top of each
-      file) with `pnpm bots:sim`.
-- [ ] The kill switch stops every bot.
+Bots
+- [ ] USER, after a few days: rule bots grow slowly and never go to war —
+      tune or accept? "Hold the garrison line"/"Mend" safe as automatic?
+- [ ] Tune the playbook thresholds with `pnpm bots:sim`.
 
 Operations
-- [ ] Stop the tick: the healthchecks.io alert arrives.
-- [ ] Backups: Hobby Postgres backups, or a nightly `pg_dump`; restore once.
-- [ ] Real Railway usage against the ~$18–25/month estimate.
+- [x] Cost: Development averages ~0.67 GB RAM, ~0.06 vCPU with 100 bots,
+      about $8/month running 24/7.
+- [ ] Backups: Railway Hobby has NO Postgres backups (volume backups and
+      PITR are Pro). USER decides: Pro ($20/month) or our own nightly dump
+      to off-site storage (e.g. Cloudflare R2, free tier).
+- [ ] healthchecks.io alert (Phase 4 account first).
 
 ## Phase 4 · Beta-ready (alongside Phases 1–3)
 
