@@ -155,8 +155,28 @@ export async function landSession(session: Stripe.Checkout.Session): Promise<boo
     stripeSession: session.id,
     stripePayment: payment,
   });
+  // A dispute or refund can land BEFORE the purchase does (the sandbox's
+  // dispute card files one the instant it pays), and then had nothing to
+  // withdraw. So ask Stripe whether this payment is already reversed.
+  if (payment && (await paymentReversed(payment))) {
+    await landRefund(payment);
+    return true;
+  }
   await syncCharter(accountId);
   return true;
+}
+
+/** True when the payment's charge has been refunded in full or disputed. */
+async function paymentReversed(paymentIntent: string): Promise<boolean> {
+  const stripe = stripeClient();
+  if (!stripe) return false;
+  try {
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent, { expand: ["latest_charge"] });
+    const charge = pi.latest_charge;
+    return typeof charge === "object" && charge !== null && (charge.refunded || charge.disputed);
+  } catch {
+    return false; // Stripe unreachable: the webhook will still deliver the reversal
+  }
 }
 
 /** The return from Checkout: fetch the session, and land it if it is this account's. */
