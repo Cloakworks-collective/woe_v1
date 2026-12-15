@@ -180,12 +180,11 @@ environment `Development`).
 - [x] Stripe sandbox webhook → `https://dev.warofempires.xyz/api/stripe/webhook`
       (4 events).
 - [x] "Dev Beta Age" open; 100 rule bots founded and playing.
-- [ ] USER: install the Railway GitHub app on `Cloakworks-collective`,
-      limited to `woe_v1`. Then Claude connects each service to the `dev`
-      branch (deploy on push, "Wait for CI"). Until then deploys are
-      `railway up --service <name>` from this machine.
-- [ ] Revoke the spare "Development bots" operator on /admin (one was minted
-      and not kept; its key is lost, so it is inert).
+- [x] Each service deploys on push to `dev`, after CI passes (2026-12-14).
+- [x] Spare operator revoked.
+- [ ] The bot server's first founding (before any age was open) left 100
+      agent accounts with no empire; the next run founded 100 fresh ones.
+      Harmless, but the founder should not create accounts it cannot use.
 - [ ] Stop Development when nobody is testing.
 
 ## Phase 3 · Test everything on Development (not LLM bots)
