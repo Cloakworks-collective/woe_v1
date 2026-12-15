@@ -9,7 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { BOT_PLAN, RACES } from "@/lib/constants";
 import type { Race } from "@/lib/constants/races";
-import { createAccount, findAccount, listAccounts } from "./accounts";
+import { createAccount, deleteAccount, findAccount, listAccounts } from "./accounts";
 import { findKey, listKeysForAccount, mintKey, revokeKey } from "./apiKeys";
 import { findOperator, type Operator } from "./operators";
 import { runCommand } from "./pipeline";
@@ -64,8 +64,12 @@ export async function foundAgent(
     return { ok: false, status: 400, error: `Unknown race. Choose one of: ${Object.keys(RACES).join(", ")}.` };
   }
 
+  // Nothing to found into: refuse before an account is made for nothing.
+  if (world.meta.betweenAges) return { ok: false, status: 409, error: "No age is open. The next one has not begun." };
+
   let botId = String(body.botId ?? "");
   let agentToken: string | null = null;
+  let madeAccount = false;
   if (botId) {
     const account = await findAccount(botId);
     if (!account || account.kind !== "agent" || account.operatorId !== op.id) {
@@ -81,6 +85,7 @@ export async function foundAgent(
       return { ok: false, status: 403, error: `This operator may run at most ${op.botCap} bots.` };
     }
     botId = (await createAccount({ kind: "agent", verified: true, operatorId: op.id })).id;
+    madeAccount = true;
     body = { ...body, rotate: true };
   }
 
@@ -93,6 +98,9 @@ export async function foundAgent(
     spokenFor: String(body.spokenFor ?? ""),
   });
   if (!r.ok) {
+    // A bot account made just now for an empire that did not stand is
+    // removed, so it does not count against the operator's cap.
+    if (madeAccount) await deleteAccount(botId).catch(() => {});
     return { ok: false, status: /taken|already rule/i.test(r.message ?? "") ? 409 : 400, error: r.message ?? "Could not found the empire." };
   }
 

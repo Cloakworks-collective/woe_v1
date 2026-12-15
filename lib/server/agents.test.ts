@@ -134,3 +134,14 @@ describe("AI rulers and clans", () => {
     }
   });
 });
+
+describe("founding an AI ruler", () => {
+  it("is refused between ages, before any account is made", async () => {
+    const { foundAgent } = await import("./agents");
+    const { betweenAges } = await import("./world");
+    const op = { id: "op-x", label: "x", botCap: 1, createdAt: "" };
+    const r = await foundAgent(op, betweenAges(), { name: "Early Bot", race: "human" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.status).toBe(409);
+  });
+});
