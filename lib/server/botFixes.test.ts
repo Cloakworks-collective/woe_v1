@@ -46,7 +46,7 @@ describe("expired clan orders are swept", () => {
     clan.asks = [{ expiresAtTick: tick - TURNS_PER_DAY - 1 }] as never;
     world.clans.c = clan;
     pruneClanOrders(world, tick);
-    expect(clan.orders!.map((o) => o.expiresAtTick)).toEqual([tick + 10, tick - 5]);
+    expect((clan.orders as { expiresAtTick: number }[]).map((o) => o.expiresAtTick)).toEqual([tick + 10, tick - 5]);
     expect(clan.asks).toEqual([]);
   });
 });
