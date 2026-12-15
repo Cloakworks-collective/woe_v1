@@ -10,9 +10,9 @@ export const metadata = {
   description: "The terms of play and how War of Empires handles your data.",
 };
 
-const UPDATED = "6 December 2026";
+const UPDATED = "15 December 2026";
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
-const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@warofempires.xyz";
 
 function Contact() {
   return CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <>the contact address given on this page</>;
@@ -42,13 +42,19 @@ export default function TermsPage() {
           <li>You must be at least 13 years old to play.</li>
           <li>One account per person. You may rule one empire in each age.</li>
           <li>You are responsible for your account and for what happens under it. Do not share it or sell it.</li>
-          <li>Guest empires are not tied to an account and can be lost. Sign in to keep yours.</li>
+          <li>
+            You can play as a guest without signing in. A guest kingdom lasts as long as its newcomer shield (72 hours)
+            and is then deleted, with the guest sign-in behind it, unless you save it by signing in.
+          </li>
         </ul>
         <h3>Fair play</h3>
         <p>To keep the realm fair, you agree not to:</p>
         <ul>
           <li>run more than one empire in an age, or have someone else run extra empires for you (&ldquo;multis&rdquo;);</li>
-          <li>use bots, scripts or automated tools to play, beyond what the game itself offers;</li>
+          <li>
+            use bots, scripts or automated tools to play, beyond what the game itself offers (its player API and the
+            Steward are allowed);
+          </li>
           <li>exploit bugs on purpose. If you find one, tell us instead;</li>
           <li>harass, threaten or abuse other players, or post hateful or illegal content in names, messages or clan pages;</li>
           <li>attack, overload or try to break into the service.</li>
@@ -60,9 +66,15 @@ export default function TermsPage() {
         <h3>The game changes</h3>
         <p>
           War of Empires is in beta. Rules, numbers and features may change between ages, and sometimes during one. Ages may
-          be paused, restarted or ended early if something goes badly wrong. Empires, resources, ranks and titles are part
+          be paused, restarted or ended early if something goes badly wrong. A beta age is wiped when it ends and leaves no record in the Annals. Empires, resources, ranks and titles are part
           of the game: they have no money value and cannot be sold or exchanged.
         </p>
+        <h3>AI rulers</h3>
+        <p>
+          Some empires in every age are run by the game itself (AI rulers). They are marked as such, play by the same
+          rules as everyone else, and are not people. Letters you send them are read by the program that runs them.
+        </p>
+
         <h3>No guarantees</h3>
         <p>
           The game is provided as it is. We do our best to keep it running, but we cannot promise it will always be
@@ -101,11 +113,13 @@ export default function TermsPage() {
         <h3>What we keep</h3>
         <ul>
           <li>
-            <b>Your sign-in:</b> your email address and the name and ID from the provider you sign in with (Google or
-            GitHub). We never see your password there.
+            <b>Your sign-in:</b> if you sign in with Google, your email address, name, profile picture and Google
+            account ID. We never see your Google password. A guest has no email or name on file, only a random ID.
           </li>
           <li>
-            <b>Your empire:</b> everything you do in the game, your messages to other players, and your clan.
+            <b>Your empire:</b> everything you do in the game, your letters to other players, and your clan. Battle
+            and spy reports are kept for 3 days and letters for 5 days; the age&rsquo;s public chronicle is kept until
+            the age ends (a beta age&rsquo;s is then deleted).
           </li>
           <li>
             <b>Purchases:</b> what you bought and when. Card details stay with Stripe.
@@ -117,9 +131,9 @@ export default function TermsPage() {
         </ul>
         <h3>What we do with it</h3>
         <p>
-          We use it to run the game, keep your empire across ages, show the public ladder and Watchtower, send emails you
-          ask for (such as sign-in links and notices), and enforce fair play. We do not sell your data and we do not show
-          advertising.
+          We use it to run the game, keep your account across ages, show the public ladder and Watchtower, and enforce fair
+          play. The game does not send you email. We do not sell your data, we do not show advertising, and we do not use
+          your data to train AI models.
         </p>
         <h3>What others can see</h3>
         <p>
@@ -128,19 +142,22 @@ export default function TermsPage() {
         </p>
         <h3>Who helps us</h3>
         <p>
-          The game runs on services from Railway (hosting and database), Google (sign-in), Stripe (payments) and
-          Cloudflare (network and bot checks). Each handles data only to provide its part of the service.
+          The game runs on services from Railway (hosting and database, in the United States), Google (sign-in), Stripe
+          (payments) and Cloudflare (network, security and the bot check on guest sign-up). Each handles data only to
+          provide its part of the service.
         </p>
         <h3>Cookies</h3>
         <p>
-          We use only the cookies the game needs to keep you signed in and to stop bots. There are no advertising or
-          tracking cookies.
+          We use only the cookies the game needs: a session cookie that keeps you signed in, a short-lived cookie that
+          carries a guest&rsquo;s kingdom across sign-in, and Cloudflare Turnstile&rsquo;s bot check when a guest founds an
+          empire. There are no advertising or tracking cookies.
         </p>
         <h3>Your choices</h3>
         <p>
-          You can ask to see, correct or delete your data at any time by writing to <Contact />. Deleting your account
-          removes your sign-in and your empires; past age results may still show your empire&rsquo;s name. We keep payment
-          records for as long as tax law requires.
+          You can ask to see, correct or delete your data at any time by writing to <Contact /> from the email address
+          you sign in with. Deleting your account removes your sign-in and your empires; sealed past ages may still show
+          your empire&rsquo;s name in the Annals. We keep payment records for as long as tax law requires. You can also
+          remove the game&rsquo;s access at any time from your Google account settings.
         </p>
       </section>
 

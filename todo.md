@@ -235,7 +235,13 @@ Operations
 
 - [ ] USER: the Discord server and invite link. Claude adds "Discord / report
       a bug" to the top bar and the login page.
-- [ ] Terms and privacy pages (Google's consent screen needs them).
+- [x] Terms and privacy page brought up to date (2026-12-15): Google-only
+      sign-in, guests, AI rulers, log retention, cookies, contact
+      hello@warofempires.xyz.
+- [ ] USER: Cloudflare Email Routing — hello@warofempires.xyz → your Gmail.
+- [ ] At launch: Google Cloud → Branding: home page https://warofempires.xyz,
+      privacy policy https://warofempires.xyz/terms, authorized domain
+      warofempires.xyz; then Audience → Publish app.
 - [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
 - [ ] USER: healthchecks.io account and API key.
 - [ ] USER: a production `ADMIN_PASSWORD`. Unset, the admin console is off,
