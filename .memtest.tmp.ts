@@ -1,0 +1,16 @@
+import fs from "node:fs";
+import { Store } from "/Users/sauravdhar/Desktop/indie/woe/bots/db";
+import { restoreMemory, saveMemory } from "/Users/sauravdhar/Desktop/indie/woe/bots/memoryBackup";
+import { Client } from "pg";
+const f = process.argv[2];
+const c = new Client({ connectionString: process.env.DATABASE_URL }); await c.connect();
+const before = (await c.query("select data from bot_memory where id='main'")).rows[0]?.data;
+fs.rmSync(f, { force: true });
+const a = new Store(f); a.addLesson(null, "test lesson " + Date.now(), 1);
+const want = a.lessons(null).map((l) => l.text);
+console.log("saved bytes", await saveMemory(a, f)); a.close(); fs.rmSync(f); fs.rmSync(f + "-wal", { force: true }); fs.rmSync(f + "-shm", { force: true });
+await restoreMemory(f, console.log);
+const b = new Store(f); const got = b.lessons(null).map((l) => l.text); b.close();
+console.log("round trip:", JSON.stringify(got) === JSON.stringify(want) ? "OK" : "MISMATCH", got.length);
+if (before) await c.query("update bot_memory set data=$1 where id='main'", [before]); else await c.query("delete from bot_memory where id='main'");
+await c.end();

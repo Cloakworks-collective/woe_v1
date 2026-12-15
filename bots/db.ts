@@ -208,6 +208,11 @@ export class Store {
     this.db.close();
   }
 
+  /** Write a consistent copy of the whole database to `file` (memoryBackup.ts). */
+  snapshotTo(file: string): void {
+    this.db.exec(`vacuum into '${file.replace(/'/g, "''")}'`);
+  }
+
   private all(sql: string, ...args: unknown[]): Row[] {
     return this.db.prepare(sql).all(...(args as never[])) as Row[];
   }

@@ -21,6 +21,7 @@ import { startAdmin } from "./admin";
 import { makeBrains, type Brains } from "./brains";
 import { ConfigError, brainsOf, describeConfig, loadConfig, type Config } from "./config";
 import { Store } from "./db";
+import { BACKUP_EVERY_MS, backupEnabled, restoreMemory, saveMemory } from "./memoryBackup";
 import { foundMissing } from "./founder";
 import { GameDown, HttpGame, type GameClient } from "./game/client";
 import { ShadowGame } from "./game/shadow";
@@ -171,7 +172,17 @@ async function serve(): Promise<void> {
   log(`starting: ${JSON.stringify(describeConfig(cfg))}`);
 
   if (cfg.dbPath !== ":memory:") fs.mkdirSync(path.dirname(path.resolve(cfg.dbPath)), { recursive: true });
+  await restoreMemory(cfg.dbPath, log);
   const db = new Store(cfg.dbPath);
+  const backup = async (why: string) => {
+    try {
+      const bytes = await saveMemory(db, cfg.dbPath);
+      if (bytes && why !== "timer") log(`bot memory saved to Postgres (${bytes} bytes, ${why})`);
+    } catch (e) {
+      log(`bot memory backup failed: ${(e as Error).message}`);
+    }
+  };
+  const backupTimer = backupEnabled(cfg.dbPath) ? setInterval(() => void backup("timer"), BACKUP_EVERY_MS) : null;
   const real = new HttpGame(cfg.gameUrl, cfg.operatorKey);
   // Founding and retiring always go to the real game; only what a session
   // sends is held back in shadow mode.
@@ -242,6 +253,8 @@ async function serve(): Promise<void> {
 
   await drain(rt);
   if (admin) await new Promise<void>((resolve) => admin!.close(() => resolve()));
+  if (backupTimer) clearInterval(backupTimer);
+  await backup("shutdown");
   db.close();
   log("stopped");
 }

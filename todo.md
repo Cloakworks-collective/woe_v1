@@ -66,9 +66,8 @@ Claude
 - [ ] Commit the work in progress on `main`, then create the `dev` branch.
 - [ ] GitHub Actions: `pnpm test` + `pnpm typecheck` on every push. Protect
       `main`: required checks, no force-push.
-- [ ] Cloudflare: add the `warofempires.xyz` zone (Free). Porkbun: point its
-      nameservers to Cloudflare (after the OK). SSL Full (strict), Always
-      HTTPS.
+- [x] Cloudflare zone `warofempires.xyz` active; Porkbun nameservers moved;
+      SSL Full (strict), Always HTTPS, TLS 1.2+ (2026-12-14).
 - [ ] USER, once the zone is added: a Cloudflare token scoped to
       `warofempires.xyz` (DNS edit, zone settings, SSL) plus Turnstile edit;
       it replaces the account-wide token.
@@ -91,8 +90,9 @@ USER, needed before auth can be finished
       `world_logs_light` view's grants); replace the Supabase client in
       `lib/server/store.ts`, `lib/server/logs.ts` and the other server readers
       with a Postgres client on `DATABASE_URL`. Schema only, start empty.
-- Bot memory stays in SQLite on a small Railway volume for now (decided
-  2026-12-14); the move to Postgres is under Later.
+- [x] Bot memory in Postgres (2026-12-14): the bot server keeps its SQLite
+      file while running and saves it to `bot_memory` every minute and on
+      shutdown; restored at boot. No volume needed for `bots`.
 
 **1b · Auth (Better Auth replaces Supabase Auth)**
 - [x] Google and guests (`anonymous`), 2026-12-14. Email-code and Discord sign-in are
@@ -158,9 +158,11 @@ runs the tick; there is no cron)
 the world service, the web app and the bots, writing local secrets once.
 
 **1f · Railway config**
-- [ ] Three services from one repo (`web`, `world`, `bots`), each with its own
-      start command, in `railway.json`; migrations as the pre-deploy step;
-      a health check on each. Delete both Dockerfiles and both `fly.toml`.
+- [x] Three services from one repo (2026-12-14): `railway/web.json`,
+      `railway/world.json`, `railway/bots.json` (Railpack, no Dockerfile;
+      each service's config path set in Railway). Migrations run before each
+      web and world deploy; health checks `/api/health` and `/health`.
+      Dockerfiles and `fly.toml` removed.
 
 ## Phase 2 · Development environment on Railway
 
@@ -270,14 +272,6 @@ email-code sign-in waits for an email service.
       Cloudflare.
 - [ ] Better Auth `emailOTP` (6-digit codes) on the sign-in page; test
       guest-to-account on it.
-
-## Bot memory in Postgres
-
-- [ ] Bot memory from SQLite to Postgres (worth it with the LLM bots). Port `bots/db.ts` (`Store`, on
-      `node:sqlite`'s synchronous `DatabaseSync`) to Postgres, tables in a
-      `bots` schema. Every `Store` method becomes async, so its ~20 callers
-      in `bots/` need `await`. Keep an in-memory store for tests and
-      `pnpm bots:sim`. Drop `BOT_DB_PATH`; update `bots/README.md`.
 
 ## Discord sign-in
 

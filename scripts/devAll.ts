@@ -176,7 +176,11 @@ async function main(): Promise<void> {
   if (!worldUp) return stopAll();
 
   // ── 4. Web ──
-  const webEnv = { WORLD_SERVICE_URL: `http://localhost:${WORLD_PORT}`, WORLD_SERVICE_SECRET: secret };
+  const webEnv = {
+    WORLD_SERVICE_URL: `http://localhost:${WORLD_PORT}`,
+    WORLD_SERVICE_SECRET: secret,
+    BOT_SERVER_URL: `http://localhost:${process.env.BOT_ADMIN_PORT ?? 8790}`, // /admin/bots
+  };
   run("web", "pnpm", ["-s", "exec", "next", "dev", "--turbo", "-p", String(WEB_PORT)], webEnv);
   const webUp = await waitFor("the web app", httpOk(`http://localhost:${WEB_PORT}/login`), 180_000);
   check("web app", webUp, webUp ? `http://localhost:${WEB_PORT}` : "not answering");
@@ -189,6 +193,9 @@ async function main(): Promise<void> {
   run("bots", "pnpm", ["-s", "bots"], { WOE_GAME_URL: `http://localhost:${WEB_PORT}`, OPENROUTER_API_KEY: "" });
   const botsUp = await waitFor("the bot server", () => portOpen(Number(process.env.BOT_ADMIN_PORT ?? 8790)), 30_000);
   check("bot server", botsUp, botsUp ? "running (rule-based)" : "did not start — see [bots] lines");
+  const health = webUp ? await fetch(`http://localhost:${WEB_PORT}/api/health`).then((r) => r.json()).catch(() => null) : null;
+  check("web health", Boolean(health?.ok), health ? `database ${health.database}` : "no answer");
+  check("Turnstile", Boolean(process.env.TURNSTILE_SITE_KEY), process.env.TURNSTILE_SITE_KEY ? "bot check on guest founding" : "off (no keys)");
 
   // ── Summary ──
   const bad = results.filter(([, ok]) => !ok);
