@@ -238,10 +238,21 @@ Operations
 - [x] Terms and privacy page brought up to date (2026-12-15): Google-only
       sign-in, guests, AI rulers, log retention, cookies, contact
       hello@warofempires.xyz.
-- [ ] USER: Cloudflare Email Routing — hello@warofempires.xyz → your Gmail.
-- [ ] At launch: Google Cloud → Branding: home page https://warofempires.xyz,
-      privacy policy https://warofempires.xyz/terms, authorized domain
-      warofempires.xyz; then Audience → Publish app.
+- [ ] USER: make hello@warofempires.xyz forward to your Gmail (~2 minutes;
+      Claude's Cloudflare token cannot manage email):
+      1. Cloudflare → warofempires.xyz → Email → Email Routing → Get started
+         (or Enable).
+      2. Let it add its DNS records (MX and SPF) when asked.
+      3. Routing rules → Create address: custom address `hello`, action
+         "Send to an email", destination your Gmail.
+      4. Cloudflare emails your Gmail a verification link; click it.
+      Then send a test email to hello@warofempires.xyz to check it arrives.
+- [ ] USER, at launch (once https://warofempires.xyz is live):
+      1. Google Cloud → Google Auth Platform → Branding:
+         - Home page: https://warofempires.xyz
+         - Privacy policy: https://warofempires.xyz/terms
+         - Authorized domain: warofempires.xyz
+      2. Then Audience → Publish app (anyone with Google can sign in).
 - [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
 - [ ] USER: healthchecks.io account and API key.
 - [ ] USER: a production `ADMIN_PASSWORD`. Unset, the admin console is off,
