@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev --turbo",
     "dev:all": "tsx --env-file-if-exists=.env.local scripts/devAll.ts",
+    "dev:stop": "tsx scripts/devEnv.ts stop",
+    "dev:start": "tsx scripts/devEnv.ts start",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
