@@ -31,7 +31,7 @@ import type { Brain, MenuItem } from "./brain";
 import { vetLetters } from "./letters";
 import { jsonObject, type Llm, type Rung } from "./llm";
 import { playbookIntent } from "./playbookAgent";
-import { COMMANDS_WITHHELD, Handles, applyJudged, guidePrompt, readCommon } from "./prompt";
+import { COMMANDS_WITHHELD, Handles, applyJudged, applyRelations, guidePrompt, readCommon } from "./prompt";
 
 /** Commands and playbooks one answer may ask for. */
 export const ACTIONS_CAP = 25;
@@ -143,6 +143,7 @@ export class GuideAgent implements Brain {
       intents.push(intent);
     }
     applyJudged(ctx, o.judged, prompt.due);
+    applyRelations(ctx, o.relations, handles);
     return { o, intents, rung: answer.brain, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut };
   }
 

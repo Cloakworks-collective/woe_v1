@@ -11,8 +11,8 @@
     "woe": "node cli/woe.mjs",
     "typecheck": "tsc --noEmit",
     "world-service": "tsx worldService/main.ts",
-    "bots": "tsx bots/main.ts",
-    "bots:sim": "tsx bots/sim.ts"
+    "bots": "tsx --env-file-if-exists=.env.local --env-file-if-exists=bots/.env bots/main.ts",
+    "bots:sim": "tsx --env-file-if-exists=.env.local --env-file-if-exists=bots/.env bots/sim.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

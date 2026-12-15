@@ -4,13 +4,20 @@ out/
 build/
 .DS_Store
 *.pem
-.env*.local
 .vercel
 *.tsbuildinfo
 data/
-.env*
 __pycache__/
 
 # Harness reports are regenerable and stamped with a run time; only the
 # baseline is worth committing.
 simulations/reports/*.md
+
+# Secrets: every .env file, in any folder (bots/.env included). Only the
+# blank template is committed.
+.env
+.env.*
+**/.env
+**/.env.*
+bots/.env
+!.env.example

@@ -1,6 +1,6 @@
 // POST /api/stripe/webhook — the production path (spec/premium.md). Verifies
 // the Stripe signature (STRIPE_WEBHOOK_SECRET), records a paid Checkout
-// Session as a purchase, and withdraws one that is refunded. The return from
+// Session as a purchase, and withdraws one that is refunded or disputed. The return from
 // Checkout records it too; recording is idempotent per session, so both may run.
 
 import { NextResponse, type NextRequest } from "next/server";
@@ -32,6 +32,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
       // A partial refund leaves the Charter where it is; a full one takes it back.
       if (pi && charge.refunded) await landRefund(pi);
+      break;
+    }
+    case "charge.dispute.created": {
+      // A chargeback takes the Charter back at once, as a refund does. If the
+      // dispute is later won, the admin can grant it again from /admin/premium.
+      const dispute = event.data.object;
+      const pi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
+      if (pi) await landRefund(pi);
       break;
     }
   }

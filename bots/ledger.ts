@@ -6,10 +6,17 @@
 //
 //   counts          a raid, siege or bombardment · a spy the bot caught ·
 //                   attacks under a declared clan war
+//                   a rude letter: judged by an LLM, or, with none, a letter
+//                   with words in it no model need judge; once per letter
 //   does not count  a revenge (the bot struck first, so it provoked it)
+//
+// The NOTE on a row is the LLM's own reading of that ruler: their stance, what
+// they promised and whether their deeds matched. It is written only by a model
+// (brains/prompt.ts, applyRelations) and shown back to it as its own notes.
 //   forgiven        after the character's quiet days with no attack: back to
 //                   zero, and any retaliation stops
 
+import { newestLetters, rudeWords } from "./brains/letters";
 import type { LedgerRow } from "./db";
 import type { Ctx } from "./types";
 import { DAY, tick } from "./view";
@@ -92,6 +99,14 @@ export function readReports(ctx: Ctx): string[] {
   }
 
   ctx.db.set(ctx.bot.botId, "seenReports", [...seen].slice(-300));
+
+  // Rude letters any bot can see without a model. An LLM judges the rest.
+  for (const l of newestLetters(b)) {
+    if (!l.isAgent && rudeWords(l.body)) {
+      const line = countRudeness(ctx, l.fromId, l.fromName, l.id, l.tick, get);
+      if (line) out.push(line);
+    }
+  }
   for (const r of touched.values()) {
     r.updatedTick = now;
     ctx.db.saveLedger(r);
@@ -106,6 +121,43 @@ export function readReports(ctx: Ctx): string[] {
     }
   }
   return out;
+}
+
+/** Grudge added for one rude letter. A placeholder the owner will tune. */
+export const RUDE_GRUDGE = 1;
+/** Letters already counted as rude, remembered per bot. */
+const RUDE_KEPT = 300;
+
+/**
+ * Count one rude letter against its writer, once. Returns a line for the
+ * session summary when it counted, or null. `get` lets readReports share its
+ * unsaved rows; anywhere else the row is read and saved here.
+ */
+export function countRudeness(
+  ctx: Ctx,
+  playerId: string,
+  name: string,
+  letterId: string,
+  letterTick: number,
+  get?: (id: string, name: string) => LedgerRow,
+): string | null {
+  const counted = ctx.db.get<string[]>(ctx.bot.botId, "rudeLetters", []);
+  if (counted.includes(letterId)) return null;
+  ctx.db.set(ctx.bot.botId, "rudeLetters", [...counted, letterId].slice(-RUDE_KEPT));
+  const r = get ? get(playerId, name) : row(ctx, playerId, name);
+  r.grudge += RUDE_GRUDGE;
+  r.lastAttackTick = Math.max(r.lastAttackTick, letterTick);
+  if (!get) {
+    r.updatedTick = tick(ctx.b);
+    ctx.db.saveLedger(r);
+  }
+  return `${r.name} wrote rudely: grudge now ${r.grudge}`;
+}
+
+/** Keep the model's note on a ruler. */
+export function noteOn(ctx: Ctx, playerId: string, name: string, note: string): void {
+  const r = row(ctx, playerId, name);
+  ctx.db.saveLedger({ ...r, note, updatedTick: tick(ctx.b) });
 }
 
 /** Rulers the bot holds a grudge against, worst first. */

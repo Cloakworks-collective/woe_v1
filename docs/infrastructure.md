@@ -5,7 +5,8 @@ Secrets live in `.env.local` (git-ignored); every key in use is listed, empty, i
 `.env.example`. Add a key to both files when its service is set up.
 
 > **Status (decided 2026-12-13, not yet built):** Vercel and Supabase are being
-> replaced. The code still runs on them today; see `todo.md` →
+> replaced. On 2026-12-14 the app server moved from Fly.io to Railway, so the
+> app and the database share one platform, one bill and a private network. The code still runs on them today; see `todo.md` →
 > "Move off Vercel and Supabase".
 
 ## Target load
@@ -27,13 +28,17 @@ its own timer. There is no cron.
 player ──► Cloudflare (DNS, SSL, proxy, Turnstile)
               │
               ▼
-        Fly.io machine (one, region sjc)
-        ├─ Next.js app (pages, API, Better Auth)
-        ├─ world service (single writer, world in RAM)
-        └─ bot server (100 AI rulers, 20 on an LLM)
-              │
-              ▼
-        Railway Postgres (world snapshot, logs, accounts, auth tables)
+        Railway project (Hobby, US West)
+        ├─ app service: one container
+        │   ├─ Next.js app (pages, API, Better Auth)
+        │   ├─ world service (single writer, world in RAM)
+        │   └─ bot server (100 AI rulers, 20 on an LLM)
+        │        └─ volume: snapshot.json, commands.jsonl
+        │   (the bots keep their memory in Postgres, schema `bots`)
+        │
+        │   private network (postgres.railway.internal)
+        ▼
+        Postgres service (world snapshot, logs, accounts, auth tables)
 ```
 
 Outside services: OpenRouter (bot LLM), Brevo (sign-in code email),
@@ -47,51 +52,68 @@ List prices as of 2026-12. Check each pricing page before signing up.
 |---|---|---|---|---|
 | Porkbun | domain registrar | — | ($10/year) | $10 |
 | Cloudflare | DNS, SSL, proxy, DDoS protection, Turnstile | Free | $0 | $0 |
-| Fly.io | one machine: Next.js, world service, bots | shared-cpu-2x, 2 GB (4 GB if tight), 10 GB volume | ~$15–18 (~$25–28 at 4 GB) | ~$35–42 |
-| Railway | managed Postgres | Hobby ($5, includes $5 of usage) | ~$8 | ~$18 |
+| Railway | app service (Next.js, world service, bots) + Postgres | Hobby ($5, includes $5 of usage), billed on RAM/CPU actually used | ~$20–30 | ~$47–70 |
 | Better Auth | sign-in (Google, Discord, email code, guests) | open-source library in the app | $0 | $0 |
 | OpenRouter | bot LLM calls, 20 LLM bots | credit limit on the key | ≤ $20 | ≤ $47 |
 | Brevo | sign-in code email | Free (300/day) | $0 | $0 |
 | healthchecks.io | alerts when the tick stops | Free (20 checks) | $0 | $0 |
 | Discord | beta community and bug reports | Free server | $0 | $0 |
-| **Total** | | | **~$43–46** | **~$110–120** |
+| **Total** | | | **~$40–50** | **~$105–130** |
 
-The worst case, with a 4 GB machine and the full LLM cap, is about $55/month,
-or $140 for the age.
+Railway usage rates (roughly $10 per GB of RAM a month, $20 per vCPU a month,
+plus volume storage) are from memory: confirm them on railway.com/pricing.
+The worst case, with the app using 4 GB and the full LLM cap, is about
+$60/month, or $140 for the age.
+
+Alternatives looked at on 2026-12-14:
+
+- **Fly.io for the app** (the plan of 2026-12-13): one shared-cpu-2x machine,
+  ~$15–18/month at 2 GB. About the same cost, but two platforms, and the app
+  would reach Postgres over the public internet.
+- **Fly Managed Postgres**: Basic (shared-2x, 1 GB) is $38/month plus $0.28/GB
+  storage, about $31/month more than Railway. It includes high availability,
+  backups and pooling. A $4 development plan exists (2026-11-23); its limits
+  were not checked.
 
 ## Connecting, service by service
 
 Each entry has an **Auto** line, which an agent can run, and a **Manual** line,
 for a person: accounts, payment, and OAuth consent screens can't be automated.
 
-### Fly.io — the app server
+### Railway — the app server and Postgres
 
-- One machine, region `sjc`, running three processes (Next.js, world service,
-  bots) under a process manager. Config: `worldService/fly.toml` and
-  `bots/fly.toml`, to be merged into one.
-- No load balancer: there is one machine. Fly's proxy terminates HTTPS and
-  restarts the machine if it dies. The world service recovers from
-  `snapshot.json` and `commands.jsonl` on the volume.
-- **Auto:** `fly launch --no-deploy`, `fly volumes create`, `fly secrets set`,
-  `fly deploy`, `fly logs`, `fly scale memory`, `fly ssh console`.
-- **Manual:** create the account, add a card, run `fly auth login` once.
-- Secrets to set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, the Google and Discord
-  OAuth client ids and secrets, `ADMIN_PASSWORD`, `WORLD_SERVICE_SECRET`,
-  `BREVO_API_KEY`, `TURNSTILE_SECRET_KEY`, `HEARTBEAT_PING_URL`, and for the
-  bots `OPENROUTER_API_KEY`, `BOT_PRIMARY_MODEL`, `BOT_CHEAP_MODEL`,
-  `WOE_OPERATOR_KEY` and `BOT_ADMIN_SECRET`.
-
-### Railway — Postgres
-
-- A Hobby plan with the one-click Postgres template, at most 5 GB of volume.
-  Migrations live in `supabase/migrations/`; they move to a neutral folder
+- One Railway project, Hobby plan, US West region, with two services:
+  - **app**: one container built from a Dockerfile (with a `.dockerignore`,
+    so `.env.local` never goes into the image), running Next.js, the world
+    service and the bots under a process manager. A volume is mounted for
+    `snapshot.json` and `commands.jsonl`; after a crash the restart policy
+    brings it back and the world service recovers from them. Config in
+    `railway.json` (replaces `worldService/fly.toml` and `bots/fly.toml`).
+  - **Postgres**: the one-click template, at most 5 GB of volume on Hobby.
+- The bot server keeps its memory (characters, sessions, digests, lessons,
+  ledger, appointments, spend) in the same Postgres, in its own `bots`
+  schema, instead of a SQLite file (decided 2026-12-14). It is backed up with
+  the rest, and the volume holds only the world service's files.
+- The app reaches Postgres over the private network
+  (`DATABASE_URL` referencing `${{Postgres.DATABASE_URL}}`).
+- A service with a volume has a few seconds of downtime on each deploy.
+  That is accepted: there is one writer anyway.
+- Migrations live in `supabase/migrations/`; they move to a neutral folder
   with the Supabase-only parts (`auth.users`, `auth.uid()` RLS) removed.
-- Check whether Hobby includes backups. If not, run a nightly `pg_dump` from
-  the Fly machine.
-- **Auto:** the `railway` CLI (`railway link`, `railway variables`), and
+- Check whether Hobby includes Postgres backups. If not, run a nightly
+  `pg_dump` from the app service to the volume or to outside storage.
+- The custom domain is added on the app service; Cloudflare proxies to it.
+- **Auto:** the `railway` CLI: `railway link`, `railway up`,
+  `railway variables --set`, `railway logs`, `railway ssh`, and
   `psql "$DATABASE_URL"` for migrations.
-- **Manual:** create the account, choose Hobby, add the Postgres template.
-- Secret: `DATABASE_URL`.
+- **Manual:** create the account, choose Hobby, create the project and add
+  the Postgres template.
+- Variables to set on the app service: `DATABASE_URL`, `BETTER_AUTH_SECRET`,
+  `BETTER_AUTH_URL`, the Google and Discord OAuth client ids and secrets,
+  `ADMIN_PASSWORD`, `WORLD_SERVICE_SECRET`, `BREVO_API_KEY`,
+  `TURNSTILE_SECRET_KEY`, `HEARTBEAT_PING_URL`, and for the bots
+  `OPENROUTER_API_KEY`, `BOT_PRIMARY_MODEL`, `BOT_CHEAP_MODEL`,
+  `WOE_OPERATOR_KEY` and `BOT_ADMIN_SECRET`.
 
 ### Better Auth — sign-in
 
@@ -116,7 +138,7 @@ for a person: accounts, payment, and OAuth consent screens can't be automated.
 ### Cloudflare — DNS, SSL, Turnstile
 
 - On the Free plan: DNS, the proxy and CDN, universal SSL, a free origin
-  certificate for the Fly machine, DDoS protection, Turnstile, and email
+  certificate for the Railway app, DDoS protection, Turnstile, and email
   forwarding. None of this needs the domain to be bought at Cloudflare.
 - Turnstile is a mostly invisible bot check on guest founding. The widget uses
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the server checks the token with

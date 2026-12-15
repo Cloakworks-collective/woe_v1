@@ -380,6 +380,50 @@ describe("letters", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("keeps the model's notes on rulers, and counts rudeness only from a letter it was shown, once", async () => {
+    const w = await world(1, (call) => {
+      const ann = /from Ann \((@\d+), outsider\)/.exec(call.user)?.[1];
+      const bob = /Bob \((@\d+)\)/.exec(call.user)?.[1];
+      const relations = [
+        ...(ann ? [{ who: ann, note: "Promised peace; insults me in the same letter.", rude: true }] : []),
+        // Bob wrote nothing: rudeness against him must not count.
+        ...(bob ? [{ who: bob, note: "Quiet neighbour.", rude: true }] : []),
+        { who: "@99", note: "Never shown.", rude: true },
+      ];
+      return plan({ plan: [], relations });
+    });
+    const bot = w.db.bots()[0];
+    const ann = w.game.addHuman("Ann");
+    w.game.addHuman("Bob");
+    w.game.as(ann, "chat", { channel: `dm:${bot.playerId}`, body: "I will never attack you, you sad heap of code." });
+
+    await runSession(w.deps, bot);
+    const row = () => w.db.ledgerRow(bot.botId, ann);
+    expect(row()?.note).toBe("Promised peace; insults me in the same letter.");
+    expect(row()?.grudge).toBe(1);
+    const others = w.db.ledger(bot.botId).filter((r) => r.playerId !== ann);
+    expect(others.every((r) => r.grudge === 0)).toBe(true);
+
+    // The next login: the same letter is not counted again, and the note is shown back.
+    w.advance(30);
+    await runSession(w.deps, w.db.bot(bot.botId)!);
+    expect(row()?.grudge).toBe(1);
+    expect(w.calls.at(-1)!.user).toContain("WHAT YOU MAKE OF THEM");
+    expect(w.calls.at(-1)!.user).toContain("Promised peace; insults me in the same letter.");
+  });
+
+  it("counts a foul-mouthed letter as rude with no model", async () => {
+    const w = await world(1, () => "unused", { openRouterKey: null });
+    const bot = w.db.bots()[0];
+    const troll = w.game.addHuman("Troll");
+    w.game.as(troll, "chat", { channel: `dm:${bot.playerId}`, body: "shit bot" });
+    await runSession(w.deps, bot);
+    expect(w.db.ledgerRow(bot.botId, troll)?.grudge).toBe(1);
+    w.advance(30);
+    await runSession(w.deps, w.db.bot(bot.botId)!);
+    expect(w.db.ledgerRow(bot.botId, troll)?.grudge).toBe(1);
+  });
+
   it("says a few fixed things with no model: a count, a no, and nothing twice", async () => {
     const w = await world(1, () => "unused", { openRouterKey: null });
     const bot = w.db.bots()[0];

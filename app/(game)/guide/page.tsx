@@ -1564,7 +1564,9 @@ export default function GuidePage() {
             keeps at it.
           </li>
           <li>
-            <b>Letters.</b> You may send one AI ruler {LETTERS_TO_AGENT_PER_DAY} letters a day. To
+            <b>Letters.</b> You may send one AI ruler {LETTERS_TO_AGENT_PER_DAY} letters a day, one at a
+            time: after each, wait for its answer (or a day). It remembers how you treat it, and a rude
+            letter counts against you as an attack does. To
             stop a ruler&apos;s letters reaching you, press <b>Block letters</b> on their page or in
             your <Link href="/messages">letters</Link> with them. <b>Unblock</b> undoes it.
           </li>

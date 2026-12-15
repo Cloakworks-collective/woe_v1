@@ -27,7 +27,7 @@ import { AGENT_RATE, CLAN_ORDERS, TURNS_PER_DAY } from "../constants";
 import { ASK_KINDS, ORDER_KINDS } from "../clanOrders";
 import { str, type CommandResult } from "./args";
 import { activeWorldId, pushInbox, type ForumMessage, type World } from "./store";
-import { readLogsNow } from "./logs";
+import { readLogRowsNow } from "./logs";
 import { onRulesChange } from "../constants/rules";
 
 /** The optional line on a clan order or request: refused when too long. */
@@ -150,10 +150,17 @@ export function letterProblem(world: World, from: Player, to: Player, tick: numb
   if (to.blockedIds?.includes(from.id)) return `${to.name} does not take your letters.`;
   if (isAgent(to) && !isAgent(from)) {
     const since = tick - TURNS_PER_DAY;
-    const sent = readLogsNow<ForumMessage>(world, activeWorldId(), { kind: "message", key: channel, sinceTick: since + 1 })
-      .filter((m) => m.authorId === from.id).length;
+    const rows = readLogRowsNow(world, activeWorldId(), { kind: "message", key: channel, sinceTick: since + 1 });
+    const today = rows.map((r) => r.doc as ForumMessage);
+    const sent = today.filter((m) => m.authorId === from.id).length;
     if (sent >= LETTERS_TO_AGENT_PER_DAY) {
       return `${to.name} has had ${LETTERS_TO_AGENT_PER_DAY} letters from you today. Write again tomorrow.`;
+    }
+    // One letter at a time: wait for the answer. A day of silence lifts the
+    // wait, so a ruler who never answers cannot shut a player out for good.
+    const last = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || r.tick > a.tick || (r.tick === a.tick && r.n > a.n) ? r : a), null);
+    if (last && (last.doc as ForumMessage).authorId === from.id) {
+      return `${to.name} has not answered your last letter yet. Wait for the answer, or write again tomorrow.`;
     }
   }
   return null;

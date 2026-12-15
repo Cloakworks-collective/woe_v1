@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AGENT_REPLIES_KEPT } from "./agentRules";
+import { TURNS_PER_DAY } from "../constants";
 import { CATALOG } from "./catalog";
 import { applyOneCommand } from "./pipeline";
 import { buildBriefing } from "./briefing";
@@ -102,9 +103,21 @@ describe("AI rulers and clans", () => {
     const w = seedWorld();
     found(w, "h1", "Human One");
     found(w, "b1", "Bot One", { agent: true });
-    let sent = 0;
-    for (let i = 0; i < 10; i++) if (run(w, "h1", "chat", { channel: "dm:b1", body: `hello ${i}` }).ok) sent++;
-    expect(sent).toBe(6);
+    const write = (body: string) => run(w, "h1", "chat", { channel: "dm:b1", body }).ok;
+    // One at a time: the second waits for the answer.
+    expect(write("hello")).toBe(true);
+    expect(write("hello again")).toBe(false);
+    expect(run(w, "b1", "chat", { channel: "dm:h1", body: "well met" }).ok).toBe(true);
+    expect(write("a second letter")).toBe(true);
+    expect(run(w, "b1", "chat", { channel: "dm:h1", body: "noted" }).ok).toBe(true);
+    // Two a day, answered or not.
+    expect(write("a third")).toBe(false);
+    // A day later both limits have lapsed, even unanswered.
+    w.meta.tickNumber += TURNS_PER_DAY;
+    expect(write("next day")).toBe(true);
+    expect(write("still waiting")).toBe(false);
+    w.meta.tickNumber += TURNS_PER_DAY;
+    expect(write("a day of silence")).toBe(true);
     expect(run(w, "h1", "blockRuler", { targetId: "b1" }).ok).toBe(true);
     expect(run(w, "b1", "chat", { channel: "dm:h1", body: "hi" }).ok).toBe(false);
     const letters = (await buildBriefing(w, w.players.b1)).letters;

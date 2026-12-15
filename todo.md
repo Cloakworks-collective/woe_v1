@@ -14,137 +14,282 @@ we do not have — made ten hypothetical tasks look like a queue.
 
 ---
 
-## Blocking launch — infrastructure
+# Launch plan — in order
 
-Decided 2026-12-13; services, costs and how to connect each are in
-[`docs/infrastructure.md`](docs/infrastructure.md). About $43–46 a month.
-The code still runs on Vercel and Supabase; these steps move it.
+Auth first, then everything tested on **Development** (money through the
+Stripe sandbox), then **production** opens a fresh **beta age**. All 100 bots
+run on rules; LLM bots come later (bottom of this file).
 
-**USER: accounts and keys** (an agent does the rest)
+- **Code:** branch `dev` deploys to Railway **Development**
+  (`dev.warofempires.xyz`); `main` deploys to **production**
+  (`warofempires.xyz`). Work on `dev`; promote with
+  `git merge --ff-only dev` into `main`; never commit to `main` directly.
+- **Hosting:** Railway project `woe` (Hobby). Each environment has `web`,
+  `world` (+ volume), `bots` and its own Postgres, built from the repo with no
+  Dockerfile. About $18–25/month. Details: [`docs/infrastructure.md`](docs/infrastructure.md).
+- **Data:** nothing in Supabase is kept. The schema is ported and both
+  databases start empty, so production's first age is the beta (there is no
+  First Dawn to delete).
 
-- [ ] Porkbun: buy the domain, turn on API access, point nameservers to Cloudflare.
-- [ ] Cloudflare (Free): create the account and add the site.
-- [ ] Fly.io: create the account, add a card, `fly auth login`.
-- [ ] Railway (Hobby): create the account and add the Postgres template.
-      Check whether Hobby includes backups.
-- [ ] Brevo: create the account and the API key.
-- [ ] healthchecks.io: create the account and the API key.
-- [ ] Google and Discord sign-in apps. Redirect URL:
-      `https://<domain>/api/auth/callback/{google,discord}`.
+## Guardrails — the agent touches only this project
+
+The Cloudflare, Porkbun and other accounts are shared with other projects.
+
+- **Porkbun:** only `warofempires.xyz`. Never read or change records,
+  nameservers or settings of any other domain (e.g. `kinstory.xyz`).
+- **Cloudflare:** only the `warofempires.xyz` zone. Look the zone id up by
+  name and fail if it does not match; never list-and-loop over zones, never
+  touch account-wide settings, other zones, Workers or Pages. Turnstile:
+  create/edit only the widget named for this project.
+- **Railway:** only the `woe` project (linked in this repo). Never create,
+  change or delete other projects or services.
+- **Google / Discord / Resend / Brevo / healthchecks.io:** only the apps,
+  keys, sender domain and checks made for War of Empires.
+- **Prefer scoped keys:** a Cloudflare token limited to the one zone, a
+  Porkbun key with API access on only that domain.
+- **Ask first** before anything destructive or hard to undo: nameserver
+  changes, deleting DNS records, deleting services or volumes, dropping
+  tables, rotating secrets.
+- Secrets live only in `.env.local` and Railway variables, never in git.
+
+## Phase 0 · Set up (now)
+
+USER
+- [x] Railway Hobby; project `woe` with `production` and `Development`;
+      production token in `.env.local`.
+- [ ] Paste the Development token (`dev_token`) into `RAILWAY_TOKEN_DEV`.
+- [ ] Railway usage limits (Usage page): email alert $30, hard limit $40.
+- [ ] OK to move the `warofempires.xyz` nameservers to Cloudflare.
+- [ ] Revoke the old Polar access token in the Polar dashboard.
+
+Claude
+- [ ] Commit the work in progress on `main`, then create the `dev` branch.
+- [ ] GitHub Actions: `pnpm test` + `pnpm typecheck` on every push. Protect
+      `main`: required checks, no force-push.
+- [ ] Cloudflare: add the `warofempires.xyz` zone (Free). Porkbun: point its
+      nameservers to Cloudflare (after the OK). SSL Full (strict), Always
+      HTTPS.
+- [ ] USER, once the zone is added: a Cloudflare token scoped to
+      `warofempires.xyz` (DNS edit, zone settings, SSL) plus Turnstile edit;
+      it replaces the account-wide token.
+- [ ] Update `docs/infrastructure.md` to this plan (no Dockerfile, two
+      environments, rule bots only, ~$18–25/month).
+
+## Phase 1 · Build on `dev` (locally, against a local Postgres)
+
+USER, needed before auth can be finished
+- [ ] Google OAuth app. Redirect URLs for `http://localhost:3000`,
+      `https://dev.warofempires.xyz` and `https://warofempires.xyz`, each
+      `/api/auth/callback/google`. Testing mode; testers as test users.
       - **Google** — console.cloud.google.com → APIs & Services → OAuth
         consent screen (External; app name, support email) → Credentials →
-        OAuth client ID → Web application → add the redirect URL.
-      - **Discord** — discord.com/developers/applications → New Application →
-        OAuth2 → add the redirect URL → copy the client ID, reset the secret.
-- [ ] Choose `ADMIN_PASSWORD` for production. Unset, the admin console is
-      disabled, and it is how an age is opened and closed.
+        OAuth client ID → Web application → add the redirect URLs.
 
-**Build**
+**1a · Database**
+- [ ] Postgres off Supabase. Port the migrations to plain Postgres in a
+      neutral folder (drop `auth.users`, `auth.uid()` row policies and the
+      `world_logs_light` view's grants); replace the Supabase client in
+      `lib/server/store.ts`, `lib/server/logs.ts` and the other server readers
+      with a Postgres client on `DATABASE_URL`. Schema only, start empty.
+- [ ] Bot memory from SQLite to Postgres. Port `bots/db.ts` (`Store`, on
+      `node:sqlite`'s synchronous `DatabaseSync`) to Postgres, tables in a
+      `bots` schema. Every `Store` method becomes async, so its ~20 callers
+      in `bots/` need `await`. Keep an in-memory store for tests and
+      `pnpm bots:sim`. Drop `BOT_DB_PATH`; update `bots/README.md`.
 
-- [ ] **Postgres off Supabase.** Port the migrations to plain Postgres (drop
-      `auth.users`, `auth.uid()` row policies and the `world_logs_light` view's
-      grants); replace the Supabase client in `lib/server/store.ts`,
-      `lib/server/logs.ts` and the other server readers with a Postgres client
-      on `DATABASE_URL`.
-- [ ] **Better Auth in place of Supabase Auth.** Google, Discord, email codes
-      (`emailOTP`, sent through Brevo) and guests (`anonymous`). Rewrite
-      `components/auth/SignInButtons.tsx`, `app/auth/callback/page.tsx`,
+**1b · Auth (Better Auth replaces Supabase Auth)**
+- [ ] Google and guests (`anonymous`). Email-code and Discord sign-in are
+      later (see "Later"); the beta needs no email service.
+      Rewrite `components/auth/SignInButtons.tsx`, `app/auth/callback/page.tsx`,
       `components/auth/FoundingForm.tsx`, `middleware.ts` and
       `lib/server/identity.ts`. A guest's empire moves to the real account in
-      `onLinkAccount`. Prove it fires on social and email-code sign-in.
+      `onLinkAccount`; prove it fires on Google sign-in.
       Update `spec/auth.md`.
-- [ ] **The world service goes live with the launch** (it holds the world in
-      memory and runs the tick; there is no cron). Before it takes players:
-  - [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
-        re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
-        report ids (`randomUUID()`), but the first roll's report is already in
-        `world_logs` — two contradicting reports, one matching no world. Log a
-        per-command seed in each `commands.jsonl` line, draw rolls AND report
-        ids from it, so a replay files the identical rows (the upsert keeps the
-        first copy). Optionally store `seq` on log rows for audits.
-  - [ ] **Convert admin writes.** Admin write ops still go through `saveWorld`,
-        which throws under service mode — route each through a command
-        (`worldService/README.md`, Caveats).
-  - [ ] **Move the tick route's jobs into the service:** the spectator
-        snapshot, the expired-guest sweep and the healthchecks.io check-in.
-        Then delete `/api/tick`, `vercel.json` and `CRON_SECRET`.
-- [ ] **One Fly.io machine** (`sjc`) running Next.js, the world service and the
-      bots under a process manager. One Dockerfile (with a `.dockerignore`, so
-      `.env.local` never goes into the image), one `fly.toml`. Start at
-      shared-cpu-2x, 2 GB, 10 GB volume; `fly scale memory 4096` if tight.
-      Railway Postgres in a US-West region, near `sjc`.
-- [ ] **Cloudflare in front:** DNS, proxied records, SSL mode Full (strict)
-      with a Cloudflare origin certificate on the Fly machine.
-- [ ] **healthchecks.io check:** 10m period, 25m grace; set
-      `HEARTBEAT_PING_URL`.
-- [ ] Deploy, then open the beta (below).
+- [ ] Bot check on guest founding (Cloudflare Turnstile, `spec/auth.md` §4):
+      `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`.
+- [ ] The keep-one choice when a guest signs in to an account that already
+      rules this age (today the existing empire stays).
+- [ ] Mark guest empires in the admin console.
 
-Stripe is **not** needed for the beta (it is free). It returns when the first
-paid age is planned.
+**1c · Charter (Stripe sandbox)**
+- [x] Charter purchases recorded against the account (one age $14.99,
+      lifetime $69) at `/account/premium`; admin grants and ledger at
+      `/admin/premium` (`spec/premium.md`, 2026-12-06).
+- [x] Stripe test keys in `.env.local` (sandbox "WoE sandbox", US/USD); a real
+      test Checkout Session created and expired (2026-12-14).
+- [x] The 4242 test terminal runs only outside production; a production
+      server with no Stripe key sells nothing (`paymentMode()` → "off").
+- [x] Chargebacks: `charge.dispute.created` withdraws the Charter like a
+      refund; the admin can re-grant if the dispute is won.
+- [x] Stripe Tax wired behind `STRIPE_TAX=1` (`automatic_tax` on checkout).
+- [ ] Test for `paymentMode()` "off" in production.
+- [ ] **Charter for everyone in an age** (admin switch, per age). On:
+      every empire in that age holds the Charter, including accounts that
+      join later (at founding). Off: back to purchases and grants; paid and
+      granted Charters stay. Stored on the age, checked in `holdsCharter` /
+      `syncCharter`, every empire re-synced when flipped, shown in the age's
+      admin view and the ledger.
+- [ ] An age picker on the per-person grant (`adminGrantCharter`,
+      `adminToggleEmpireCharter` only reach the age open now).
 
-## The beta age
+**1d · World service ready for live play** (it holds the world in memory and
+runs the tick; there is no cron)
+- [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
+      re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
+      report ids (`randomUUID()`), but the first roll's report is already in
+      `world_logs`. Log a per-command seed in each `commands.jsonl` line and
+      draw rolls AND report ids from it, so a replay files identical rows.
+- [ ] **Convert admin writes.** Admin write ops still go through `saveWorld`,
+      which throws under service mode; route each through a command
+      (`worldService/README.md`, Caveats).
+- [ ] **Move the tick route's jobs into the service:** the spectator
+      snapshot, the expired-guest sweep and the healthchecks.io check-in.
+      Then delete `/api/tick`, `vercel.json` and `CRON_SECRET`.
 
-The first public age is a beta. **Decided 2026-12-03:**
+**1e · Bots (rules only)**
+- [ ] A kill switch for all bots at once (today: revoke the operator on
+      `/admin`).
+- [ ] The briefing does not say which engines an attacker brought, so
+      garrison orders (27) are inferred from the battle's mode and wall
+      damage only.
+- [ ] Expired clan orders and requests are pruned only when a new one is made.
+- [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
+- [ ] `rest` pays from loose food only, unlike every other purchase.
 
-- **It is free.** No payment is taken, so Stripe is off the launch path.
-- **It does not go in the Annals.** When it ends the world is wiped, not
-  sealed; the first sealed age is the one after it.
+**1f · Railway config**
+- [ ] Three services from one repo (`web`, `world`, `bots`), each with its own
+      start command, in `railway.json`; migrations as the pre-deploy step;
+      a health check on each. Delete both Dockerfiles and both `fly.toml`.
 
-Open, for the user:
+## Phase 2 · Development environment on Railway
 
-- [x] The Charter in the beta: sales closed, the admin grants it to testers (2026-12-06).
-- [x] How the beta ends: a real win (decided 2026-12-06). The admin can still end or delete it from `/admin/ages`.
-- [x] How many AI rulers: 100, two bot clans of 16 (32 sworn), 68 free agents (decided 2026-12-06; the `BOT_PLAN` default).
-- [x] Where testers report bugs — **a Discord server (decided 2026-12-05).**
-      The in-house forum and world chat were deleted; the game keeps
-      only letters (DMs) and clan chat.
-- [ ] **USER: create the Discord server** and hand over the invite link; then
-      add a "Discord / report a bug" link to the top bar and the login page.
+- [ ] Services `web`, `world` (+ volume for `snapshot.json` and
+      `commands.jsonl`), `bots`, Postgres; reached over the private network.
+- [ ] Variables: Stripe sandbox keys, auth secrets and Google OAuth ids,
+      Turnstile keys, `WORLD_SERVICE_SECRET`, a dev `ADMIN_PASSWORD`.
+- [ ] Deploy from the `dev` branch on every push, with "Wait for CI".
+- [ ] DNS: `dev.warofempires.xyz` (proxied) → Development `web`; custom domain
+      on Railway.
+- [ ] Turnstile widget for both hostnames.
+- [ ] Stripe sandbox webhook → `https://dev.warofempires.xyz/api/stripe/webhook`
+      (`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+      `charge.refunded`, `charge.dispute.created`); secret into Development's
+      `STRIPE_WEBHOOK_SECRET`.
+- [ ] Open a test age; mint an operator key; bot plan 100 bots (2 bot clans of
+      16), rules only.
+- [ ] Stop Development when nobody is testing.
 
-To build (after auth and the bots):
+## Phase 3 · Test everything on Development (not LLM bots)
 
-- [x] **A real opening seed** (2026-12-05). A new world is empty at tick 0:
-      no hand-made empires, clan or Bazaar asks; the dev seed, its `isBot`
-      flag and the admin "Seed rich data" and "Seed a war" tools are gone.
-      Everyone in a world is founded: players, guests, AI rulers (still
-      marked `isAgent`). Testing the beta is done with a few real accounts.
-      The era peace is gone too; the 72h shield is the only opening
-      protection. Tests found their own players (`lib/testing/players.ts`).
-- [ ] **Open the beta on a clean world:** delete The First Dawn (the dev
-      world, now age 1) from `/admin/ages`, then start a draft marked beta
-      and open it. Built 2026-12-06; not yet done on the live project.
-- [x] **End the beta without sealing it** — a beta age is never sealed:
-      ending it leaves no Annals page; deleting it removes it entirely.
-- [x] **No payment in beta** — Charter sales are closed by default in a beta; the admin can open them to test (`spec/premium.md`, 2026-12-06).
+Sign-in
+- [ ] Google, guest. Turnstile stops a scripted guest.
+- [ ] A guest saves the kingdom by each method and the empire moves with it;
+      the keep-one choice.
+
+The game
+- [ ] Found, build, train, attack, spy, bombard, clans, letters, Bazaar, on
+      desktop and phone.
+- [ ] Signed in under a changed age, the calculators, tooltips and guide
+      show the age's numbers.
+- [ ] The tick runs on its own. Kill the world service mid-play: it comes
+      back and the replay files identical reports.
+- [ ] Deploy while playing: a few seconds down, nothing lost.
+
+Admin
+- [ ] Open, end and delete an age; the beta flag; grants per person and
+      age; Charter for all on and off; guest marks.
+
+Money (Stripe sandbox)
+- [ ] Buy one age and lifetime with 4242; a declined card; cancel. The
+      webhook lands it; a refund withdraws it; the dispute card
+      (`4000000000000259`) withdraws it; the admin re-grants.
+
+Bots (100, rules)
+- [ ] `/admin/bots`, the clan orders panel, the block button and the AI badge
+      in a browser.
+- [ ] Run them for a few days. Rule-only bots grow slowly and never go to war
+      (10-day sandbox: about 310 people, 70 regulars). USER: tune or accept.
+- [ ] USER: are "Hold the garrison line" and "Mend what is broken" safe as
+      automatic housekeeping? (Built automatic; the wall is left alone under
+      bombardment in wartime.)
+- [ ] Tune the playbook thresholds (named placeholders at the top of each
+      file) with `pnpm bots:sim`.
+- [ ] The kill switch stops every bot.
+
+Operations
+- [ ] Stop the tick: the healthchecks.io alert arrives.
+- [ ] Backups: Hobby Postgres backups, or a nightly `pg_dump`; restore once.
+- [ ] Real Railway usage against the ~$18–25/month estimate.
+
+## Phase 4 · Beta-ready (alongside Phases 1–3)
+
+- [ ] USER: the Discord server and invite link. Claude adds "Discord / report
+      a bug" to the top bar and the login page.
+- [ ] Terms and privacy pages (Google's consent screen needs them).
 - [ ] Mark the age as a beta in the UI (era name, a banner, the spectate page).
-- [ ] Terms and privacy pages. Google's consent screen asks for them.
-- [ ] Bring `progress.md` up to date; its header and "Working now" section
-      describe the game before the reworks.
+- [ ] USER: healthchecks.io account and API key.
+- [ ] USER: a production `ADMIN_PASSWORD`. Unset, the admin console is off,
+      and it is how an age is opened and closed.
+- [ ] Bring `progress.md` up to date.
 
-## Real bugs / correctness
+## Phase 5 · Production and the beta age
 
-Nothing open. The three that were here are fixed and pinned by tests in
-`lib/server/concurrency.test.ts` (228 pass) — kept below because the reasoning is
-worth more than the diff:
+The beta (decided 2026-12-03/06): free, not sealed into the Annals (the world
+is wiped when it ends), ends on a real win, 100 AI rulers (2 bot clans of 16,
+68 free agents), bugs reported on Discord, Charter sales closed (the admin
+grants it to testers).
 
-- **Double-applied commands under in-process contention.** The cross-process CAS
-  was always fine (`store.ts` uses one guarded `UPDATE … WHERE version = ?`).
-  The bug was inside a single process: `getWorld` handed out the *shared cached
-  object* and `saveWorld` read the expected version from a module global at save
-  time rather than capturing it at load. Under Fluid Compute two concurrent
-  commands share one instance, so B mutated the very object A was mid-save with;
-  A's write landed carrying B's changes, B lost the CAS, reloaded a world that
-  already contained its own effects, and applied its command **twice**.
-  Fixed by tagging each world with the version it was loaded at (`worldVersion`,
-  a WeakMap — not a global) and giving `apply` a private `cloneWorld` draft.
-  The regression test saves `[1, 2]` without the clone and `[1, 1]` with it.
-- **No backoff in `commitWithRetry`** — every loser woke at the same instant and
-  re-collided. Now full-jitter exponential backoff (`retryDelayMs`), under 400ms
-  across all five attempts. `/api/state` also asks `ticksDue()` first, so the
-  common poll that owes nothing never takes the write path at all.
-- **Nothing watched the heartbeat.** `/api/tick` now checks in to
-  `HEARTBEAT_PING_URL` on every healthy beat and hits `<url>/fail` when a run
-  threw or the clock is still behind. Needs the check created — see below.
+- [ ] Promote: `git merge --ff-only dev` into `main`.
+- [ ] Production services as on Development, with production variables.
+      Stripe **sandbox** keys (sales are closed in the beta; the admin can
+      open them to test), with a sandbox webhook to
+      `https://warofempires.xyz/api/stripe/webhook`.
+- [ ] DNS: `warofempires.xyz` (and `www` → redirect) → production `web`.
+- [ ] healthchecks.io check on production (10m period, 25m grace) →
+      `HEARTBEAT_PING_URL`.
+- [ ] Smoke test production: each sign-in method, found, tick, admin.
+- [ ] Open a new age marked **beta** from `/admin/ages`.
+- [ ] Start the 100 rule-based bots (operator key, bot plan).
+- [ ] The Charter for testers: Charter for all, or per-person grants.
+- [ ] Announce on Discord.
+- [ ] Once production is stable: switch off Vercel and Supabase, and remove
+      their keys from `.env.local`.
+
+---
+
+# Later — after the beta is running
+
+## Email (sign-in codes and any mail)
+
+Nothing in the beta sends email. Supabase sent the sign-in codes; with it gone,
+email-code sign-in waits for an email service.
+
+- [ ] USER: pick a provider (Brevo or Resend) and make the key.
+- [ ] Sender domain on `warofempires.xyz`: SPF/DKIM records through
+      Cloudflare.
+- [ ] Better Auth `emailOTP` (6-digit codes) on the sign-in page; test
+      guest-to-account on it.
+
+## Discord sign-in
+
+- [ ] USER: Discord app (discord.com/developers/applications → New
+      Application → OAuth2 → redirect URLs
+      `…/api/auth/callback/discord` for localhost, dev and production →
+      client ID and secret into `.env.local`).
+- [ ] Add the Discord provider to Better Auth and the sign-in buttons; test
+      guest-to-account on it.
+
+## Stripe for real money
+
+- [ ] **USER, before live keys:** activate the account (business details, ID,
+      payout bank); public name, statement descriptor, checkout icon and
+      colour; Stripe Tax on (origin address, registrations), then
+      `STRIPE_TAX=1`; customer receipt emails; support email, Terms and
+      refund policy on the site. Then live keys and live webhooks.
+- [ ] Optional: run `stripe_implementation_planner` (`/reload-plugins`, then
+      `/mcp` → stripe) and diff against this integration.
+- [ ] Optional: Charter products and prices in the Stripe dashboard instead
+      of inline `price_data`, for cleaner reports.
 
 ## Per-age rules — numbers only (`spec/ages.md`)
 
@@ -201,89 +346,34 @@ them frozen. Code that differs between ages is not being built (§11).
 (`spec/ages.md` §14). Migration 0007 applied; the live world was adopted as
 The First Dawn (age 1, open, on `main`).
 
-- [ ] Look at the game signed in under a changed age: the calculators,
-      tooltips and guide should show the age's numbers.
 - [ ] Late joiner: USER sets `LATE_START` (SHARE and the per-day figures) in
       the next age's Opening step. Off (SHARE 0) until then. Measured
       baseline in `spec/ages.md` §13.
-- [ ] Before the beta: open it from `/admin/ages` as a beta (end or delete
-      The First Dawn first — it is the dev world).
 
-## Auth — to finish (`spec/auth.md` §9)
+## Real bugs / correctness
 
-The Supabase-specific items (`supabase config push`, the email template, the
-Supabase redirect URL) went away with the move to Better Auth; see
-"Blocking launch".
+Nothing open. The three that were here are fixed and pinned by tests in
+`lib/server/concurrency.test.ts` (228 pass) — kept below because the reasoning is
+worth more than the diff:
 
-- [x] Phase 7 — Charter purchases recorded against the account (one age $14.99, lifetime $69), sold outside the game at `/account/premium`; admin grants and ledger at `/admin/premium` (`spec/premium.md`, 2026-12-06).
-- [ ] **USER: Stripe for real money** (after the beta) — test keys as Fly secrets; the webhook endpoint (`/api/stripe/webhook`) and `STRIPE_WEBHOOK_SECRET`; taxes (Stripe Tax or a merchant of record) and the Terms page before live keys.
-- [x] Phase 8 — agents: `/api/agents`, the briefing, idempotency keys, the
-      per-bot limit, operator keys on the admin page.
-- [ ] The keep-one choice when a guest signs in to an account that already
-      rules this age (today the existing empire stays).
-- [ ] Mark guest empires in the admin console.
-
-## Auth — must land before guests are advertised
-
-- [ ] **Bot check on guest founding** (Cloudflare Turnstile, `spec/auth.md`
-      §4). Every guest is an empire the tick walks, so this goes in before any
-      ad or video points at the game. Needs `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-      and `TURNSTILE_SECRET_KEY` (Cloudflare, free).
-
-## Bots — AI-run empires
-
-The design is in [`spec/ai_bots.md`](spec/ai_bots.md); the code layout and how
-to run it are in [`bots/README.md`](bots/README.md). The game side and the bot
-server are built and pass their tests against an in-memory game
-(`pnpm vitest run bots`, `pnpm bots:sim`). Nothing has run against a live
-server or a real model yet.
-
-**USER: needed to go live**
-
-- [ ] An OpenRouter key with a $20/month credit limit, and the two models
-      (primary and cheap). Until then every bot runs on the rules alone.
-- [ ] **Only 20 of the 100 bots on an LLM** (decided 2026-12-13, to hold the
-      $20 cap); which 20 and how is still to be worked out. The rest run on
-      rules.
-- [ ] Hosting is decided: the bot server runs on the same Fly machine as the
-      game ("Blocking launch").
-- [ ] Mint an operator key on `/admin` and set the bot plan (defaults 100
-      bots, 2 bot clans of 16).
-
-**USER: decisions still open** (`spec/ai_bots.md`, *Open questions*)
-
-- [ ] Whether "Hold the garrison line" and "Mend what is broken" are safe as
-      automatic housekeeping. (Built as automatic; the wall is left alone
-      under bombardment in wartime.)
-- [ ] Whether a bot may leave a human clan on its own judgement. (Built: only
-      with an LLM, never when sworn to a bot clan.)
-- [ ] Shared lessons: promoted automatically, or only with approval. (Built:
-      automatic once three bots hold the same lesson; the admin can strike one.)
-- [ ] The per-bot limits and the models. (Placeholders: 80 commands a login,
-      1M tokens a bot a day, 30M a day in all.)
-- [ ] Every playbook threshold is a named placeholder at the top of its file.
-      Tune them with `pnpm bots:sim`.
-
-**Not yet done**
-
-- [ ] Run it against the dev game and look at it: `/admin/bots`, the clan
-      orders panel, the block button and the AI badge have not been opened in
-      a browser.
-- [ ] A first run with a real model, in shadow mode (`BOT_SHADOW=1`), then a
-      sandbox run comparing models by score.
-- [ ] Rule-only bots grow slowly and never go to war: in a 10-day sandbox they
-      reach about 310 people and 70 regulars. Tune, or accept as the floor.
-- [ ] The briefing does not say which engines an attacker brought, so garrison
-      orders (27) are inferred from the battle's mode and wall damage only.
-- [ ] Ally requests for aid are not in the briefing (asks are per clan), so a
-      bot answers an ally only when an LLM passes the request.
-- [ ] Letter replies are drafted in the same model call as strategy; the spec
-      proposed a separate call that cannot see the plan.
-- [ ] No kill switch for all bots at once (revoking the operator on `/admin`
-      does disable every bot's key).
-- [ ] Expired clan orders and requests are pruned only when a new one is made.
-- [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
-- [ ] `rest` pays from loose food only, unlike every other purchase.
+- **Double-applied commands under in-process contention.** The cross-process CAS
+  was always fine (`store.ts` uses one guarded `UPDATE … WHERE version = ?`).
+  The bug was inside a single process: `getWorld` handed out the *shared cached
+  object* and `saveWorld` read the expected version from a module global at save
+  time rather than capturing it at load. Under Fluid Compute two concurrent
+  commands share one instance, so B mutated the very object A was mid-save with;
+  A's write landed carrying B's changes, B lost the CAS, reloaded a world that
+  already contained its own effects, and applied its command **twice**.
+  Fixed by tagging each world with the version it was loaded at (`worldVersion`,
+  a WeakMap — not a global) and giving `apply` a private `cloneWorld` draft.
+  The regression test saves `[1, 2]` without the clone and `[1, 1]` with it.
+- **No backoff in `commitWithRetry`** — every loser woke at the same instant and
+  re-collided. Now full-jitter exponential backoff (`retryDelayMs`), under 400ms
+  across all five attempts. `/api/state` also asks `ticksDue()` first, so the
+  common poll that owes nothing never takes the write path at all.
+- **Nothing watched the heartbeat.** `/api/tick` now checks in to
+  `HEARTBEAT_PING_URL` on every healthy beat and hits `<url>/fail` when a run
+  threw or the clock is still behind. Needs the check created — see below.
 
 ## When there are enough players to need it
 
@@ -422,3 +512,28 @@ How to generate, and the limits found: memory note `woe-pixellab-art-pipeline`
 - [ ] `siege/ballistae` — the attackers' Ballistae show a wheeled catapult (the picture the Tower Catapult now uses); they want a bolt-thrower of their own.
 
 `npx tsx scripts/artAudit.ts` lists what the game draws and has no file for.
+
+---
+
+# Optional — later
+
+## LLM bots (left alone for launch)
+
+Nothing has run against a real model yet. Adds OpenRouter (~$20/month cap).
+
+- [ ] **USER:** an OpenRouter key with a $20/month credit limit, and the two
+      models (primary and cheap).
+- [ ] Only 20 of the 100 bots on an LLM (decided 2026-12-13); which 20 and how
+      is still to be worked out.
+- [ ] A first run with a real model, in shadow mode (`BOT_SHADOW=1`), then a
+      sandbox run comparing models by score.
+- [ ] Whether a bot may leave a human clan on its own judgement. (Built: only
+      with an LLM, never when sworn to a bot clan.)
+- [ ] Shared lessons: promoted automatically, or only with approval. (Built:
+      automatic once three bots hold the same lesson; the admin can strike one.)
+- [ ] The per-bot limits and the models. (Placeholders: 80 commands a login,
+      1M tokens a bot a day, 30M a day in all.)
+- [ ] Ally requests for aid are not in the briefing (asks are per clan), so a
+      bot answers an ally only when an LLM passes the request.
+- [ ] Letter replies are drafted in the same model call as strategy; the spec
+      proposed a separate call that cannot see the plan.

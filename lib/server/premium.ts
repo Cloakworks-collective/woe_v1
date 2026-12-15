@@ -37,8 +37,13 @@ export function stripeClient(): Stripe | null {
   return g.__woeStripe;
 }
 
-export function paymentMode(): "stripe" | "emulator" {
-  return stripeClient() ? "stripe" : "emulator";
+/** How the Charter is paid for. The test-card emulator runs only outside
+ *  production: a production server with no Stripe key sells nothing, rather
+ *  than handing out Charters for the 4242 test card. */
+export type PaymentMode = "stripe" | "emulator" | "off";
+export function paymentMode(): PaymentMode {
+  if (stripeClient()) return "stripe";
+  return process.env.NODE_ENV === "production" ? "off" : "emulator";
 }
 
 export const PRICE_CENTS: Record<PurchaseKind, number> = {
@@ -73,6 +78,7 @@ export async function offerFor(accountId: string): Promise<Offer> {
   const common =
     !account ? "Sign in first."
     : !account.verifiedAt ? "Save your kingdom first: a guest cannot hold the Charter."
+    : paymentMode() === "off" ? "Payments are not available right now."
     : !open ? (age?.beta ? "Sales are closed during the beta. The admin grants the Charter to testers." : "Sales are closed.")
     : null;
   return {
@@ -115,6 +121,9 @@ export async function createCheckout(accountId: string, kind: PurchaseKind, orig
         },
       },
     ],
+    // Stripe Tax: on once it is set up in the dashboard (origin address,
+    // registrations). Until then checkout charges the flat price.
+    automatic_tax: { enabled: process.env.STRIPE_TAX === "1" },
     success_url: `${origin}/account/premium?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/account/premium?err=${encodeURIComponent("Payment canceled — the Charter awaits.")}`,
   });

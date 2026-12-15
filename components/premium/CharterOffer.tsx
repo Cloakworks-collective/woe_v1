@@ -5,6 +5,7 @@
 
 import { Art } from "@/components/Art";
 import { emulatorPurchase } from "@/app/actions";
+import type { PaymentMode } from "@/lib/server/premium";
 import { STEWARD_QUEUE_CAP, WORK_QUEUE_CAP } from "@/lib/constants";
 import type { Offer } from "@/lib/server/premium";
 import type { PurchaseKind } from "@/lib/server/purchases";
@@ -87,7 +88,7 @@ function OfferCard({
   blurb: string;
   owned: boolean;
   blocked: string | null;
-  mode: "stripe" | "emulator";
+  mode: PaymentMode;
 }) {
   return (
     <section className={`acct-offer${blocked && !owned ? " is-off" : ""}`} aria-disabled={Boolean(blocked) && !owned}>
@@ -109,7 +110,7 @@ function OfferCard({
   );
 }
 
-export function CharterOffer({ offer, mode, prices }: { offer: Offer; mode: "stripe" | "emulator"; prices: Record<PurchaseKind, string> }) {
+export function CharterOffer({ offer, mode, prices }: { offer: Offer; mode: PaymentMode; prices: Record<PurchaseKind, string> }) {
   const ageName = offer.age?.name ?? "the open age";
   return (
     <div className="acct-offers">

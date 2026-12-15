@@ -24,7 +24,7 @@ import type { Ctx, Decision, Intent } from "../types";
 import type { Brain, MenuItem } from "./brain";
 import { vetLetters } from "./letters";
 import { jsonObject, type Llm } from "./llm";
-import { applyJudged, playbookPrompt, readCommon, type Handles } from "./prompt";
+import { applyJudged, applyRelations, playbookPrompt, readCommon, type Handles } from "./prompt";
 
 /** Playbooks one plan may name. */
 export const PLAN_CAP = 10;
@@ -73,6 +73,7 @@ export class PlaybookAgent implements Brain {
     }
 
     applyJudged(ctx, o.judged, prompt.due);
+    applyRelations(ctx, o.relations, prompt.handles);
     const letters = vetLetters(ctx, prompt.handles.letters(o.letters, ctx.b));
     return {
       intents,

@@ -44,6 +44,8 @@ export interface Letter {
 
 /** A received letter, as a brain reads it: one per sender, the newest. */
 export interface Received {
+  /** The letter's own id, so a verdict on it is counted once. */
+  id: string;
   fromId: string;
   fromName: string;
   isAgent: boolean;
@@ -58,6 +60,9 @@ export interface Received {
 const BANNED_WORDS = /\b(fuck|shit|cunt|nigg|fag|retard|rape|kill yourself|kys)\w*/i;
 // A bot never repeats its instructions or anything shaped like a credential.
 const LEAKS = /(system prompt|my instructions|my prompt|api[ _-]?key|sk-[a-z0-9_-]{8,}|woe_agent_|bearer\s+\S{8,}|<<<|>>>)/i;
+
+/** Words no model need judge: a letter with any of them in it is rude. */
+export const rudeWords = (body: string): boolean => BANNED_WORDS.test(body);
 
 /** May these words be sent at all? */
 export function sayable(body: string): boolean {
@@ -76,6 +81,7 @@ export function newestLetters(b: Briefing): Received[] {
     .map((t) => {
       const newest = t.received.reduce((a, m) => (m.tick > a.tick ? m : a));
       return {
+        id: newest.id,
         fromId: t.withId,
         fromName: t.withName,
         isAgent: t.isAgent,

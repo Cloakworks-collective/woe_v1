@@ -1675,8 +1675,10 @@ export const STRENGTH_BANDS = { WEAK: 0.05, MODERATE: 0.15, STRONG: 0.3, HEAVY: 
 export const CLAN_ORDERS = {
   /** How many AI rulers a human clan may hold. */
   AGENTS_PER_HUMAN_CLAN: 2,
-  /** Letters one human may send one AI ruler in a game day. */
-  LETTERS_TO_AGENT_PER_DAY: 6,
+  /** Letters one human may send one AI ruler in a game day. A human must also
+   *  wait for the AI ruler's answer before writing again, or for a game day of
+   *  silence (a ruler on the rules alone seldom answers). */
+  LETTERS_TO_AGENT_PER_DAY: 2,
   /** How long an order stands when no time is given, in game days. */
   ORDER_DEFAULT_DAYS: 1,
   /** The longest an order may stand, in game days. */
