@@ -8,15 +8,24 @@
 // for the serverless path, not needed here.
 //
 // The engine is reused verbatim: `applyOneCommand` is the same function the
-// in-process path runs. Persistence is off the request path — a periodic
-// snapshot plus an append-only command log for the sub-snapshot gap.
+// in-process path runs. Persistence is off the request path: the open age's
+// world row in Postgres is saved every couple of seconds when dirty, and every
+// command and tick between saves is appended to a log on disk with the seed
+// and clock it ran with — so a hard crash replays them exactly
+// (lib/server/determinism.ts).
+//
+// Admin actions and age changes still write the database the ordinary way:
+// the app asks the service to HOLD (save, then pause the queue), commits, and
+// RELEASES (the service reloads the open age's world from the database).
 //
 // Run:  pnpm world-service   (tsx worldService/main.ts)
-// Env:  PORT / WORLD_SERVICE_PORT   listen port (default 4000)
+// Env:  DATABASE_URL                the game's Postgres (required)
+//       PORT / WORLD_SERVICE_PORT   listen port (default 4000)
 //       WORLD_SERVICE_SECRET        shared secret the app must send (x-woe-secret)
-//       WORLD_SERVICE_DATA_DIR      snapshot + log dir (default ./data/world-service)
-//       WORLD_SNAPSHOT_MS           snapshot cadence when dirty (default 2000)
+//       WORLD_SERVICE_DATA_DIR      command log dir (default ./data/world-service)
+//       WORLD_SNAPSHOT_MS           save cadence when dirty (default 2000)
 //       WORLD_TICK_CHECK_MS         how often to apply due 10-min ticks (default 15000)
+//       HEARTBEAT_PING_URL          healthchecks.io check, pinged after each tick check
 // NOTE: do NOT set WORLD_SERVICE_URL in this process — that flag is for the app.
 
 import http from "node:http";
@@ -24,32 +33,41 @@ import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { applyOneCommand, logsForCommand, type CommandResult } from "../lib/server/pipeline";
-import { normalizeMeta, runDueTicks, seedWorld } from "../lib/server/world";
-import { activeWorldId, adoptLegacyLogs, afterSave } from "../lib/server/store";
+import { betweenAges, normalizeMeta, runDueTicks, tickHealth } from "../lib/server/world";
+import { activeWorldId, afterSave, readWorldRow, writeWorldRow } from "../lib/server/store";
+import { ageInPlay } from "../lib/server/ages";
+import { removeGuestAccount } from "../lib/server/guestSweep";
+import { deterministic, newSeed } from "../lib/server/determinism";
 import { preloadLogs, settleOutbox, withPreloaded, type LogRow } from "../lib/server/logs";
 import { deltaBody, deltaSize, diffSections, type Section } from "../lib/server/worldDelta";
 import { writeSpectatorSnapshot } from "../lib/server/analytics";
 import { rulesInPlay } from "../lib/server/ages";
-import { normalizePlayer } from "../lib/engine";
+import { normalizeClan, normalizePlayer } from "../lib/engine";
 import type { World } from "../lib/server/store";
 
 const PORT = Number(process.env.PORT || process.env.WORLD_SERVICE_PORT || 4000);
 const SECRET = process.env.WORLD_SERVICE_SECRET || "";
 const DATA_DIR = process.env.WORLD_SERVICE_DATA_DIR || path.join(process.cwd(), "data", "world-service");
-const SNAPSHOT = path.join(DATA_DIR, "snapshot.json");
 const LOG = path.join(DATA_DIR, "commands.jsonl");
 const SNAPSHOT_MS = Number(process.env.WORLD_SNAPSHOT_MS || 2000);
 const TICK_CHECK_MS = Number(process.env.WORLD_TICK_CHECK_MS || 15000);
 
+/** One logged change: a command, or a tick run by the service's own timer. */
 interface LogEntry {
   seq: number;
-  playerId: string;
-  name: string;
-  args: Record<string, unknown>;
-  at: string;
+  worldId: string;
+  kind: "command" | "tick";
+  playerId?: string;
+  name?: string;
+  args?: Record<string, unknown>;
+  /** Wall clock it ran at (ms) and the seed of its dice. */
+  at: number;
+  seed: number;
 }
 
 let world: World;
+/** The world row in play, or null between ages (nothing is saved then). */
+let worldId: string | null = null;
 let seq = 0; // monotonic count of applied (dirty) commands — the log/snapshot cursor
 let dirtySinceSnapshot = false;
 // Monotonic count of ANY world change — dirty commands AND ticks. `seq` alone
@@ -112,58 +130,138 @@ function appendLog(entry: LogEntry): void {
   fs.appendFileSync(LOG, JSON.stringify(entry) + "\n");
 }
 
-function writeSnapshot(): void {
-  const tmp = SNAPSHOT + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify({ seq, world }));
-  fs.renameSync(tmp, SNAPSHOT);
-  fs.writeFileSync(LOG, ""); // snapshot now covers everything ≤ seq — truncate the gap log
-  dirtySinceSnapshot = false;
+function readLog(): LogEntry[] {
+  if (!fs.existsSync(LOG)) return [];
+  return fs
+    .readFileSync(LOG, "utf8")
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l) as LogEntry);
 }
 
-function boot(): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (fs.existsSync(SNAPSHOT)) {
-    const snap = JSON.parse(fs.readFileSync(SNAPSHOT, "utf8")) as { seq: number; world: World };
-    world = snap.world;
-    seq = snap.seq ?? 0;
-    // Replay commands the snapshot didn't yet capture (a hard crash's tail).
-    // Caveat: RNG commands (attacks/spies) re-roll on replay, so a crash can
-    // re-resolve the last ~SNAPSHOT_MS of battles differently. Snapshots are
-    // frequent and shutdown snapshots are clean, so this is a rare edge.
-    if (fs.existsSync(LOG)) {
-      let replayed = 0;
-      for (const line of fs.readFileSync(LOG, "utf8").split("\n")) {
-        if (!line.trim()) continue;
-        const e = JSON.parse(line) as LogEntry;
-        if (e.seq <= seq) continue;
-        applyOneCommand(world, e.playerId, e.name, e.args);
-        seq = e.seq;
-        replayed++;
-      }
-      if (replayed) log(`replayed ${replayed} command(s) past snapshot seq ${snap.seq}`);
-    }
+/** Save the world row (inside the queue, so no command lands mid-save), then
+ *  drop the log lines the row now contains. */
+async function saveNow(): Promise<void> {
+  if (!worldId || !dirtySinceSnapshot) return;
+  const savedSeq = seq;
+  const body = JSON.stringify(world);
+  dirtySinceSnapshot = false;
+  try {
+    await writeWorldRow(worldId, body, savedSeq);
+  } catch (e) {
+    dirtySinceSnapshot = true;
+    throw e;
+  }
+  const rest = readLog().filter((e) => e.worldId !== worldId || e.seq > savedSeq);
+  fs.writeFileSync(LOG, rest.map((e) => JSON.stringify(e)).join("\n") + (rest.length ? "\n" : ""));
+}
+
+/** Run one logged change exactly as it first ran. */
+function replay(e: LogEntry): void {
+  deterministic(e.seed, e.at, () => {
+    if (e.kind === "tick") runDueTicks(world, new Date());
+    else applyOneCommand(world, e.playerId!, e.name!, e.args ?? {});
+  });
+}
+
+/**
+ * Load the open age's world from the database and replay whatever the log
+ * holds past the row's `seq` (a hard crash's tail). Between ages the world is
+ * the empty stand-in and nothing is saved.
+ */
+async function loadFromDatabase(): Promise<void> {
+  const age = await ageInPlay(async () => null);
+  if (!age || age === "legacy") {
+    worldId = null;
+    world = betweenAges();
+    seq = 0;
   } else {
-    world = seedWorld();
-    log("no snapshot — seeded a fresh world");
+    worldId = activeWorldId();
+    const row = await readWorldRow(worldId);
+    if (!row) throw new Error(`the open age's world row ${worldId} is missing`);
+    world = row.world;
+    seq = row.seq;
+    let replayed = 0;
+    for (const e of readLog()) {
+      if (e.worldId !== worldId || e.seq <= seq) continue;
+      replay(e);
+      seq = e.seq;
+      replayed++;
+    }
+    if (replayed) {
+      log(`replayed ${replayed} logged change(s) past saved seq ${row.seq}`);
+      dirtySinceSnapshot = true;
+    }
   }
   for (const p of Object.values(world.players)) normalizePlayer(p);
+  for (const c of Object.values(world.clans)) normalizeClan(c);
   normalizeMeta(world.meta);
-  adoptLegacyLogs(world);
-  writeSnapshot(); // establish a clean baseline (also normalises legacy saves)
-  log(`booted at seq ${seq}, tick ${world.meta.tickNumber}, ${Object.keys(world.players).length} players`);
+  // Every reader's cached copy is now from another world: force full reads.
+  stateRev += 1;
+  sections.clear();
+  tombstones.clear();
+  sectionsRev = -1;
+  ensureSections();
+  await saveNow();
+  log(`loaded ${worldId ?? "no age (between ages)"} at seq ${seq}, tick ${world.meta.tickNumber}, ${Object.keys(world.players).length} players`);
+}
+
+async function boot(): Promise<void> {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  await loadFromDatabase();
 }
 
 // ── Command application (queued) ────────────────────────────────────────────
 
 function handleCommand(playerId: string, name: string, args: Record<string, unknown>, preloaded: LogRow[] = []): CommandResult {
-  const { result, dirty } = withPreloaded(preloaded, () => applyOneCommand(world, playerId, name, args));
-  if (dirty) {
+  const at = Date.now();
+  const seed = newSeed();
+  const { result, dirty } = deterministic(seed, at, () =>
+    withPreloaded(preloaded, () => applyOneCommand(world, playerId, name, args)),
+  );
+  if (dirty && worldId) {
     seq += 1;
-    appendLog({ seq, playerId, name, args, at: new Date().toISOString() });
+    appendLog({ seq, worldId, kind: "command", playerId, name, args, at, seed });
     dirtySinceSnapshot = true;
     stateRev += 1;
   }
   return result;
+}
+
+// ── Hold and release (admin actions and age changes) ────────────────────────
+// The app saves through the database for these. HOLD saves the world and
+// parks the queue; RELEASE reloads from the database and lets it run again.
+// A hold that is never released lets go by itself after HOLD_MAX_MS.
+
+const HOLD_MAX_MS = 30_000;
+let releaseHold: (() => void) | null = null;
+
+function hold(): Promise<void> {
+  return new Promise((saved, failed) => {
+    enqueue(async () => {
+      try {
+        await saveNow();
+      } catch (e) {
+        failed(e);
+        return;
+      }
+      await new Promise<void>((let_go) => {
+        const timer = setTimeout(() => {
+          log("hold not released in time — letting go");
+          releaseHold = null;
+          let_go();
+        }, HOLD_MAX_MS);
+        releaseHold = () => {
+          clearTimeout(timer);
+          releaseHold = null;
+          let_go();
+        };
+        saved();
+      });
+      // Whatever the app committed while we waited, read it back.
+      await loadFromDatabase();
+    });
+  });
 }
 
 // ── HTTP ─────────────────────────────────────────────────────────────────────
@@ -209,7 +307,7 @@ const server = http.createServer((req, res) => {
 
   // Health is open (platform probes); everything else needs the shared secret.
   if (req.method === "GET" && url === "/health") {
-    return send(res, 200, { ok: true, tick: world.meta.tickNumber, seq, players: Object.keys(world.players).length });
+    return send(res, 200, { ok: true, worldId, tick: world.meta.tickNumber, seq, players: Object.keys(world.players).length });
   }
   if (SECRET && req.headers["x-woe-secret"] !== SECRET) {
     return send(res, 401, { ok: false, message: "unauthorized" });
@@ -242,6 +340,23 @@ const server = http.createServer((req, res) => {
       }
       send(res, 200, body, { gzip: wantsGzip(req), etag, delta });
     });
+    return;
+  }
+
+  if (req.method === "POST" && url === "/hold") {
+    if (releaseHold) return send(res, 409, { ok: false, message: "already held" });
+    hold()
+      .then(() => send(res, 200, { ok: true }))
+      .catch((e) => send(res, 500, { ok: false, message: String(e?.message ?? e) }));
+    return;
+  }
+
+  if (req.method === "POST" && url === "/release") {
+    const let_go = releaseHold;
+    if (!let_go) return send(res, 200, { ok: true, held: false });
+    let_go();
+    // Answer once the reload has run, so the admin's next page sees it.
+    enqueue(() => undefined).then(() => send(res, 200, { ok: true, worldId }));
     return;
   }
 
@@ -298,49 +413,97 @@ const server = http.createServer((req, res) => {
 // ── Background loops (queued so they never race a command) ──────────────────
 
 setInterval(() => {
-  enqueue(() => {
-    if (dirtySinceSnapshot) writeSnapshot();
-  });
+  enqueue(() => saveNow().catch((e) => log(`save failed: ${e?.message ?? e}`)));
 }, SNAPSHOT_MS).unref();
 
-// The age's rules (spec/ages.md): put in force at boot and re-read every
-// minute, so an amendment made in the admin console reaches the single writer.
-// A read failure keeps whatever is in force.
+// The age's rules (spec/ages.md): re-read every minute, so an amendment made
+// in the admin console reaches the single writer. A read failure keeps
+// whatever is in force.
 const refreshRules = () =>
   rulesInPlay().catch((e) => log(`rules refresh failed: ${e?.message ?? e}`));
-void refreshRules();
 setInterval(() => void refreshRules(), 60_000).unref();
+
+/**
+ * Tell healthchecks.io the clock is healthy (GET the URL) or not (`/fail`).
+ * Best-effort: a monitoring outage must never fail the tick.
+ */
+async function pingHeartbeat(ok: boolean, detail: string): Promise<void> {
+  const base = process.env.HEARTBEAT_PING_URL;
+  if (!base) return;
+  try {
+    await fetch(ok ? base : `${base.replace(/\/$/, "")}/fail`, {
+      method: "POST",
+      body: detail,
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch {
+    /* see above */
+  }
+}
+
+/** Remove the sign-ins of guests whose kingdoms the tick deleted. */
+async function sweepGuests(): Promise<void> {
+  const pending = [...(world.meta.expiredGuestAccounts ?? [])];
+  if (!pending.length) return;
+  const done: string[] = [];
+  for (const id of pending) {
+    try {
+      await removeGuestAccount(id);
+      done.push(id);
+    } catch (e) {
+      log(`guest sweep ${id}: ${(e as Error).message}`);
+    }
+  }
+  if (!done.length) return;
+  await enqueue(() => {
+    const left = (world.meta.expiredGuestAccounts ?? []).filter((id) => !done.includes(id));
+    world.meta.expiredGuestAccounts = left.length ? left : undefined;
+    dirtySinceSnapshot = true;
+    stateRev += 1;
+  });
+}
 
 setInterval(() => {
   enqueue(() => {
+    if (!worldId) return;
     const before = world.meta.tickNumber;
-    runDueTicks(world); // wall-clock driven — applies every due 10-min tick
+    const at = Date.now();
+    const seed = newSeed();
+    deterministic(seed, at, () => runDueTicks(world, new Date())); // every due 10-min tick
     if (world.meta.tickNumber !== before) {
+      seq += 1;
+      appendLog({ seq, worldId, kind: "tick", at, seed });
       dirtySinceSnapshot = true;
       stateRev += 1;
-      // §14.4: publish the durable spectator snapshot (no-op without a database).
-      // Fire-and-forget — buildSpectatorSnapshot captures state synchronously
-      // before any await, so it can't observe a later command's mutation.
-      writeSpectatorSnapshot(world).catch((e) => log(`snapshot write failed: ${e?.message ?? e}`));
+      // The durable spectator snapshot. Fire-and-forget: it captures the world
+      // synchronously before any await, so a later command cannot leak in.
+      writeSpectatorSnapshot(world).catch((e) => log(`spectator snapshot failed: ${e?.message ?? e}`));
+      void sweepGuests();
     }
+    const h = tickHealth(world);
+    void pingHeartbeat(h.lastRunOk && h.behind <= 1, `${h.behind} ticks behind`);
   });
 }, TICK_CHECK_MS).unref();
 
-// Snapshot on graceful shutdown so a clean stop loses nothing.
+// Save on graceful shutdown so a clean stop loses nothing.
 let shuttingDown = false;
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.on(sig, () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    log(`${sig} — snapshotting before exit`);
-    enqueue(() => writeSnapshot()).finally(() => process.exit(0));
+    log(`${sig} — saving before exit`);
+    releaseHold?.();
+    enqueue(() => saveNow())
+      .catch((e) => log(`final save failed: ${e?.message ?? e}`))
+      .finally(() => process.exit(0));
   });
 }
 
-boot();
-// Baseline the delta sections at the BOOT revision. Built lazily they would
-// first materialize after a change, stamping every section as "new at rev 1" —
-// and the first reader's delta would be the whole world wearing a delta's hat.
-ensureSections();
-
-server.listen(PORT, () => log(`listening on :${PORT} · data ${DATA_DIR} · secret ${SECRET ? "on" : "OFF"}`));
+boot()
+  .then(() => {
+    server.listen(PORT, () => log(`listening on :${PORT}`));
+  })
+  .catch((e) => {
+    console.error(`[world-service] boot failed: ${e?.message ?? e}`);
+    process.exit(1);
+  });

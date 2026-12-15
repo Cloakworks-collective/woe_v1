@@ -333,6 +333,33 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
   }
 }
 
+// ── The world service's own load and save (worldService/main.ts) ──────────
+// The single writer owns the world, so it reads and writes its row plainly:
+// no compare-and-swap, plus `seq`, the count of logged commands the row
+// already contains. Postgres only.
+
+/** The row for `id`, with the service's command count, or null. */
+export async function readWorldRow(id: string): Promise<{ world: World; seq: number } | null> {
+  const sb = supabase();
+  if (!sb) throw new Error("readWorldRow: no database (set DATABASE_URL)");
+  const { data, error } = await sb.from("world_docs").select("doc, seq").eq("id", id).maybeSingle();
+  if (error) throw new Error(`database load failed: ${error.message}`);
+  if (!data) return null;
+  return { world: adoptLegacyLogs(data.doc as World), seq: Number(data.seq ?? 0) };
+}
+
+/** Write `id`'s row from an already-serialized world. */
+export async function writeWorldRow(id: string, worldJson: string, seq: number): Promise<void> {
+  const sb = supabase();
+  if (!sb) throw new Error("writeWorldRow: no database (set DATABASE_URL)");
+  await sb.query(
+    `insert into world_docs (id, doc, version, seq, updated_at) values ($1, $2::jsonb, 1, $3, now())
+     on conflict (id) do update set doc = excluded.doc, version = world_docs.version + 1,
+       seq = excluded.seq, updated_at = now()`,
+    [id, worldJson, seq],
+  );
+}
+
 /**
  * Persist the world. On Supabase this is a **compare-and-swap**: the write only
  * lands if the row's version still equals the one THIS world was loaded at,
@@ -351,9 +378,9 @@ export async function saveWorld(world: World): Promise<void> {
   // Every mutation must instead flow through a command (runCommand → the
   // service). This catches any unconverted path loudly. (Admin write ops are
   // the known remaining path — wire them through commands to run under §14.2.)
-  if (worldServiceEnabled()) {
+  if (worldServiceEnabled() && !((globalThis as { __woeHeld?: number }).__woeHeld ?? 0)) {
     throw new Error(
-      "saveWorld() is disabled while WORLD_SERVICE_URL is set — route this mutation through runCommand (the single writer, §14.2).",
+      "saveWorld() needs the world service held (withServiceHeld) while WORLD_SERVICE_URL is set — or route the change through runCommand.",
     );
   }
   if (world.meta.betweenAges) throw new Error("saveWorld(): no age is open — the stand-in world is never saved.");

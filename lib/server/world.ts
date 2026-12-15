@@ -53,7 +53,7 @@ import {
   type ChronicleEntry,
 } from "./store";
 import { readLogsNow, settleOutbox } from "./logs";
-import { fetchServiceWorld, worldServiceEnabled } from "./worldClient";
+import { fetchServiceWorld, holdService, releaseService, worldServiceEnabled } from "./worldClient";
 import { ageInPlay } from "./ages";
 import { buildEraTables } from "./eraTables";
 import { clanScore } from "./clanScore";
@@ -262,8 +262,12 @@ export async function commitWithRetry<T>(
     sleep?: (ms: number) => Promise<void>;
   } = {},
 ): Promise<T> {
+  // Under the world service, the database is written only while it is held.
+  if (worldServiceEnabled() && !opts.load && !serviceHeld()) {
+    return withServiceHeld(() => commitWithRetry(apply, opts));
+  }
   const max = opts.maxAttempts ?? 5;
-  const load = opts.load ?? ((forceReload: boolean) => getWorld({ forceReload }));
+  const load = opts.load ?? ((forceReload: boolean) => (serviceHeld() ? loadHeldWorld() : getWorld({ forceReload })));
   const save = opts.save ?? saveWorld;
   const clone = opts.clone ?? cloneWorld;
   const sleep = opts.sleep ?? defaultSleep;
@@ -285,6 +289,40 @@ export async function commitWithRetry<T>(
     }
   }
   throw lastConflict ?? new WorldConflictError("world commit exhausted its retries");
+}
+
+// ── Writing past the world service ──────────────────────────────────────────
+
+const gh = globalThis as unknown as { __woeHeld?: number };
+
+/** True while this process holds the world service (see withServiceHeld). */
+export const serviceHeld = (): boolean => (gh.__woeHeld ?? 0) > 0;
+
+/**
+ * Run `fn` with the world service saved and paused, so it may write the world
+ * row in the database (admin actions, opening and ending ages); the service
+ * reloads from the database afterwards. Without a service it simply runs `fn`.
+ */
+export async function withServiceHeld<T>(fn: () => Promise<T>): Promise<T> {
+  if (!worldServiceEnabled() || serviceHeld()) return fn();
+  await holdService();
+  gh.__woeHeld = (gh.__woeHeld ?? 0) + 1;
+  try {
+    return await fn();
+  } finally {
+    gh.__woeHeld = (gh.__woeHeld ?? 1) - 1;
+    invalidateWorldCache();
+    await releaseService();
+  }
+}
+
+/** The open age's world straight from the database, for a held commit. */
+async function loadHeldWorld(): Promise<World> {
+  const age = await ageInPlay(() => loadWorld({ forceReload: true }));
+  if (age === undefined) return betweenAges();
+  const world = await loadWorld({ forceReload: true });
+  if (!world) throw new Error("The open age has no world row.");
+  return world;
 }
 
 /**

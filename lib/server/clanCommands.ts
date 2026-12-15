@@ -1,7 +1,7 @@
 // Every command a clan answers to (spec/clans.md). Split from the pipeline's
 // one long switch: the pipeline authenticates and persists, this decides.
 
-import { randomUUID } from "node:crypto";
+import { cmdUuid } from "./determinism";
 import {
   EngineError,
   acceptAlliance,
@@ -148,7 +148,7 @@ export function clanCommand(
       if (!spendGold(player, CLAN_FOUNDING_GOLD)) {
         throw new EngineError("gold", `Founding costs ${fmt(CLAN_FOUNDING_GOLD)} gold`);
       }
-      const c = markBotClan(player, newClan(randomUUID(), title, player));
+      const c = markBotClan(player, newClan(cmdUuid(), title, player));
       player.clanId = c.id;
       player.everJoinedClan = true; // founding counts — see ARMY_FLOORS
       save(c);
@@ -533,7 +533,7 @@ function clanBombard(
     throw new EngineError("gear", "You need crewed trebuchets — trebuchets plus engineers to work them");
   }
 
-  const outcome = resolveClanBombard(attacker, tClan, target, { rng: Math.random, battleId: randomUUID(), tick });
+  const outcome = resolveClanBombard(attacker, tClan, target, { rng: Math.random, battleId: cmdUuid(), tick });
   const a = outcome.attacker;
   a.turnsAvailable -= cost;
   a.shieldUntilTick = Math.min(a.shieldUntilTick, tick);

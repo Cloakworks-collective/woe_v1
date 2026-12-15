@@ -36,19 +36,19 @@ The engine and the whole command set are unchanged: the service is a different
 
 ## Persistence
 
-Off the request path, as §14.2 prescribes:
-
-- **Snapshot** (`snapshot.json`, `{ seq, world }`) written every
-  `WORLD_SNAPSHOT_MS` (default 2s) when dirty, and once on graceful shutdown.
-- **Command log** (`commands.jsonl`) — every applied command appended; truncated
-  after each snapshot (it only ever covers the sub-snapshot gap).
-- **Boot** loads the snapshot, then replays any log entries newer than it.
-
-> **RNG caveat:** replayed commands re-roll (an attack resolved with `Math.random`
-> resolves fresh on replay). Because snapshots are frequent and a graceful stop
-> snapshots cleanly, replay only matters after a *hard crash*, and only for the
-> last ~2s of battles. A future refinement is to log the per-command RNG seed
-> for bit-exact replay.
+- **Postgres is the store.** The open age's `world_docs` row is saved every
+  `WORLD_SNAPSHOT_MS` (default 2s) when dirty, with `seq`, the count of logged
+  changes it contains.
+- **Command log** (`commands.jsonl` in `WORLD_SERVICE_DATA_DIR`, a volume in
+  production): every command and every tick the service runs, with the seed
+  and clock it ran with. Lines the database row contains are dropped after each
+  save.
+- **Boot** loads the open age's row and replays the log past its `seq`, inside
+  `deterministic()` (lib/server/determinism.ts), so dice, report ids and times
+  come out exactly as the first time.
+- **Admin actions and age changes** write the database directly: the app calls
+  `POST /hold` (save, pause the queue), commits, then `POST /release` (reload
+  from the database). See `withServiceHeld` in lib/server/world.ts.
 
 ## Run locally
 
@@ -75,50 +75,12 @@ in-process store (§14.1 CAS) exactly as before.
 | `WORLD_TICK_CHECK_MS` | service | `15000` | how often due 10-min ticks are applied |
 | `WORLD_SERVICE_URL` | **app only** | — | base URL of the service; **set on Vercel to switch the app into forwarding mode**. Never set this in the service's own env. |
 
-## Deploy (Fly.io)
+## Deploy
 
-```bash
-fly apps create woe-world-service
-fly volumes create woe_data --size 1 --region iad
-fly secrets set WORLD_SERVICE_SECRET=$(openssl rand -hex 24)
-fly deploy -c worldService/fly.toml       # uses worldService/Dockerfile
-```
-
-Then on **Vercel** (Project → Settings → Environment Variables):
-
-```
-WORLD_SERVICE_URL    = https://woe-world-service.fly.dev
-WORLD_SERVICE_SECRET = <the same secret>
-```
-
-Redeploy the Vercel app. It now forwards every command to the service and reads
-the world from it.
-
-> **Run exactly one instance.** This is a single writer — `min = max = 1`, no
-> autoscaling. Two instances would defeat the entire purpose. (`fly.toml` is set
-> up this way.) The same rule holds on Railway/Render: one always-on instance
-> with a persistent disk mounted at `WORLD_SERVICE_DATA_DIR`.
-
-## Deploy (generic Docker — Railway / Render / a VM)
-
-```bash
-docker build -f worldService/Dockerfile -t woe-world-service .
-docker run -d --name woe-world -p 4000:4000 \
-  -v woe_data:/data \
-  -e WORLD_SERVICE_SECRET=change-me \
-  -e WORLD_SERVICE_DATA_DIR=/data \
-  woe-world-service
-```
-
-Mount a persistent volume at `/data`; expose port 4000; set the two app env vars
-above to the service's public URL + secret.
+On Railway, as the `world` service (see docs/infrastructure.md). Run exactly
+one instance, with a volume at `WORLD_SERVICE_DATA_DIR`.
 
 ## Caveats / follow-ups
 
-- **Admin write ops** (`/admin`) still write via `saveWorld` and are therefore
-  disabled under service mode (they throw a clear error rather than silently
-  writing to the ignored store). Wire each admin mutation through a command to
-  run them under §14.2 — a small, mechanical follow-up.
-- **RNG-faithful replay** (log the per-command seed) — see the caveat above.
 - **§14.4 / §14.5** (durable read-heavy tables, live spectator reads) build on
   this: battle logs / ranking snapshots move to Postgres, spectators read those.

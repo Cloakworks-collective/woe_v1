@@ -1,6 +1,12 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // This folder is the project root. Without it Next guesses from lockfiles
+  // and can pick a stray one higher up (e.g. in the home folder), which
+  // breaks font loading in dev.
+  turbopack: { root: path.resolve(__dirname) },
+  outputFileTracingRoot: path.resolve(__dirname),
   async headers() {
     return [
       {

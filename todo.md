@@ -86,19 +86,16 @@ USER, needed before auth can be finished
         OAuth client ID → Web application → add the redirect URLs.
 
 **1a · Database**
-- [ ] Postgres off Supabase. Port the migrations to plain Postgres in a
+- [x] Postgres off Supabase (2026-12-14: `lib/server/db.ts`, `db/migrations`). Port the migrations to plain Postgres in a
       neutral folder (drop `auth.users`, `auth.uid()` row policies and the
       `world_logs_light` view's grants); replace the Supabase client in
       `lib/server/store.ts`, `lib/server/logs.ts` and the other server readers
       with a Postgres client on `DATABASE_URL`. Schema only, start empty.
-- [ ] Bot memory from SQLite to Postgres. Port `bots/db.ts` (`Store`, on
-      `node:sqlite`'s synchronous `DatabaseSync`) to Postgres, tables in a
-      `bots` schema. Every `Store` method becomes async, so its ~20 callers
-      in `bots/` need `await`. Keep an in-memory store for tests and
-      `pnpm bots:sim`. Drop `BOT_DB_PATH`; update `bots/README.md`.
+- Bot memory stays in SQLite on a small Railway volume for now (decided
+  2026-12-14); the move to Postgres is under Later.
 
 **1b · Auth (Better Auth replaces Supabase Auth)**
-- [ ] Google and guests (`anonymous`). Email-code and Discord sign-in are
+- [x] Google and guests (`anonymous`), 2026-12-14. Email-code and Discord sign-in are
       later (see "Later"); the beta needs no email service.
       Rewrite `components/auth/SignInButtons.tsx`, `app/auth/callback/page.tsx`,
       `components/auth/FoundingForm.tsx`, `middleware.ts` and
@@ -134,15 +131,16 @@ USER, needed before auth can be finished
 
 **1d · World service ready for live play** (it holds the world in memory and
 runs the tick; there is no cron)
-- [ ] **Deterministic replay.** A hard crash replays `commands.jsonl`, which
+- [x] **Deterministic replay** (2026-12-14, `lib/server/determinism.ts`). A hard crash replays `commands.jsonl`, which
       re-rolls the dice (`rng: Math.random` in `pipeline.ts`) and mints new
       report ids (`randomUUID()`), but the first roll's report is already in
       `world_logs`. Log a per-command seed in each `commands.jsonl` line and
       draw rolls AND report ids from it, so a replay files identical rows.
-- [ ] **Convert admin writes.** Admin write ops still go through `saveWorld`,
+- [x] **Admin writes** (2026-12-14): the app holds the service (save + pause),
+      commits to the database, releases (the service reloads). Was: **Convert admin writes.** Admin write ops still go through `saveWorld`,
       which throws under service mode; route each through a command
       (`worldService/README.md`, Caveats).
-- [ ] **Move the tick route's jobs into the service:** the spectator
+- [x] **Tick route's jobs moved into the service** (2026-12-14): the spectator
       snapshot, the expired-guest sweep and the healthchecks.io check-in.
       Then delete `/api/tick`, `vercel.json` and `CRON_SECRET`.
 
@@ -155,6 +153,9 @@ runs the tick; there is no cron)
 - [ ] Expired clan orders and requests are pruned only when a new one is made.
 - [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
 - [ ] `rest` pays from loose food only, unlike every other purchase.
+
+**Local: `pnpm dev:all`** (2026-12-14) starts and checks Postgres, migrations,
+the world service, the web app and the bots, writing local secrets once.
 
 **1f · Railway config**
 - [ ] Three services from one repo (`web`, `world`, `bots`), each with its own
@@ -269,6 +270,14 @@ email-code sign-in waits for an email service.
       Cloudflare.
 - [ ] Better Auth `emailOTP` (6-digit codes) on the sign-in page; test
       guest-to-account on it.
+
+## Bot memory in Postgres
+
+- [ ] Bot memory from SQLite to Postgres (worth it with the LLM bots). Port `bots/db.ts` (`Store`, on
+      `node:sqlite`'s synchronous `DatabaseSync`) to Postgres, tables in a
+      `bots` schema. Every `Store` method becomes async, so its ~20 callers
+      in `bots/` need `await`. Keep an in-memory store for tests and
+      `pnpm bots:sim`. Drop `BOT_DB_PATH`; update `bots/README.md`.
 
 ## Discord sign-in
 

@@ -144,3 +144,29 @@ export async function fetchServiceWorld(opts: { forceReload?: boolean } = {}): P
   g.__woeSvcRevN = revNumber(g.__woeSvcRev);
   return world;
 }
+
+// ── Hold and release (worldService/main.ts) ─────────────────────────────────
+// Admin actions and age changes write the database directly. The service is
+// asked to save and pause first, and to reload after.
+
+async function post(path: string): Promise<void> {
+  const res = await fetch(`${worldServiceUrl()}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...secretHeader() },
+    body: "{}",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(`world service ${path} failed: ${body.message ?? res.status}`);
+  }
+}
+
+export const holdService = (): Promise<void> => post("/hold");
+export async function releaseService(): Promise<void> {
+  await post("/release");
+  g.__woeSvcWorld = undefined; // the next read sees what was committed
+  g.__woeSvcAt = undefined;
+  g.__woeSvcRev = undefined;
+  g.__woeSvcRevN = undefined;
+}

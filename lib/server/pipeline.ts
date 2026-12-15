@@ -2,7 +2,7 @@
 // here we validate → apply (pure engine) → persist → record events.
 // Used identically by API routes (cmd:*) and UI server actions.
 
-import { randomUUID } from "node:crypto";
+import { cmdUuid } from "./determinism";
 import {
   EngineError,
   addStandingOrder,
@@ -670,7 +670,7 @@ function dispatch(
     case "orderAdd": {
       const when = parseCondition(args);
       const then = parseAction(args);
-      return put(addStandingOrder(player, randomUUID(), when, then).player), undefined;
+      return put(addStandingOrder(player, cmdUuid(), when, then).player), undefined;
     }
     case "orderRemove":
       return put(removeStandingOrder(player, str(args.orderId)).player), undefined;
@@ -775,8 +775,8 @@ function dispatch(
       // File the reports BEFORE the players are stored, so what is persisted
       // carries them. A report is figures, never prose (describeCovert words
       // it on reading), and the figures are what was true at the time.
-      const reportId = randomUUID();
-      const sufferedId = r.suffered ? randomUUID() : undefined;
+      const reportId = cmdUuid();
+      const sufferedId = r.suffered ? cmdUuid() : undefined;
       const { sent: sentRecord, suffered: sufferedRecord } = covertRecords(
         r, { sent: reportId, suffered: sufferedId ?? "" }, tick, player, target,
       );
@@ -827,7 +827,7 @@ function dispatch(
         args.resource as Resource,
         num(args.amount),
         Math.floor(Number(args.price)), // ask prices are whole gold (2–50)
-        randomUUID(),
+        cmdUuid(),
         tick,
       );
       put(r.seller);
@@ -926,7 +926,7 @@ function dispatch(
         recordChat(player, now);
       }
       pushMessage(world, {
-        id: randomUUID(),
+        id: cmdUuid(),
         channel,
         authorId: player.id,
         authorName: player.name,
@@ -1056,7 +1056,7 @@ function doAttack(
   //              blow lands (double damage, 100% loot). See warIsHot.
   const warHot = warIsHot(nowA, nowD, tick);
 
-  const battleId = randomUUID();
+  const battleId = cmdUuid();
   const opts = { rng: Math.random, warBonus: warHot, battleId, tick };
   const outcome =
     mode === "bombard"

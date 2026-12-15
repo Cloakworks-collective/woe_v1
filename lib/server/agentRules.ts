@@ -11,7 +11,7 @@
 //                members. Humans and bots use the same ones; they are structured
 //                so a bot can act on one without reading prose.
 
-import { randomUUID } from "node:crypto";
+import { cmdUuid } from "./determinism";
 import {
   EngineError,
   isLeadership,
@@ -248,7 +248,7 @@ export function ordersCommand(
       const targetId = optional(args.targetId);
       if (targetId && !world.players[targetId]) throw new EngineError("target", "No such empire");
       const order: ClanOrder = {
-        id: randomUUID(),
+        id: cmdUuid(),
         byId: player.id,
         toId,
         kind,
@@ -297,7 +297,7 @@ export function ordersCommand(
       const targetId = optional(args.targetId);
       if (targetId && !world.players[targetId]) throw new EngineError("target", "No such empire");
       const ask: ClanAsk = {
-        id: randomUUID(),
+        id: cmdUuid(),
         byId: player.id,
         kind,
         what: optional(args.what),

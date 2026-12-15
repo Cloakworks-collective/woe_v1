@@ -20,13 +20,13 @@ import {
   type Age,
 } from "./ages";
 import { pushChronicle, readChronicle, deleteWorldRow, getDb, invalidateWorldCache, saveWorld, setActiveWorld } from "./store";
-import { commitWithRetry, sealAge, seedWorld } from "./world";
+import { commitWithRetry, sealAge, seedWorld, withServiceHeld } from "./world";
 import { BOT_PLAN, NEWCOMER_SHIELD_HOURS } from "../constants";
 
 /** The world row a newly opened age writes to. */
 export const worldIdFor = (age: Age) => `world-${age.id}`;
 
-export async function openAge(id: string): Promise<Age> {
+async function openAgeHeld(id: string): Promise<Age> {
   const age = await getAge(id);
   if (!age) throw new Error("No such age.");
   if (age.status !== "draft") throw new Error("Only a draft can be opened.");
@@ -61,7 +61,7 @@ export async function openAge(id: string): Promise<Age> {
 }
 
 /** End the open age: freeze its world and seal it. Returns the ended age. */
-export async function endAge(id: string): Promise<Age> {
+async function endAgeHeld(id: string): Promise<Age> {
   const age = await getAge(id);
   if (!age || age.status !== "open") throw new Error("Only the open age can be ended.");
   setActiveWorld(age.worldId!);
@@ -83,7 +83,7 @@ export async function endAge(id: string): Promise<Age> {
 }
 
 /** Remove an age and everything that belongs only to it. */
-export async function deleteAge(id: string): Promise<void> {
+async function deleteAgeHeld(id: string): Promise<void> {
   const age = await getAge(id);
   if (!age) throw new Error("No such age.");
   if (age.worldId) await deleteWorldRow(age.worldId);
@@ -95,3 +95,9 @@ export async function deleteAge(id: string): Promise<void> {
   await removeAge(id);
   invalidateWorldCache();
 }
+
+// Under the world service these write the database directly, so the service
+// is held (saved and paused) for each and reloads afterwards.
+export const openAge = (id: string): Promise<Age> => withServiceHeld(() => openAgeHeld(id));
+export const endAge = (id: string): Promise<Age> => withServiceHeld(() => endAgeHeld(id));
+export const deleteAge = (id: string): Promise<void> => withServiceHeld(() => deleteAgeHeld(id));

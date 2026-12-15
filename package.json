@@ -4,13 +4,14 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev --turbo",
+    "dev:all": "tsx --env-file-if-exists=.env.local scripts/devAll.ts",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
     "sim": "vitest run --config vitest.sim.config.ts",
     "woe": "node cli/woe.mjs",
     "typecheck": "tsc --noEmit",
-    "world-service": "tsx worldService/main.ts",
+    "world-service": "tsx --env-file-if-exists=.env.local worldService/main.ts",
     "bots": "tsx --env-file-if-exists=.env.local --env-file-if-exists=bots/.env bots/main.ts",
     "bots:sim": "tsx --env-file-if-exists=.env.local --env-file-if-exists=bots/.env bots/sim.ts",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts"
