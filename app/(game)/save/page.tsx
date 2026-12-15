@@ -48,7 +48,7 @@ export default async function SavePage() {
                 <span>Dev — save as a local account</span>
               </button>
             </form>
-            <p className="gate-note">No Supabase keys are set; this stands in for a real sign-in.</p>
+            <p className="gate-note">No sign-in is configured here; this stands in for a real one.</p>
           </div>
         ) : (
           <SignInButtons next="/" />

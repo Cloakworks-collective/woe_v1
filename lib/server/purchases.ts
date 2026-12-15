@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { getSupabaseClient, type World } from "./store";
+import { getDb, type World } from "./store";
 
 export type PurchaseKind = "age" | "lifetime";
 export type PurchaseSource = "stripe" | "emulator" | "admin";
@@ -107,7 +107,7 @@ function writeAll(all: Purchase[]): void {
 
 /** Every purchase of one account, newest first. */
 export async function purchasesOf(accountId: string): Promise<Purchase[]> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("purchases").select("*").eq("account_id", accountId).order("created_at", { ascending: false });
     if (error) throw new Error(`purchases: ${error.message}`);
@@ -120,7 +120,7 @@ export async function purchasesOf(accountId: string): Promise<Purchase[]> {
 
 /** Every purchase, newest first — the admin's ledger. */
 export async function allPurchases(limit = 500): Promise<Purchase[]> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("purchases").select("*").order("created_at", { ascending: false }).limit(limit);
     if (error) throw new Error(`purchases: ${error.message}`);
@@ -188,7 +188,7 @@ export async function recordPurchase(n: NewPurchase): Promise<Purchase> {
     createdAt: now,
     updatedAt: now,
   };
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     if (p.stripeSession) {
       const { data } = await sb.from("purchases").select("*").eq("stripe_session", p.stripeSession).maybeSingle();
@@ -216,7 +216,7 @@ export async function recordPurchase(n: NewPurchase): Promise<Purchase> {
 /** Change a purchase's status: a refund (by its Stripe payment) or an admin revoke (by id). */
 async function setStatus(match: { id?: string; stripePayment?: string }, status: PurchaseStatus): Promise<Purchase[]> {
   const now = new Date().toISOString();
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     let q = sb.from("purchases").update({ status, updated_at: now });
     q = match.id ? q.eq("id", match.id) : q.eq("stripe_payment", match.stripePayment!);

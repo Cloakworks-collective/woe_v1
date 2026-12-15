@@ -6,11 +6,11 @@
 // writes one, but a tick that stalled (or a local server, where nothing calls
 // /api/tick) left the Watchtower showing a picture days old. Refreshing costs
 // one write per turn at most — the next viewer finds it current. Without
-// Supabase the snapshot is built from the world on the spot.
+// a database the snapshot is built from the world on the spot.
 
 import { NextResponse } from "next/server";
 import { buildSpectatorSnapshot, latestSpectatorSnapshot, writeSpectatorSnapshot } from "@/lib/server/analytics";
-import { getSupabaseClient } from "@/lib/server/store";
+import { getDb } from "@/lib/server/store";
 import { getCurrentWorld } from "@/lib/server/world";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET() {
 
   let snap = await latestSpectatorSnapshot();
   const stale = !snap || snap.tick < world.meta.tickNumber || snap.eraName !== world.meta.eraName;
-  if (stale && getSupabaseClient()) {
+  if (stale && getDb()) {
     await writeSpectatorSnapshot(world);
     snap = await latestSpectatorSnapshot();
   }

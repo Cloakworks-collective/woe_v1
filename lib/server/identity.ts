@@ -3,20 +3,19 @@
 // Three credentials can answer it, and every caller gets the same shape back
 // whichever one it was:
 //
-//   a Supabase session   every human in a browser — guests included, as
-//                        Supabase anonymous users (spec/auth.md §3)
+//   a session            every human in a browser — guests included, as
+//                        Better Auth anonymous users (spec/auth.md §3)
 //   an API key           the CLI, and agents (lib/server/apiKeys.ts)
-//   the dev cookie       zero-setup local development ONLY: no Supabase keys
-//                        and not a production build
+//   the dev cookie       zero-setup local development ONLY: no database or
+//                        auth secret, and not a production build
 //
 // Nothing else in the codebase reads a session cookie or a bearer header.
 // lib/server/auth.ts turns an Actor into an empire; pages and routes use that.
 
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextRequest } from "next/server";
-import { supabaseAuthEnabled } from "../supabase/env";
-import { authServerClient } from "../supabase/server";
+import { auth, betterAuthEnabled } from "./betterAuth";
 import { findAccount, type AccountKind } from "./accounts";
 import { findKey } from "./apiKeys";
 import { operatorIsLive } from "./operators";
@@ -37,13 +36,13 @@ const DEV_COOKIE = "woe_dev_account";
  * Whether the plain-cookie dev login is available.
  *
  * It names an account by id with no proof at all, which is exactly as unsafe
- * as it sounds — so it exists only where there is no Supabase to ask AND the
+ * as it sounds — so it exists only where there is no real sign-in AND the
  * build is not a production one. Either condition failing turns it off; a
- * production deploy that forgot its Supabase keys gets no login rather than an
+ * production deploy that forgot its auth settings gets no login rather than an
  * open one.
  */
 export const devAuthEnabled = (): boolean =>
-  !supabaseAuthEnabled() && process.env.NODE_ENV !== "production";
+  !betterAuthEnabled() && process.env.NODE_ENV !== "production";
 
 export async function devSignIn(accountId: string): Promise<void> {
   if (!devAuthEnabled()) throw new Error("The dev login is not available here.");
@@ -60,23 +59,16 @@ export async function devSignIn(accountId: string): Promise<void> {
 /**
  * The person behind this request's browser session, or null.
  *
- * `getClaims` checks the token's signature against the project's public key
- * locally — no call to Supabase per page. The account id IS the Supabase user
- * id, and whether they are a guest is a claim in the token, so this touches no
- * database at all on the hot path.
+ * Better Auth keeps a short signed cookie cache of the session, so most pages
+ * read it without a database round trip. The account id IS the auth user id;
+ * a guest is an anonymous user.
  */
 export const sessionActor = cache(async (): Promise<Actor | null> => {
-  const sb = await authServerClient();
-  if (sb) {
-    const { data } = await sb.auth.getClaims();
-    const claims = data?.claims;
-    if (!claims?.sub) return null;
-    return {
-      accountId: claims.sub,
-      kind: "human",
-      verified: claims.is_anonymous !== true,
-      via: "session",
-    };
+  if (betterAuthEnabled()) {
+    const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+    const user = session?.user as { id: string; isAnonymous?: boolean | null } | undefined;
+    if (!user?.id) return null;
+    return { accountId: user.id, kind: "human", verified: user.isAnonymous !== true, via: "session" };
   }
   if (!devAuthEnabled()) return null;
   const id = (await cookies()).get(DEV_COOKIE)?.value;
@@ -88,8 +80,7 @@ export const sessionActor = cache(async (): Promise<Actor | null> => {
 
 /** End the browser session, whichever kind it is. */
 export async function signOut(): Promise<void> {
-  const sb = await authServerClient();
-  if (sb) await sb.auth.signOut({ scope: "local" });
+  if (betterAuthEnabled()) await auth.api.signOut({ headers: await headers() }).catch(() => {});
   (await cookies()).delete(DEV_COOKIE);
 }
 

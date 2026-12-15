@@ -10,7 +10,7 @@
 
 import { listedPlayers } from "./listed";
 import { rankingScore, totalPopulation } from "../engine";
-import { getSupabaseClient, type World } from "./store";
+import { getDb, type World } from "./store";
 import { clanHold, overlordHold } from "./world";
 
 const TOP_N = 25;
@@ -83,7 +83,7 @@ export function buildSpectatorSnapshot(world: World, nowMs = Date.now()): Specta
 /** Persist a snapshot (no-op without Supabase). Off the request path — call at
  *  the tick boundary; safe to fire-and-forget. Prunes old rows to bound growth. */
 export async function writeSpectatorSnapshot(world: World): Promise<void> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (!sb) return;
   const snap = buildSpectatorSnapshot(world);
   const { error } = await sb.from("spectator_snapshots").insert({
@@ -112,7 +112,7 @@ export async function writeSpectatorSnapshot(world: World): Promise<void> {
 
 /** The latest spectator snapshot (null without Supabase / no rows yet). */
 export async function latestSpectatorSnapshot(): Promise<SpectatorSnapshot | null> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (!sb) return null;
   const { data, error } = await sb
     .from("spectator_snapshots")

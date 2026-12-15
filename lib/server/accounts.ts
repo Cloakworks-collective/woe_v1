@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { getSupabaseClient } from "./store";
+import { getDb } from "./store";
 
 export type AccountKind = "human" | "agent";
 
@@ -63,7 +63,7 @@ function writeFile(f: AccountFile): void {
   fs.renameSync(tmp, FILE);
 }
 
-const usingSupabase = () => getSupabaseClient() !== null;
+const usingSupabase = () => getDb() !== null;
 
 /** The account tables live in their own migration (0004_accounts.sql), which
  *  a deployment can easily not have run yet — named so the error says so. */
@@ -98,7 +98,7 @@ const accountFromRow = (r: Row): Account => ({
 // ── Accounts ────────────────────────────────────────────────────────────────
 
 export async function findAccount(id: string): Promise<Account | null> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("accounts").select("*").eq("id", id).maybeSingle();
     if (error) fail(error.message);
@@ -108,7 +108,7 @@ export async function findAccount(id: string): Promise<Account | null> {
 }
 
 export async function listAccounts(): Promise<Account[]> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("accounts").select("*").order("created_at", { ascending: false });
     if (error) fail(error.message);
@@ -137,7 +137,7 @@ export async function createAccount(a: {
     operatorId: a.operatorId,
     createdAt: now,
   };
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb
       .from("accounts")
@@ -181,7 +181,7 @@ export async function ensureAccount(id: string, verified: boolean): Promise<Acco
   }
   if (verified && !existing.verifiedAt) {
     const now = new Date().toISOString();
-    const sb = getSupabaseClient();
+    const sb = getDb();
     if (sb) {
       const { error } = await sb.from("accounts").update({ verified_at: now }).eq("id", id);
       if (error) fail(error.message);
@@ -199,7 +199,7 @@ export async function ensureAccount(id: string, verified: boolean): Promise<Acco
 /** Remove an account outright — a guest whose kingdom was claimed by a real
  *  account, or whose 72 hours ran out. */
 export async function deleteAccount(id: string): Promise<void> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { error } = await sb.from("accounts").delete().eq("id", id);
     if (error) fail(error.message);
@@ -212,7 +212,7 @@ export async function deleteAccount(id: string): Promise<void> {
 
 export async function touchAccount(id: string): Promise<void> {
   const now = new Date().toISOString();
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     await sb.from("accounts").update({ last_seen_at: now }).eq("id", id);
     return;
@@ -223,6 +223,6 @@ export async function touchAccount(id: string): Promise<void> {
   writeFile(f);
 }
 
-export async function accountStoreMode(): Promise<"supabase" | "file"> {
-  return usingSupabase() ? "supabase" : "file";
+export async function accountStoreMode(): Promise<"postgres" | "file"> {
+  return usingSupabase() ? "postgres" : "file";
 }

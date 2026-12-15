@@ -1,12 +1,11 @@
 // World persistence, dual-mode behind one async interface:
-//  - Supabase Postgres (world_docs, versioned JSONB) when env keys exist —
-//    real persistence, works on serverless.
+//  - Postgres (world_docs, versioned JSONB) when DATABASE_URL is set —
+//    real persistence (lib/server/db.ts).
 //  - JSON file store (data/world.json) otherwise — zero-setup local dev.
-// The normalized schema (0001_init.sql) takes over in a later decomposition.
 
 import fs from "node:fs";
 import path from "node:path";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { db, type Db } from "./db";
 import { BATTLE_REPORT_DAYS, COVERT_LOG_DAYS, TURNS_PER_DAY } from "../constants";
 import { bindLogStore, dropWorldLogs, fileLog, flushOutbox, pruneLogs, readLogRows, readLogs, type LogKind, type LogQuery, type LogRow } from "./logs";
 
@@ -165,7 +164,6 @@ const g = globalThis as unknown as {
   /** Which world row is in play: the open (or last) age's. See setActiveWorld. */
   __woeWorldId?: string;
   __woeWorldVersions?: WeakMap<World, number>;
-  __woeSb?: SupabaseClient;
 };
 
 /**
@@ -212,47 +210,18 @@ export function cloneWorld(world: World): World {
   return copy;
 }
 
-/**
- * Every Supabase read must actually reach Supabase.
- *
- * Inside a Server Component render, React memoizes identical GET `fetch`es for
- * the life of the request — and the world read is the same URL every time. So
- * a `commitWithRetry` that lost its compare-and-swap would "reload", be handed
- * the same stale row from the memo, and lose again at the same version until
- * its attempts ran out ("version N was overtaken" on a page load). React skips
- * the memo for any request carrying an AbortSignal, so we always carry one;
- * `no-store` keeps Next's data cache out of it as well.
- */
-const unmemoizedFetch: typeof fetch = (input, init) =>
-  fetch(input, {
-    ...init,
-    cache: "no-store",
-    signal: init?.signal ?? new AbortController().signal,
-  });
-
-function supabase(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  if (!g.__woeSb) {
-    g.__woeSb = createClient(url, key, {
-      auth: { persistSession: false },
-      global: { fetch: unmemoizedFetch },
-    });
-  }
-  return g.__woeSb;
+function supabase(): Db | null {
+  return db();
 }
 
 bindLogStore(() => supabase());
 
-export function storeMode(): "supabase" | "file" {
-  return supabase() ? "supabase" : "file";
+export function storeMode(): "postgres" | "file" {
+  return supabase() ? "postgres" : "file";
 }
 
-/** The shared Supabase client (or null when unconfigured) — for the durable
- *  read-heavy edges in §14.4 (spectator snapshots), which live in their own
- *  tables rather than the world blob. */
-export function getSupabaseClient(): SupabaseClient | null {
+/** The database (or null when DATABASE_URL is unset: the dev file store). */
+export function getDb(): Db | null {
   return supabase();
 }
 
@@ -302,7 +271,7 @@ export async function deleteWorldRow(id: string): Promise<void> {
       await sb.from("world_docs").delete().in("id", ids.slice(i, i + 100).map(battleRowId));
     }
     const { error } = await sb.from("world_docs").delete().eq("id", id);
-    if (error) throw new Error(`Supabase delete failed: ${error.message}`);
+    if (error) throw new Error(`database delete failed: ${error.message}`);
   } else {
     g.__woeWorldId = id;
     try {
@@ -345,7 +314,7 @@ export async function loadWorld(opts: { forceReload?: boolean } = {}): Promise<W
       .select("doc, version")
       .eq("id", activeWorldId())
       .maybeSingle();
-    if (error) throw new Error(`Supabase load failed: ${error.message}`);
+    if (error) throw new Error(`database load failed: ${error.message}`);
     if (!data) return null; // no row yet — an untagged world will INSERT
     const world = adoptLegacyLogs(data.doc as World);
     versions.set(world, data.version as number);
@@ -402,7 +371,7 @@ export async function saveWorld(world: World): Promise<void> {
         .insert({ id: activeWorldId(), doc: world, version: nextVersion, updated_at: stamp });
       if (error) {
         if (isUniqueViolation(error)) throw new WorldConflictError("world row already created");
-        throw new Error(`Supabase save failed: ${error.message}`);
+        throw new Error(`database save failed: ${error.message}`);
       }
     } else {
       // Guarded update: only rows still at `expected` are touched. Zero rows
@@ -413,7 +382,7 @@ export async function saveWorld(world: World): Promise<void> {
         .eq("id", activeWorldId())
         .eq("version", expected)
         .select("version");
-      if (error) throw new Error(`Supabase save failed: ${error.message}`);
+      if (error) throw new Error(`database save failed: ${error.message}`);
       if (!data || data.length === 0) {
         throw new WorldConflictError(`version ${expected} was overtaken`);
       }

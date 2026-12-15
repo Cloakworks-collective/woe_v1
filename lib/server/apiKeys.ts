@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { getSupabaseClient } from "./store";
+import { getDb } from "./store";
 
 export type KeyKind = "player" | "agent" | "operator";
 
@@ -89,7 +89,7 @@ export async function mintKey(k: {
 }): Promise<{ key: ApiKey; secret: string }> {
   const secret = newKeySecret(k.kind);
   const keyHash = hashKey(secret);
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb
       .from("api_keys")
@@ -133,7 +133,7 @@ export async function findKey(secret: string): Promise<ApiKey | null> {
   const s = secret.trim();
   if (!s.startsWith("woe_")) return null; // a blank box or a pasted password never reaches the table
   const keyHash = hashKey(s);
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("api_keys").select("*").eq("key_hash", keyHash).maybeSingle();
     if (error) throw new Error(`api_keys: ${error.message}`);
@@ -152,7 +152,7 @@ export async function findKey(secret: string): Promise<ApiKey | null> {
 }
 
 export async function listKeysForAccount(accountId: string): Promise<ApiKey[]> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb
       .from("api_keys")
@@ -171,7 +171,7 @@ export async function listKeysForAccount(accountId: string): Promise<ApiKey[]> {
 /** Revoke one key. `ownerAccountId` scopes it, so a player can only kill their own. */
 export async function revokeKey(id: string, ownerAccountId?: string): Promise<void> {
   const now = new Date().toISOString();
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     let q = sb.from("api_keys").update({ revoked_at: now }).eq("id", id);
     if (ownerAccountId) q = q.eq("account_id", ownerAccountId);

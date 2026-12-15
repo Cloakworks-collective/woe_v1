@@ -128,8 +128,8 @@ export default function TermsPage() {
         </p>
         <h3>Who helps us</h3>
         <p>
-          The game runs on services from Vercel (hosting), Supabase (database and sign-in), Stripe (payments) and
-          Cloudflare Turnstile (bot checks). Each handles data only to provide its part of the service.
+          The game runs on services from Railway (hosting and database), Google (sign-in), Stripe (payments) and
+          Cloudflare (network and bot checks). Each handles data only to provide its part of the service.
         </p>
         <h3>Cookies</h3>
         <p>

@@ -70,7 +70,7 @@ const safePath = (raw: string): string => (/^\/(?![/\\])/.test(raw) ? raw : "");
  * Found this age's empire.
  *
  * WHO is founding was settled before this ran. In the browser the founding
- * form signs a newcomer in as a guest — a Supabase anonymous user — and only
+ * form signs a newcomer in as a guest — an anonymous sign-in — and only
  * then calls this, so that sign-in is made from the player's own address and
  * no anonymous user exists for a visitor who never submits the form
  * (spec/auth.md §3). All this action does is read the session it is handed.
@@ -85,7 +85,7 @@ export async function createEmpire(formData: FormData): Promise<void> {
 
   let actor = await sessionActor();
   if (!actor && devAuthEnabled()) {
-    // Zero-setup dev: no Supabase to sign in with, so mint a local guest. The
+    // Zero-setup dev: no real sign-in configured, so mint a local guest. The
     // dev panel on /login can verify it, to exercise the save flow.
     const account = await createAccount({});
     await devSignIn(account.id);
@@ -166,7 +166,7 @@ export async function completeSignIn(next: string): Promise<void> {
  * Zero-setup dev only: stand in for "signed in with Google".
  *
  * Mints a verified local account and runs the same claim the real flow runs,
- * so the save path can be exercised with no Supabase project at all.
+ * so the save path can be exercised with no sign-in service at all.
  */
 export async function devVerify(): Promise<void> {
   if (!devAuthEnabled()) toLogin("The dev login is not available here.");

@@ -18,15 +18,15 @@ const COOKIE = "woe_claim";
 const TTL_MS = 15 * 60 * 1000; // long enough for a provider's consent screen or an emailed code
 
 /**
- * The signing key. `AUTH_COOKIE_SECRET` if set; otherwise derived from the
- * service-role key, which every Supabase deployment already has and which
- * never leaves the server — so there is no extra secret to remember to set.
+ * The signing key. `AUTH_COOKIE_SECRET` if set; otherwise the Better Auth
+ * secret, which every deployment already has and which never leaves the
+ * server — so there is no extra secret to remember to set.
  * In zero-setup dev there is nothing worth forging, and a fixed key will do.
  */
 function key(): string {
   return (
     process.env.AUTH_COOKIE_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.BETTER_AUTH_SECRET ||
     (process.env.NODE_ENV !== "production" ? "woe-dev-claim-key" : "")
   );
 }

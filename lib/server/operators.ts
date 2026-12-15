@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { getSupabaseClient } from "./store";
+import { getDb } from "./store";
 
 export interface Operator {
   id: string;
@@ -49,7 +49,7 @@ const fromRow = (r: Row): Operator => ({
 });
 
 export async function findOperator(id: string): Promise<Operator | null> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("operators").select("*").eq("id", id).maybeSingle();
     if (error) throw new Error(`operators: ${error.message}`);
@@ -65,7 +65,7 @@ export async function operatorIsLive(id: string): Promise<boolean> {
 }
 
 export async function listOperators(): Promise<Operator[]> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("operators").select("*").order("created_at", { ascending: false });
     if (error) throw new Error(`operators: ${error.message}`);
@@ -75,7 +75,7 @@ export async function listOperators(): Promise<Operator[]> {
 }
 
 export async function createOperator(label: string, botCap = 20): Promise<Operator> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { data, error } = await sb.from("operators").insert({ label, bot_cap: botCap }).select("*").single();
     if (error) throw new Error(`operators: ${error.message}`);
@@ -88,7 +88,7 @@ export async function createOperator(label: string, botCap = 20): Promise<Operat
 
 export async function revokeOperator(id: string): Promise<void> {
   const now = new Date().toISOString();
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { error } = await sb.from("operators").update({ revoked_at: now }).eq("id", id);
     if (error) throw new Error(`operators: ${error.message}`);

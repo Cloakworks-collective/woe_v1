@@ -22,7 +22,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "./db";
 
 export type LogKind = "covert" | "inbox" | "battle" | "battle_full" | "chronicle" | "message";
 
@@ -121,7 +121,7 @@ function merge(table: LogRow[], outbox: LogRow[], q: LogQuery): LogRow[] {
 // ── Backends ───────────────────────────────────────────────────────────────
 
 interface Backend {
-  name: "supabase" | "file" | "memory";
+  name: "postgres" | "file" | "memory";
   upsert(worldId: string, rows: LogRow[]): Promise<void>;
   query(worldId: string, q: LogQuery): Promise<LogRow[]>;
   prune(worldId: string, kind: LogKind, beforeTick: number): Promise<void>;
@@ -253,9 +253,9 @@ const fileBackend: Backend = {
 const SELECT = "id, kind, keys, tick, n, at, doc";
 const PAGE = 1000;
 
-function supabaseBackend(sb: SupabaseClient): Backend {
+function supabaseBackend(sb: Db): Backend {
   return {
-    name: "supabase",
+    name: "postgres",
     async upsert(worldId, rows) {
       for (let i = 0; i < rows.length; i += 500) {
         const batch = rows.slice(i, i + 500).map((r) => ({ world_id: worldId, ...r }));
@@ -297,10 +297,10 @@ function supabaseBackend(sb: SupabaseClient): Backend {
   };
 }
 
-let supabaseFor: () => SupabaseClient | null = () => null;
+let supabaseFor: () => Db | null = () => null;
 
 /** Hand this file the store's Supabase client (store.ts calls it once). */
-export function bindLogStore(client: () => SupabaseClient | null): void {
+export function bindLogStore(client: () => Db | null): void {
   supabaseFor = client;
 }
 

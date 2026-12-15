@@ -107,7 +107,7 @@ export default async function LoginPage({
   // so the page can say so plainly instead of pretending they are a stranger.
   const actor = await sessionActor();
   const returning = Boolean(actor?.verified) && !sessionId;
-  // No Supabase keys and not a production build: sign-in is a local stand-in.
+  // No real sign-in configured and not a production build: a local stand-in.
   const devAuth = devAuthEnabled();
 
   // Entering an existing empire without its token is a debug power, so it lives
@@ -134,7 +134,7 @@ export default async function LoginPage({
         <a className="lp-watch" href="/spectate">Watch the realm live →</a>
       </header>
 
-      <FoundingForm>
+      <FoundingForm signIn={!devAuth}>
         <section className="lp-hero">
           {err && (
             <div className="lp-flash">
@@ -230,7 +230,7 @@ export default async function LoginPage({
                 <span>Dev — enter as a saved account</span>
               </button>
             </form>
-            <p className="gate-note">No Supabase keys are set, so this local stand-in replaces Google, Discord and email.</p>
+            <p className="gate-note">No sign-in is configured here (no database or auth secret), so this local stand-in replaces Google.</p>
           </div>
         ) : (
           <>

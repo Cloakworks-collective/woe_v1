@@ -1,6 +1,6 @@
 // From a person to an empire.
 //
-// WHO is asking is lib/server/identity.ts — a Supabase session, an API key, or
+// WHO is asking is lib/server/identity.ts — a browser session, an API key, or
 // the dev cookie, all reduced to one Actor. This file answers the next
 // question: which account is that, and which empire does it rule this age.
 //
@@ -29,7 +29,7 @@ export async function currentAccountId(): Promise<string | null> {
  * The signed-in account, or null. Never redirects — a stranger is a normal
  * state on the public pages, and the game's own pages decide what to do about it.
  *
- * Creates the account row on first sight: Supabase owns sign-in, so a valid
+ * Creates the account row on first sight: Better Auth owns sign-in, so a valid
  * session is the first this side ever hears of a new person.
  */
 export async function currentAccount(): Promise<Account | null> {

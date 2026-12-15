@@ -3,22 +3,21 @@
 // The founding form — where a stranger becomes a guest.
 //
 // Nothing is created for a visitor until they submit this. On submit, and only
-// if nobody is signed in, the BROWSER asks Supabase for an anonymous session
-// and then hands the form to the server. Doing the sign-in here rather than in
-// the server action is deliberate: Supabase limits anonymous sign-ins per IP
-// address, and from the server every player would share the deployment's
-// (spec/auth.md §3).
+// if nobody is signed in, the BROWSER asks Better Auth for an anonymous
+// session and then hands the form to the server. Doing the sign-in here rather
+// than in the server action keeps rate limits per player address, not per
+// server (spec/auth.md §3).
 //
-// With no Supabase configured (zero-setup dev) the server action mints a local
-// guest itself, so this simply passes the form through.
+// With no real sign-in configured (zero-setup dev, `signIn` false) the server
+// action mints a local guest itself, so this simply passes the form through.
 
 import { useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { createEmpire } from "@/app/actions";
-import { authBrowserClient } from "@/lib/supabase/browser";
+import { authClient } from "@/lib/authClient";
 
 function explain(message: string): string {
-  if (/anonymous sign-?ins are disabled/i.test(message)) {
+  if (/anonymous/i.test(message) && /disabled|not enabled|not found/i.test(message)) {
     return "Guest play is not switched on for this realm yet. Sign in below instead.";
   }
   if (/rate limit|too many/i.test(message)) {
@@ -27,7 +26,7 @@ function explain(message: string): string {
   return `The gate would not open: ${message}`;
 }
 
-export function FoundingForm({ children }: { children: ReactNode }) {
+export function FoundingForm({ children, signIn }: { children: ReactNode; signIn: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   async function found(formData: FormData) {
@@ -38,18 +37,16 @@ export function FoundingForm({ children }: { children: ReactNode }) {
       setError("Name your empire (2+ letters).");
       return;
     }
-    const supabase = authBrowserClient();
-    if (supabase) {
-      // Ask Supabase, not the cookie. A session token stays valid for up to an
-      // hour after its user is deleted — which is exactly the state of a guest
-      // whose 72 hours just ran out. Founding on that token would bind the new
-      // kingdom to a sign-in that no longer exists.
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) {
-        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-        const { error: failed } = await supabase.auth.signInAnonymously();
+    if (signIn) {
+      // Ask the server, bypassing the cookie cache: a guest whose 72 hours
+      // just ran out has a cached session for a user that no longer exists,
+      // and founding on it would bind the kingdom to nothing.
+      const { data } = await authClient.getSession({ query: { disableCookieCache: true } });
+      if (!data?.user) {
+        await authClient.signOut().catch(() => {});
+        const { error: failed } = await authClient.signIn.anonymous();
         if (failed) {
-          setError(explain(failed.message));
+          setError(explain(failed.message ?? "Sign-in failed."));
           return;
         }
       }

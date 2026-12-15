@@ -9,20 +9,18 @@
 // list for the next one, and deleting something already gone is not an error.
 
 import { deleteAccount, findAccount } from "./accounts";
-import { getSupabaseClient } from "./store";
+import { getDb } from "./store";
 import { commitWithRetry, getWorld } from "./world";
 
-/** Delete a guest's account row and, in Supabase mode, its anonymous user. */
+/** Delete a guest's account row and its anonymous sign-in user. */
 export async function removeGuestAccount(accountId: string): Promise<void> {
   const account = await findAccount(accountId);
   // Never a verified account, whatever the list says: this is the one code
   // path that deletes a person, so it checks for itself.
   if (account?.verifiedAt || account?.kind === "agent") return;
-  const sb = getSupabaseClient();
-  if (sb) {
-    const { error } = await sb.auth.admin.deleteUser(accountId);
-    if (error && !/not found/i.test(error.message)) throw new Error(`guest sweep: ${error.message}`);
-  }
+  const sb = getDb();
+  // Its sessions and sign-in links go with it (on delete cascade).
+  if (sb) await sb.query("delete from auth_user where id = $1 and \"isAnonymous\" is true", [accountId]);
   if (account) await deleteAccount(accountId);
 }
 

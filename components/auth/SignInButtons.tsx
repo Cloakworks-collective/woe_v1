@@ -1,17 +1,16 @@
 "use client";
 
-// Google · Discord · email — for a returning player, and for a guest saving
-// their kingdom. The same three buttons do both: "save" is an ordinary sign-in,
-// and the server moves the guest's empire to whichever account comes back
-// (app/actions.ts: beginSave → completeSignIn).
+// Google — for a returning player, and for a guest saving their kingdom. The
+// same button does both: "save" is an ordinary sign-in, and the server moves
+// the guest's empire to whichever account comes back (app/actions.ts:
+// beginSave → completeSignIn). Email codes and Discord come later.
 //
-// Every call to Supabase is made from here, in the browser (spec/auth.md §3).
+// The sign-in call is made from here, in the browser (spec/auth.md §3).
 
 import { useState } from "react";
 import { beginSave, completeSignIn } from "@/app/actions";
-import { authBrowserClient } from "@/lib/supabase/browser";
+import { authClient } from "@/lib/authClient";
 
-type Provider = "google" | "discord";
 
 function GoogleMark() {
   return (
@@ -24,93 +23,33 @@ function GoogleMark() {
   );
 }
 
-function DiscordMark() {
-  return (
-    <svg viewBox="0 0 127.14 96.36" width="20" height="16" aria-hidden>
-      <path
-        fill="#5865F2"
-        d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"
-      />
-    </svg>
-  );
-}
-
-function MailMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="3" y="5" width="18" height="14" rx="1.5" />
-      <path d="M3.5 6.5 12 13l8.5-6.5" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function explain(message: string): string {
-  if (/provider is not enabled|unsupported provider/i.test(message)) {
+  if (/provider not found|not enabled|unsupported provider/i.test(message)) {
     return "That sign-in is not switched on for this realm yet.";
   }
-  if (/rate limit|too many|only request this after/i.test(message)) {
-    return "Too many tries just now — wait a minute and try again.";
-  }
-  if (/expired|invalid/i.test(message)) return "That code is wrong or has expired. Send a fresh one.";
+  if (/rate limit|too many/i.test(message)) return "Too many tries just now — wait a minute and try again.";
   return message;
 }
 
 export function SignInButtons({ next = "" }: { next?: string }) {
-  const [busy, setBusy] = useState<Provider | "email" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
 
-  const supabase = authBrowserClient();
-  if (!supabase) return null; // zero-setup dev — the page shows the dev door instead
-
-  const callback = () =>
-    `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`;
-
-  async function withProvider(provider: Provider) {
+  async function withGoogle() {
     setError(null);
-    setBusy(provider);
+    setBusy(true);
     // Remember a guest before their session is replaced — see claim.ts.
     await beginSave();
-    const { error: failed } = await supabase!.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: callback() },
+    const { error: failed } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: `/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
+      errorCallbackURL: "/auth/callback",
     });
     if (failed) {
-      setError(explain(failed.message));
-      setBusy(null);
+      setError(explain(failed.message ?? "Sign-in failed."));
+      setBusy(false);
     }
-    // On success the browser is already leaving for the provider.
-  }
-
-  async function sendCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy("email");
-    await beginSave();
-    const { error: failed } = await supabase!.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: true, emailRedirectTo: callback() },
-    });
-    setBusy(null);
-    if (failed) setError(explain(failed.message));
-    else setSentTo(email.trim());
-  }
-
-  async function checkCode(e: React.FormEvent) {
-    e.preventDefault();
-    if (!sentTo) return;
-    setError(null);
-    setBusy("email");
-    const { error: failed } = await supabase!.auth.verifyOtp({ email: sentTo, token: code.trim(), type: "email" });
-    if (failed) {
-      setError(explain(failed.message));
-      setBusy(null);
-      return;
-    }
-    await completeSignIn(next);
+    // On success the browser is already leaving for Google.
   }
 
   return (
@@ -120,74 +59,10 @@ export function SignInButtons({ next = "" }: { next?: string }) {
           {error}
         </p>
       )}
-      <button type="button" className="gate-key" disabled={busy !== null} onClick={() => withProvider("google")}>
+      <button type="button" className="gate-key" disabled={busy} onClick={withGoogle}>
         <span className="gate-key-mark"><GoogleMark /></span>
-        <span>{busy === "google" ? "Opening Google…" : "Continue with Google"}</span>
+        <span>{busy ? "Opening Google…" : "Continue with Google"}</span>
       </button>
-      <button type="button" className="gate-key" disabled={busy !== null} onClick={() => withProvider("discord")}>
-        <span className="gate-key-mark"><DiscordMark /></span>
-        <span>{busy === "discord" ? "Opening Discord…" : "Continue with Discord"}</span>
-      </button>
-
-      {!emailOpen ? (
-        <button type="button" className="gate-key" disabled={busy !== null} onClick={() => setEmailOpen(true)}>
-          <span className="gate-key-mark"><MailMark /></span>
-          <span>Continue with email</span>
-        </button>
-      ) : !sentTo ? (
-        <form className="gate-mail" onSubmit={sendCode}>
-          <label htmlFor="gate-email">Your email — we send a one-time code, no password</label>
-          <div className="gate-mail-row">
-            <input
-              id="gate-email"
-              type="email"
-              required
-              autoFocus
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <button className="mst-throne-chip" type="submit" disabled={busy !== null}>
-              {busy === "email" ? "Sending…" : "Send code"}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <form className="gate-mail" onSubmit={checkCode}>
-          <label htmlFor="gate-code">
-            Code sent to <b>{sentTo}</b> — enter it here
-          </label>
-          <div className="gate-mail-row">
-            <input
-              id="gate-code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete="one-time-code"
-              required
-              autoFocus
-              maxLength={8}
-              placeholder="code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <button className="mst-throne-chip" type="submit" disabled={busy !== null}>
-              {busy === "email" ? "Checking…" : "Enter"}
-            </button>
-          </div>
-          <button
-            type="button"
-            className="gate-mail-again"
-            onClick={() => {
-              setSentTo(null);
-              setCode("");
-              setError(null);
-            }}
-          >
-            Use a different email
-          </button>
-        </form>
-      )}
     </div>
   );
 }

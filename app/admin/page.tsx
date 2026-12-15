@@ -122,15 +122,15 @@ export default async function AdminOverview({
           />
           <Vital
             label="World store"
-            value={storeMode() === "supabase" ? "Supabase" : "local file"}
-            sub={storeMode() === "supabase" ? "durable" : "data/world.json — dev only"}
-            tone={storeMode() === "supabase" ? "good" : "warn"}
+            value={storeMode() === "postgres" ? "Postgres" : "local file"}
+            sub={storeMode() === "postgres" ? "durable" : "data/world.json — dev only"}
+            tone={storeMode() === "postgres" ? "good" : "warn"}
           />
           <Vital
             label="Account store"
-            value={accountMode === "supabase" ? "Supabase" : "local file"}
-            sub={accountMode === "supabase" ? "outlives eras" : "data/forum.json — dev only"}
-            tone={accountMode === "supabase" ? "good" : "warn"}
+            value={accountMode === "postgres" ? "Postgres" : "local file"}
+            sub={accountMode === "postgres" ? "outlives eras" : "data/forum.json — dev only"}
+            tone={accountMode === "postgres" ? "good" : "warn"}
           />
           <Vital
             label={winner ? "Age decided" : "Crown"}

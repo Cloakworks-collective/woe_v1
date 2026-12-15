@@ -318,7 +318,7 @@ setInterval(() => {
     if (world.meta.tickNumber !== before) {
       dirtySinceSnapshot = true;
       stateRev += 1;
-      // §14.4: publish the durable spectator snapshot (no-op without Supabase).
+      // §14.4: publish the durable spectator snapshot (no-op without a database).
       // Fire-and-forget — buildSpectatorSnapshot captures state synchronously
       // before any await, so it can't observe a later command's mutation.
       writeSpectatorSnapshot(world).catch((e) => log(`snapshot write failed: ${e?.message ?? e}`));

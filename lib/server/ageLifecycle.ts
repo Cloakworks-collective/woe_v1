@@ -19,7 +19,7 @@ import {
   removeAge,
   type Age,
 } from "./ages";
-import { pushChronicle, readChronicle, deleteWorldRow, getSupabaseClient, invalidateWorldCache, saveWorld, setActiveWorld } from "./store";
+import { pushChronicle, readChronicle, deleteWorldRow, getDb, invalidateWorldCache, saveWorld, setActiveWorld } from "./store";
 import { commitWithRetry, sealAge, seedWorld } from "./world";
 import { BOT_PLAN, NEWCOMER_SHIELD_HOURS } from "../constants";
 
@@ -87,7 +87,7 @@ export async function deleteAge(id: string): Promise<void> {
   const age = await getAge(id);
   if (!age) throw new Error("No such age.");
   if (age.worldId) await deleteWorldRow(age.worldId);
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb && age.status !== "draft") {
     // Spectator snapshots are kept by era number and name.
     await sb.from("spectator_snapshots").delete().eq("era_number", age.number).eq("era_name", age.name);

@@ -24,7 +24,7 @@ import {
   type Ruleset,
 } from "../constants/rules";
 import {
-  getSupabaseClient,
+  getDb,
   LEGACY_WORLD_ID,
   loadWorld,
   setActiveWorld,
@@ -139,7 +139,7 @@ export function invalidateAges(): void {
 
 export async function listAges(opts: { fresh?: boolean } = {}): Promise<Age[]> {
   if (!opts.fresh && g.__woeAges && Date.now() - (g.__woeAgesAt ?? 0) < CACHE_TTL_MS) return g.__woeAges;
-  const sb = getSupabaseClient();
+  const sb = getDb();
   let ages: Age[];
   if (sb) {
     const { data, error } = await sb.from("ages").select("*").order("created_at", { ascending: true });
@@ -165,7 +165,7 @@ export async function getAge(id: string): Promise<Age | undefined> {
 }
 
 async function writeAge(age: Age): Promise<void> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { error } = await sb.from("ages").upsert(toRow(age));
     if (error) throw new Error(`ages: ${error.message}`);
@@ -179,7 +179,7 @@ async function writeAge(age: Age): Promise<void> {
 }
 
 async function removeAge(id: string): Promise<void> {
-  const sb = getSupabaseClient();
+  const sb = getDb();
   if (sb) {
     const { error } = await sb.from("ages").delete().eq("id", id);
     if (error) throw new Error(`ages: ${error.message}`);
@@ -239,7 +239,7 @@ export async function ageInPlay(legacyWorld: () => Promise<World | null>): Promi
   // Local play (no Supabase), first run: open an age at once so the game is
   // playable without the admin console. Never with Supabase, and never once
   // the ages file exists — deleting the last age must leave none open.
-  if (ages.length === 0 && !getSupabaseClient() && !fs.existsSync(AGES_FILE)) {
+  if (ages.length === 0 && !getDb() && !fs.existsSync(AGES_FILE)) {
     const first = await createDraft({ name: "The First Dawn", beta: false });
     ages = [await markOpen(first, `world-${first.id}`)];
   }
