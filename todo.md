@@ -228,9 +228,7 @@ Bots
 Operations
 - [x] Cost: Development averages ~0.67 GB RAM, ~0.06 vCPU with 100 bots,
       about $8/month running 24/7.
-- [ ] Backups: Railway Hobby has NO Postgres backups (volume backups and
-      PITR are Pro). USER decides: Pro ($20/month) or our own nightly dump
-      to off-site storage (e.g. Cloudflare R2, free tier).
+- Backups: see "Postgres backups" under Later.
 - [ ] healthchecks.io alert (Phase 4 account first).
 
 ## Phase 4 · Beta-ready (alongside Phases 1–3)
@@ -270,6 +268,18 @@ grants it to testers).
 ---
 
 # Later — after the beta is running
+
+## Postgres backups
+
+Railway's Hobby plan has no Postgres backups: volume backups and
+point-in-time restore are Pro only (checked 2026-12-14). Pick one:
+
+- [ ] **A. Railway Pro** ($20/month): managed volume backups and
+      point-in-time restore. USER upgrades; nothing to build.
+- [ ] **B. Our own nightly dump to Cloudflare R2** (free tier): the world
+      service writes a logical dump each night, keeps 14 days, plus a
+      restore script tested once. USER gives the Cloudflare token R2
+      permission; Claude builds it.
 
 ## Email (sign-in codes and any mail)
 
