@@ -212,3 +212,18 @@ damage states, icons) into `public/art/`. It is not used at runtime.
 |---|---|---|
 | Stripe | when Charter sales open | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (MCP: `https://mcp.stripe.com`) |
 | Contact address | the Terms page | `NEXT_PUBLIC_CONTACT_EMAIL` |
+
+## Railway service settings (Development, 2026-12-14)
+
+Set on each service through the API (Railway retired railway.json):
+
+| Service | Build | Start | Before deploy | Health check | Notes |
+|---|---|---|---|---|---|
+| web | `pnpm build` | `pnpm exec next start -H :: -p 3000` | `pnpm db:migrate` | `/api/health` | domain `dev.warofempires.xyz` |
+| world | none | `pnpm world-service` | `pnpm db:migrate` | `/health` | 1 replica, volume at `/data` |
+| bots | none | `pnpm bots` | — | — | 1 replica; memory saved to Postgres |
+| Postgres | template | | | | private only |
+
+Private addresses: `web.railway.internal:3000`, `world.railway.internal:4000`,
+`bots.railway.internal:8790`. Deploy from this machine with
+`railway up --service <name>` until the GitHub app is installed.

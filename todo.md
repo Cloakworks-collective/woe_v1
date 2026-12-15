@@ -158,28 +158,34 @@ runs the tick; there is no cron)
 the world service, the web app and the bots, writing local secrets once.
 
 **1f · Railway config**
-- [x] Three services from one repo (2026-12-14): `railway/web.json`,
-      `railway/world.json`, `railway/bots.json` (Railpack, no Dockerfile;
-      each service's config path set in Railway). Migrations run before each
-      web and world deploy; health checks `/api/health` and `/health`.
-      Dockerfiles and `fly.toml` removed.
+- [x] Three services from one repo (2026-12-14). Railway retired
+      railway.json, so each service's settings live on the service (set
+      through the API; listed in docs/infrastructure.md): Railpack builds,
+      migrations before web and world deploys, health checks `/api/health`
+      and `/health`, one replica each. Dockerfiles and `fly.toml` removed.
 
 ## Phase 2 · Development environment on Railway
 
-- [ ] Services `web`, `world` (+ volume for `snapshot.json` and
-      `commands.jsonl`), `bots`, Postgres; reached over the private network.
-- [ ] Variables: Stripe sandbox keys, auth secrets and Google OAuth ids,
-      Turnstile keys, `WORLD_SERVICE_SECRET`, a dev `ADMIN_PASSWORD`.
-- [ ] Deploy from the `dev` branch on every push, with "Wait for CI".
-- [ ] DNS: `dev.warofempires.xyz` (proxied) → Development `web`; custom domain
-      on Railway.
-- [ ] Turnstile widget for both hostnames.
-- [ ] Stripe sandbox webhook → `https://dev.warofempires.xyz/api/stripe/webhook`
-      (`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-      `charge.refunded`, `charge.dispute.created`); secret into Development's
-      `STRIPE_WEBHOOK_SECRET`.
-- [ ] Open a test age; mint an operator key; bot plan 100 bots (2 bot clans of
-      16), rules only.
+Live 2026-12-14 at https://dev.warofempires.xyz (Railway project `woe`,
+environment `Development`).
+
+- [x] Services `web`, `world` (+ volume at /data), `bots`, Postgres, on the
+      private network. Bot memory is in Postgres (no volume for `bots`).
+- [x] Variables: Stripe sandbox keys and webhook secret, Better Auth secret
+      and URL, Google ids, Turnstile keys, world service secret, bot admin
+      secret and operator key, a dev `ADMIN_PASSWORD` (in `.env.local` as
+      `DEV_ADMIN_PASSWORD`).
+- [x] `dev.warofempires.xyz`: Railway custom domain (verified, certificate
+      valid), Cloudflare CNAME proxied, Full (strict).
+- [x] Stripe sandbox webhook → `https://dev.warofempires.xyz/api/stripe/webhook`
+      (4 events).
+- [x] "Dev Beta Age" open; 100 rule bots founded and playing.
+- [ ] USER: install the Railway GitHub app on `Cloakworks-collective`,
+      limited to `woe_v1`. Then Claude connects each service to the `dev`
+      branch (deploy on push, "Wait for CI"). Until then deploys are
+      `railway up --service <name>` from this machine.
+- [ ] Revoke the spare "Development bots" operator on /admin (one was minted
+      and not kept; its key is lost, so it is inert).
 - [ ] Stop Development when nobody is testing.
 
 ## Phase 3 · Test everything on Development (not LLM bots)
