@@ -311,6 +311,9 @@ export interface Player {
    * game rules.
    */
   accountId?: string;
+  /** Its ruler gave it up for another kingdom (the keep-one choice). It
+   *  stands unmanned until the age ends. */
+  abdicated?: boolean;
   /**
    * Founded by a GUEST — an account with no real identity attached yet
    * (spec/auth.md §4). Cleared when the kingdom is saved.

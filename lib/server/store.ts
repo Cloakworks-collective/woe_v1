@@ -61,6 +61,8 @@ export interface WorldMeta {
   /** How many AI rulers and bot clans the age is meant to hold. Set by the
    *  admin before an era opens; read by the bot server (spec/ai_bots.md). */
   botPlan?: { bots?: number; botClans?: number; botClanSize?: number };
+  /** The kill switch: every AI ruler's command is refused while set. */
+  botsPaused?: boolean;
   /** The age this world belongs to (spec/ages.md). */
   ageId?: string;
   /** A beta age: free, and never sealed into the Annals. */

@@ -182,8 +182,8 @@ function thinBesieger(ctx: Ctx): boolean {
  * The orders the garrison should stand under, from what has been hitting it.
  * A key is left out when nothing seen argues for changing it. The briefing
  * says how each attack came (bombardment or assault), what it cost in regulars
- * and whether the wall was hurt, but not which engines were brought, so that
- * is all these are read from.
+ * whether the wall was hurt, and which siege engines were brought (worn or
+ * wrecked in the duel), and these are read from that.
  */
 export function standingOrders(ctx: Ctx, params: Record<string, unknown> = {}): Orders {
   const p = me(ctx.b);
@@ -201,8 +201,13 @@ export function standingOrders(ctx: Ctx, params: Record<string, unknown> = {}): 
   } else if (assaults.some((x) => x.myRegularsLost > 0)) {
     out.catapults = "troops";
   }
-  // An assault that hurt the wall brought rams: burn those first.
-  if (assaults.some((x) => x.wallDamage > 0)) out.firePots = "rams,siege_towers";
+  // Burn the engines the attackers actually brought (the briefing lists them).
+  // Older briefings without the list fall back to the guess: an assault that
+  // hurt the wall brought rams.
+  const brought = new Set(assaults.flatMap((x) => (x as { attackerEngines?: string[] }).attackerEngines ?? []));
+  const burn = (["rams", "siege_towers"] as const).filter((t) => brought.has(t));
+  if (burn.length) out.firePots = burn.join(",");
+  else if (assaults.some((x) => x.wallDamage > 0)) out.firePots = "rams,siege_towers";
   // One that won without touching the wall came over the top. Ladders and
   // ropes are what a raider can afford: the parapet's few hands go to those.
   else if (assaults.some((x) => x.mode !== "raid" && x.victor === "attacker" && !x.yielded)) out.parapet = OVER_THE_TOP;

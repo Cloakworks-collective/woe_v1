@@ -354,6 +354,16 @@ export async function buildBriefing(world: World, p: Player, sinceArg?: number) 
         theirRegularsLost: b.attackerId === p.id ? b.regularsKilled.attacker : b.regularsKilled.defender,
         wallDamage: b.wallIntegrityDamage,
         lootGold: b.loot.gold,
+        // The siege engines the attacker brought, as far as the report shows
+        // them (every engine in the duel is worn or wrecked). Garrison orders
+        // read this instead of guessing from the mode and the wall damage.
+        attackerEngines: [
+          ...new Set(
+            [...Object.entries(b.siegeGearWorn ?? {}), ...Object.entries(b.siegeGearLost ?? {})]
+              .filter(([, n]) => Number(n) > 0)
+              .map(([type]) => type),
+          ),
+        ],
       })),
     covert: (await readCovert(world, p.id, 40)).filter((r) => r.tick >= since).map(describeCovert),
     letters: [...letters.values()].slice(0, 30),

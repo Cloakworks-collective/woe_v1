@@ -68,3 +68,8 @@ export async function takeClaim(): Promise<string | null> {
   jar.delete(COOKIE);
   return guestAccountId;
 }
+
+/** Read the waiting guest without using the claim up (pages can't delete cookies). */
+export async function peekClaim(): Promise<string | null> {
+  return decodeClaim((await cookies()).get(COOKIE)?.value);
+}

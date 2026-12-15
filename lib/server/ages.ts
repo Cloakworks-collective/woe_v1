@@ -48,6 +48,9 @@ export interface AgeOpening {
   /** Whether the Royal Charter is on sale in this age. Unset: closed for a
    *  beta, open otherwise. The admin flips it (spec/premium.md). */
   salesOpen?: boolean;
+  /** Every verified player in this age holds the Charter, whatever they
+   *  bought, including those who found later. The admin flips it. */
+  charterForAll?: boolean;
 }
 
 export interface Age {
@@ -300,6 +303,19 @@ function blankAge(name: string, number: number): Age {
 /** The number the next sealed age takes: one past the highest non-beta age. */
 /** Is the Royal Charter on sale in this age? */
 export const salesOpen = (age: Age): boolean => age.opening.salesOpen ?? !age.beta;
+
+/** Does everyone in this age hold the Charter? */
+export const charterForAll = (age: Age | undefined): boolean => Boolean(age?.opening.charterForAll);
+
+/** Turn "Charter for all" on or off for an age. */
+export async function setCharterForAll(id: string, on: boolean): Promise<Age> {
+  const age = await getAge(id);
+  if (!age) throw new Error("No such age.");
+  const next = { ...age, opening: { ...age.opening, charterForAll: on } };
+  await writeAge(next);
+  invalidateAges();
+  return next;
+}
 
 /** The age that is open now, if any. */
 export async function currentOpenAge(): Promise<Age | undefined> {

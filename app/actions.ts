@@ -12,6 +12,7 @@ import { createAccount, ensureAccount } from "@/lib/server/accounts";
 import { clearSession, currentAccountId, currentPlayerId, playerIdForAccount } from "@/lib/server/auth";
 import { mintKey, revokeKey } from "@/lib/server/apiKeys";
 import { setClaimCookie, takeClaim } from "@/lib/server/claim";
+import { turnstilePasses } from "@/lib/server/turnstile";
 import { removeGuestAccount } from "@/lib/server/guestSweep";
 import { devAuthEnabled, devSignIn, sessionActor } from "@/lib/server/identity";
 import { emulatedPurchase, paymentMode } from "@/lib/server/premium";
@@ -92,6 +93,14 @@ export async function createEmpire(formData: FormData): Promise<void> {
     actor = { accountId: account.id, kind: "human", verified: false, via: "dev" };
   }
   if (!actor) toLogin("Choose how to enter first — as a guest, or by signing in.");
+  // A guest founding must pass the bot check (a signed-in player already did
+  // more than a script would).
+  if (!actor!.verified) {
+    const ip = (await headers()).get("cf-connecting-ip") ?? (await headers()).get("x-forwarded-for")?.split(",")[0];
+    if (!(await turnstilePasses(String(formData.get("cf-turnstile-response") ?? ""), ip))) {
+      toLogin("The gate's bot check did not pass. Wait for the check to finish, then try again.");
+    }
+  }
   await ensureAccount(actor!.accountId, actor!.verified);
 
   // Founding is a command, so it flows through the active write model
@@ -144,13 +153,15 @@ export async function completeSignIn(next: string): Promise<void> {
     const kingdom = playerIdForAccount(world, guestId);
     if (kingdom) {
       const r = await runCommand(kingdom, "claimEmpire", { accountId: actor!.accountId });
-      // Refused only when this account already rules an empire this age. The
-      // guest's kingdom is left where it stands and lapses with its shield.
       if (r.ok) {
         await removeGuestAccount(guestId).catch((e) => console.error("[claim]", e));
         await syncCharter(actor!.accountId).catch((e) => console.error("[charter]", e));
-      }
-      else notice = r.message ?? "";
+      } else if (playerIdForAccount(world, actor!.accountId)) {
+        // This account already rules an empire this age: let the player
+        // choose which one to keep (/save/choose). The claim is kept for it.
+        await setClaimCookie(guestId);
+        redirect("/save/choose");
+      } else notice = r.message ?? "";
     }
   }
 
@@ -260,4 +271,45 @@ export async function emulatorPurchase(formData: FormData): Promise<void> {
   if (why) redirect(`/account/premium?err=${encodeURIComponent(why)}`);
   revalidatePath("/", "layout");
   redirect(`/account/premium?ok=${encodeURIComponent("Payment accepted (test mode) — the Royal Charter is sealed!")}`);
+}
+
+// ── The keep-one choice (/save/choose) ──────────────────────────────────────
+
+/** The guest kingdom and the account's own empire, when both stand. */
+async function bothKingdoms(): Promise<{ accountId: string; guestKingdom: string; own: string } | null> {
+  const actor = await sessionActor();
+  if (!actor?.verified) return null;
+  const guestId = await takeClaim();
+  if (!guestId) return null;
+  const world = await getWorld();
+  const guestKingdom = playerIdForAccount(world, guestId);
+  const own = playerIdForAccount(world, actor.accountId);
+  if (!guestKingdom || !own || !world.players[guestKingdom]?.guest) return null;
+  return { accountId: actor.accountId, guestKingdom, own };
+}
+
+/** Keep the empire this account already rules; the guest kingdom goes now. */
+export async function keepOwnEmpire(): Promise<void> {
+  const both = await bothKingdoms();
+  if (!both) redirect("/");
+  const guestAccount = (await getWorld()).players[both!.guestKingdom]?.accountId;
+  await runCommand(both!.guestKingdom, "dismissGuest", {});
+  if (guestAccount) await removeGuestAccount(guestAccount).catch((e) => console.error("[keep-one]", e));
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+/** Keep the guest kingdom: the older empire is left unmanned, this one is saved. */
+export async function keepGuestKingdom(): Promise<void> {
+  const both = await bothKingdoms();
+  if (!both) redirect("/");
+  const guestAccount = (await getWorld()).players[both!.guestKingdom]?.accountId;
+  const off = await runCommand(both!.own, "abdicate", {});
+  if (!off.ok) redirect(`/?err=${encodeURIComponent(off.message ?? "Could not abdicate.")}`);
+  const r = await runCommand(both!.guestKingdom, "claimEmpire", { accountId: both!.accountId });
+  if (!r.ok) redirect(`/?err=${encodeURIComponent(r.message ?? "Could not save the kingdom.")}`);
+  if (guestAccount) await removeGuestAccount(guestAccount).catch((e) => console.error("[keep-one]", e));
+  await syncCharter(both!.accountId).catch((e) => console.error("[charter]", e));
+  revalidatePath("/", "layout");
+  redirect("/");
 }

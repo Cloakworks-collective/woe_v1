@@ -569,8 +569,9 @@ export function restTroops(input: Player, points: number): EngineResult {
   const gain = Math.min(want, STAMINA.MAX - p.army.stamina);
   if (gain <= 0) throw new EngineError("stamina", "The army is already fully rested");
   const foodCost = restFoodCost(p, gain);
-  if (p.resources.food < foodCost) throw new EngineError("food", "Not enough food");
-  p.resources.food -= foodCost;
+  // Loose food first, then the granary — like every other purchase.
+  if (worksRes(p, "food") < foodCost) throw new EngineError("food", "Not enough food");
+  spendOnWorksRes(p, "food", foodCost);
   p.army.stamina += gain;
   return { player: p, events: [] };
 }

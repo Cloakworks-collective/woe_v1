@@ -17,7 +17,7 @@ import {
   LIFETIME_PRODUCT_NAME,
 } from "../constants";
 import { findAccount } from "./accounts";
-import { currentOpenAge, salesOpen, type Age } from "./ages";
+import { charterForAll, currentOpenAge, salesOpen, type Age } from "./ages";
 import {
   entitlementOf,
   purchasesOf,
@@ -74,7 +74,8 @@ export async function offerFor(accountId: string): Promise<Offer> {
   // A guest cannot hold the Charter, so nothing reads as theirs (a grant
   // recorded on a guest account waits there, unused).
   const guest = Boolean(account && !account.verifiedAt);
-  const thisAge = !guest && Boolean(age && (held.lifetime || held.ages.includes(age.id)));
+  const forAll = !guest && charterForAll(age);
+  const thisAge = !guest && Boolean(age && (forAll || held.lifetime || held.ages.includes(age.id)));
   const common =
     !account ? "Sign in first."
     : !account.verifiedAt ? "Save your kingdom first: a guest cannot hold the Charter."
@@ -88,7 +89,7 @@ export async function offerFor(accountId: string): Promise<Offer> {
     thisAge,
     purchases,
     blocked: {
-      age: common ?? (!age ? "No age is open." : held.lifetime ? "Your lifetime Charter covers this age." : thisAge ? "You hold the Charter for this age." : null),
+      age: common ?? (!age ? "No age is open." : held.lifetime ? "Your lifetime Charter covers this age." : forAll ? "Everyone holds the Charter in this age." : thisAge ? "You hold the Charter for this age." : null),
       lifetime: common ?? (held.lifetime ? "You hold the lifetime Charter." : null),
     },
   };

@@ -102,11 +102,11 @@ USER, needed before auth can be finished
       `lib/server/identity.ts`. A guest's empire moves to the real account in
       `onLinkAccount`; prove it fires on Google sign-in.
       Update `spec/auth.md`.
-- [ ] Bot check on guest founding (Cloudflare Turnstile, `spec/auth.md` §4):
+- [x] Bot check on guest founding (Cloudflare Turnstile, `spec/auth.md` §4):
       `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`.
-- [ ] The keep-one choice when a guest signs in to an account that already
+- [x] The keep-one choice when a guest signs in to an account that already
       rules this age (today the existing empire stays).
-- [ ] Mark guest empires in the admin console.
+- [x] Mark guest empires in the admin console.
 
 **1c · Charter (Stripe sandbox)**
 - [x] Charter purchases recorded against the account (one age $14.99,
@@ -119,14 +119,14 @@ USER, needed before auth can be finished
 - [x] Chargebacks: `charge.dispute.created` withdraws the Charter like a
       refund; the admin can re-grant if the dispute is won.
 - [x] Stripe Tax wired behind `STRIPE_TAX=1` (`automatic_tax` on checkout).
-- [ ] Test for `paymentMode()` "off" in production.
-- [ ] **Charter for everyone in an age** (admin switch, per age). On:
+- [x] Test for `paymentMode()` "off" in production.
+- [x] **Charter for everyone in an age** (admin switch, per age). On:
       every empire in that age holds the Charter, including accounts that
       join later (at founding). Off: back to purchases and grants; paid and
       granted Charters stay. Stored on the age, checked in `holdsCharter` /
       `syncCharter`, every empire re-synced when flipped, shown in the age's
       admin view and the ledger.
-- [ ] An age picker on the per-person grant (`adminGrantCharter`,
+- [x] An age picker on the per-person grant (`adminGrantCharter`,
       `adminToggleEmpireCharter` only reach the age open now).
 
 **1d · World service ready for live play** (it holds the world in memory and
@@ -145,14 +145,14 @@ runs the tick; there is no cron)
       Then delete `/api/tick`, `vercel.json` and `CRON_SECRET`.
 
 **1e · Bots (rules only)**
-- [ ] A kill switch for all bots at once (today: revoke the operator on
+- [x] A kill switch for all bots at once (today: revoke the operator on
       `/admin`).
-- [ ] The briefing does not say which engines an attacker brought, so
+- [x] The briefing does not say which engines an attacker brought, so
       garrison orders (27) are inferred from the battle's mode and wall
       damage only.
-- [ ] Expired clan orders and requests are pruned only when a new one is made.
-- [ ] `clanInvite` does not count outstanding invitations against the Hall cap.
-- [ ] `rest` pays from loose food only, unlike every other purchase.
+- [x] Expired clan orders and requests are pruned only when a new one is made.
+- [x] `clanInvite` does not count outstanding invitations against the Hall cap.
+- [x] `rest` pays from loose food only, unlike every other purchase.
 
 **Local: `pnpm dev:all`** (2026-12-14) starts and checks Postgres, migrations,
 the world service, the web app and the bots, writing local secrets once.

@@ -247,6 +247,19 @@ export async function adminSetBotPlan(formData: FormData): Promise<void> {
   back(r.msg, r.ok);
 }
 
+/** The kill switch: halt (or resume) every AI ruler at once. Their commands
+ *  are refused while halted; their empires stand as they are. */
+export async function adminSetBotsPaused(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const paused = formData.get("paused") === "1";
+  const r = await decree((world) => {
+    world.meta.botsPaused = paused || undefined;
+    return { ok: true, msg: paused ? "Every AI ruler is halted." : "The AI rulers act again." };
+  });
+  revalidatePath("/admin");
+  back(r.msg, r.ok);
+}
+
 /** The cookie that carries a freshly minted key to the next page view, once.
  *  Never the URL: a key in a query string ends up in history and logs. */
 const OPERATOR_KEY_FLASH = "woe_admin_new_key";

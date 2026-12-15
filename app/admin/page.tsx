@@ -13,6 +13,7 @@ import {
   adminForceTicks,
   adminRevokeOperator,
   adminSetBotPlan,
+  adminSetBotsPaused,
 } from "./actions";
 import { fmt } from "@/lib/format";
 
@@ -191,6 +192,15 @@ export default async function AdminOverview({
           {aiRulers.length} AI rulers stand in this age, {aiRulers.filter((p) => p.spokenFor).length} of them
           sworn to a bot clan. The bot server founds whatever the plan below is missing.
         </p>
+        <form action={adminSetBotsPaused} className="flat-row" style={{ gap: 8, alignItems: "center", marginBottom: 8 }}>
+          <input type="hidden" name="paused" value={world.meta.botsPaused ? "0" : "1"} />
+          <span>
+            {world.meta.botsPaused ? <b>Every AI ruler is HALTED.</b> : "The AI rulers are acting."}
+          </span>
+          <button className={`flat-btn is-small ${world.meta.botsPaused ? "" : "is-danger"}`} type="submit">
+            {world.meta.botsPaused ? "Resume all AI rulers" : "Halt all AI rulers"}
+          </button>
+        </form>
         <form action={adminSetBotPlan} className="flat-row" style={{ gap: 8, flexWrap: "wrap" }}>
           <label>AI rulers <input name="bots" type="number" min={0} max={500} defaultValue={plan.bots} style={{ width: 80 }} /></label>
           <label>Bot clans <input name="botClans" type="number" min={0} max={20} defaultValue={plan.botClans} style={{ width: 60 }} /></label>

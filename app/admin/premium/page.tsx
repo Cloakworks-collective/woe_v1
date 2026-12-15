@@ -4,12 +4,12 @@
 import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { Panel } from "@/components/Panel";
 import { adminEnabled, isAdmin } from "@/lib/server/admin";
-import { currentOpenAge, salesOpen } from "@/lib/server/ages";
+import { charterForAll, currentOpenAge, listAges, salesOpen } from "@/lib/server/ages";
 import { paymentMode } from "@/lib/server/premium";
 import { allPurchases } from "@/lib/server/purchases";
 import { getWorld } from "@/lib/server/world";
 import { adminLogin } from "../actions";
-import { adminGrantCharter, adminRevokePurchase, adminSetSales } from "../premiumActions";
+import { adminGrantCharter, adminRevokePurchase, adminSetCharterForAll, adminSetSales } from "../premiumActions";
 
 export const metadata = { title: "Admin · Royal Charter" };
 export const dynamic = "force-dynamic";
@@ -28,7 +28,8 @@ export default async function AdminPremiumPage({ searchParams }: { searchParams:
     );
   }
 
-  const [age, purchases, world] = await Promise.all([currentOpenAge(), allPurchases(), getWorld()]);
+  const [age, purchases, world, ages] = await Promise.all([currentOpenAge(), allPurchases(), getWorld(), listAges()]);
+  const forAll = charterForAll(age);
   const owner = new Map(Object.values(world.players).filter((p) => p.accountId).map((p) => [p.accountId!, p.name]));
   const open = age ? salesOpen(age) : false;
   const mode = paymentMode();
@@ -56,12 +57,40 @@ export default async function AdminPremiumPage({ searchParams }: { searchParams:
       </div>
 
       <div className="flat-card">
+        <h2>Charter for all</h2>
+        {age ? (
+          <div className="flat-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <span>
+              In <b>{age.name}</b>, every player {forAll ? <b>HOLDS</b> : <>holds only what they bought or were granted, <b>not</b></>} the
+              Charter{forAll ? ", including anyone who founds later" : ""}. Guests and AI rulers are not included.
+            </span>
+            <form action={adminSetCharterForAll}>
+              <input type="hidden" name="on" value={forAll ? "0" : "1"} />
+              <button className={`flat-btn is-small ${forAll ? "is-danger" : ""}`}>{forAll ? "Turn off" : "Give everyone the Charter"}</button>
+            </form>
+          </div>
+        ) : (
+          <p>No age is open.</p>
+        )}
+        <p className="flat-hint">Turning it off leaves every paid and granted Charter where it is.</p>
+      </div>
+
+      <div className="flat-card">
         <h2>Grant the Charter</h2>
         <form action={adminGrantCharter} className="flat-row" style={{ gap: 8, flexWrap: "wrap" }}>
           <input name="who" placeholder="Empire name or account id" required />
           <select name="kind" defaultValue="age">
-            <option value="age">This age{age ? ` (${age.name})` : ""}</option>
+            <option value="age">One age</option>
             <option value="lifetime">Lifetime</option>
+          </select>
+          <select name="ageId" defaultValue={age?.id ?? ""} aria-label="Which age (for a one-age grant)">
+            {ages
+              .filter((a) => a.status !== "ended")
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.status}{a.beta ? ", beta" : ""})
+                </option>
+              ))}
           </select>
           <input name="note" placeholder="Note (optional)" />
           <button className="flat-btn is-small">Grant</button>

@@ -378,6 +378,20 @@ export function expireGuests(world: World): number {
   return gone;
 }
 
+/**
+ * Drop clan orders and asks a day after they lapse. They used to be pruned only
+ * when a new one was made, so a quiet clan carried dead ones forever. The day
+ * of grace is what the orders panel shows as "lapsed".
+ */
+export function pruneClanOrders(world: World, tick: number): void {
+  const keep = <T extends { expiresAtTick: number }>(list: T[] | undefined): T[] | undefined =>
+    list ? list.filter((x) => tick - x.expiresAtTick <= TURNS_PER_DAY) : list;
+  for (const c of Object.values(world.clans)) {
+    c.orders = keep(c.orders);
+    c.asks = keep(c.asks);
+  }
+}
+
 export function runOneTick(world: World, nowMs = Date.now()): void {
   world.meta.tickNumber += 1;
   const tick = world.meta.tickNumber;
@@ -447,6 +461,7 @@ export function runOneTick(world: World, nowMs = Date.now()): void {
   // become peace, and wars nobody is fighting lapse. Every clock involved is
   // measured in hours, so this is fine-grained enough and off the hot path.
   if (tick % TICKS_PER_HOUR === 0) settleClanPolitics(world, tick);
+  if (tick % TICKS_PER_HOUR === 0) pruneClanOrders(world, tick);
 
   // Market price history — one sample per hour, ~2 weeks kept.
   if (tick % TICKS_PER_HOUR === 0) {

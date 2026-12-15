@@ -8,7 +8,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/server/admin";
-import { currentOpenAge, setSalesOpen } from "@/lib/server/ages";
+import { currentOpenAge, getAge, setCharterForAll, setSalesOpen } from "@/lib/server/ages";
 import { purchasesOf, recordPurchase, revokePurchase, syncCharter } from "@/lib/server/purchases";
 import { getWorld } from "@/lib/server/world";
 
@@ -29,6 +29,25 @@ export async function adminSetSales(formData: FormData): Promise<void> {
   back(open ? `Charter sales are OPEN in ${age!.name}.` : `Charter sales are closed in ${age!.name}.`);
 }
 
+/** Charter for all, on or off, in the open age. Every human empire in it is
+ *  brought into step at once; those who found later get it at founding. */
+export async function adminSetCharterForAll(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const age = await currentOpenAge();
+  if (!age) back("No age is open.", false);
+  const on = formData.get("on") === "1";
+  await setCharterForAll(age!.id, on);
+  const world = await getWorld({ forceReload: true });
+  const accounts = [...new Set(Object.values(world.players).filter((p) => p.accountId && !p.isAgent).map((p) => p.accountId!))];
+  let failed = 0;
+  for (const id of accounts) await syncCharter(id).catch(() => failed++);
+  revalidatePath("/", "layout");
+  back(
+    `${on ? "Charter for all is ON" : "Charter for all is off"} in ${age!.name}; ${accounts.length - failed} empires brought into step${failed ? `, ${failed} failed` : ""}.`,
+    failed === 0,
+  );
+}
+
 /** An account id, or the name of an empire in the open age (its owner). */
 async function accountFrom(who: string): Promise<{ accountId: string; label: string } | null> {
   const q = who.trim();
@@ -47,8 +66,10 @@ export async function adminGrantCharter(formData: FormData): Promise<void> {
   const who = await accountFrom(String(formData.get("who") ?? ""));
   if (!who) back("No empire by that name in this age, and that is not an account id.", false);
   const kind = formData.get("kind") === "lifetime" ? "lifetime" : "age";
-  const age = await currentOpenAge();
-  if (kind === "age" && !age) back("No age is open to grant for.", false);
+  // Any age, not only the open one; the open age when none is picked.
+  const picked = String(formData.get("ageId") ?? "");
+  const age = picked ? await getAge(picked) : await currentOpenAge();
+  if (kind === "age" && !age) back(picked ? "No such age." : "No age is open to grant for.", false);
   await recordPurchase({
     accountId: who!.accountId,
     kind,

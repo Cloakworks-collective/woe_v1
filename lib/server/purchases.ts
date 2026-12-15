@@ -256,9 +256,18 @@ export async function syncCharter(accountId: string): Promise<void> {
   if (!p) return;
   // The age from the ages table: a world adopted from before ages existed
   // carries no ageId of its own.
-  const { currentOpenAge } = await import("./ages");
-  const ageId = (await currentOpenAge())?.id ?? world.meta.ageId;
-  const should = await accountHasCharter(accountId, ageId);
+  const { currentOpenAge, charterForAll } = await import("./ages");
+  const age = await currentOpenAge();
+  const ageId = age?.id ?? world.meta.ageId;
+  // "Charter for all" covers every verified human; guests and AI rulers are
+  // left to their own purchases (they have none).
+  let forAll = false;
+  if (charterForAll(age) && !p.isAgent) {
+    const { findAccount } = await import("./accounts");
+    const account = await findAccount(accountId);
+    forAll = Boolean(account?.verifiedAt && account.kind === "human");
+  }
+  const should = forAll || (await accountHasCharter(accountId, ageId));
   if (Boolean(p.premium) === should) return;
   await runCommand(p.id, should ? "grantCharter" : "revokeCharter", {});
 }

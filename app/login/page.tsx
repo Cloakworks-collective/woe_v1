@@ -7,6 +7,8 @@ import { RACES, RACE_NAMES } from "@/lib/constants";
 import type { Race, RaceModifiers } from "@/lib/constants/races";
 import { devVerify } from "@/app/actions";
 import { FoundingForm, RaiseButton } from "@/components/auth/FoundingForm";
+import { Turnstile } from "@/components/auth/Turnstile";
+import { turnstileSiteKey } from "@/lib/server/turnstile";
 import { SignInButtons } from "@/components/auth/SignInButtons";
 import { NEWCOMER_SHIELD_HOURS, TURN_MINUTES } from "@/lib/constants";
 import { START } from "@/lib/constants/balance";
@@ -201,6 +203,7 @@ export default async function LoginPage({
           <div className="lp-charter-row">
             <NameField />
             <RaiseButton label={returning ? "Raise the banner" : "Play now — no account"} />
+            {!returning && <Turnstile siteKey={turnstileSiteKey()} />}
           </div>
           <p className="lp-fine">
             {returning ? (

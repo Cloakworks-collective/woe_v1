@@ -357,6 +357,12 @@ export function invitePlayer(clanIn: Clan, actorId: string, target: Player, curr
   if (target.clanId) throw new EngineError("target", "They already march under a banner");
   if (invitedTo(clanIn, target.id)) throw new EngineError("invite", "They already hold your invitation");
   if (clanIn.members.length >= memberCap(clanIn)) throw new EngineError("cap", "Your Hall is full");
+  // Invitations still out count against the Hall too: otherwise a full Hall's
+  // worth of invitations could all be accepted, past the cap.
+  const outstanding = (clanIn.invites ?? []).length;
+  if (clanIn.members.length + outstanding >= memberCap(clanIn)) {
+    throw new EngineError("cap", "Your Hall has room only for the invitations already out");
+  }
   const clan = structuredClone(clanIn);
   // An invitation is leadership changing its mind — it lifts an earlier refusal
   // and answers any petition of theirs still standing.

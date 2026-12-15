@@ -208,7 +208,7 @@ const ALLOWED_AFTER_VICTORY: ReadonlySet<string> = new Set([
  */
 export const GUEST_COMMANDS: ReadonlySet<string> = new Set([
   // housekeeping and the tutorial
-  "syncPlayer", "claimEmpire", "dismissOnboarding", "finishTour", "examAnswer", "examRetake",
+  "syncPlayer", "claimEmpire", "dismissGuest", "dismissOnboarding", "finishTour", "examAnswer", "examRetake",
   // the realm
   "setTax", "assignWorkers", "recallWorkers", "build", "repairWalls", "repairBuilding",
   "setResearch", "setRecruitHour", "bank", "bankRes",
@@ -291,6 +291,9 @@ export function applyOneCommand(
     if (earlier) return { result: { ...earlier, replayed: true }, dirty: false };
   }
   if (isAgent(player)) {
+    if (world.meta.botsPaused) {
+      return { result: { ok: false, message: "The crown has halted every AI ruler." }, dirty: false };
+    }
     const slow = agentRateProblem(player);
     if (slow) return { result: { ok: false, message: slow }, dirty: true };
     // A person collects the opening charges by loading a page; an agent loads
@@ -400,6 +403,8 @@ export const INTERNAL_COMMANDS: ReadonlySet<string> = new Set([
   "revokeCharter", // …and only a refund or the admin may break it
   "syncPlayer", // page-load housekeeping
   "claimEmpire", // a guest's kingdom passing to the account that signed in
+  "dismissGuest", // the keep-one choice: the guest kingdom is let go
+  "abdicate", // the keep-one choice: the account's older empire is left unmanned
 ]);
 
 /**
@@ -500,6 +505,24 @@ function dispatch(
         detail: "📜 Your kingdom is saved. The realm beyond your walls is open to you.",
       });
       return { ok: true, message: "Your kingdom is saved." };
+    }
+    case "dismissGuest": {
+      // The keep-one choice, keeping the account's own empire: the guest
+      // kingdom goes now, exactly as it would when its 72 hours ran out.
+      if (!player.guest) throw new EngineError("guest", "Only a guest kingdom can be dismissed.");
+      if (player.accountId) (world.meta.expiredGuestAccounts ??= []).push(player.accountId);
+      delete world.players[player.id];
+      return { ok: true, message: "The guest kingdom is dismissed." };
+    }
+    case "abdicate": {
+      // The keep-one choice, keeping the guest kingdom: the account's older
+      // empire stands unmanned until the age ends, like a retired AI ruler —
+      // nothing is deleted, so no clan or battle loses its other side.
+      if (player.guest) throw new EngineError("guest", "A guest kingdom cannot abdicate.");
+      player.accountId = undefined;
+      player.abdicated = true;
+      pushInbox(world, player.id, { type: "info", detail: "👑 Your ruler has abdicated. This realm stands unmanned." });
+      return { ok: true, message: `${player.name} is left unmanned.` };
     }
     case "grantCharter": {
       if (!player.premium) {

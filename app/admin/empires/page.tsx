@@ -15,6 +15,7 @@ const FILTERS = [
   { id: "", label: "All" },
   { id: "humans", label: "Humans" },
   { id: "bots", label: "Bots" },
+  { id: "guests", label: "Guests" },
   { id: "trouble", label: "Trouble" },
   { id: "banned", label: "Banished" },
   { id: "premium", label: "Charters" },
@@ -36,6 +37,7 @@ export default async function AdminEmpiresPage({
     if (needle && !`${p.name} ${p.id} ${RACE_NAMES[p.race]}`.toLowerCase().includes(needle)) return false;
     if (only === "humans") return !p.isAgent;
     if (only === "bots") return Boolean(p.isAgent);
+    if (only === "guests") return Boolean(p.guest);
     if (only === "banned") return Boolean(p.banned);
     if (only === "premium") return Boolean(p.premium);
     if (only === "trouble") return Boolean(p.starving) || Boolean(p.banned);
@@ -110,6 +112,8 @@ export default async function AdminEmpiresPage({
                   <td>
                     <b>{p.name}</b>
                     {p.isAgent && <span className="flat-pill" style={{ marginLeft: 6 }}>AI</span>}
+                    {p.guest && <span className="flat-pill" style={{ marginLeft: 6 }} title="Unsaved: deleted when its shield runs out">guest</span>}
+                    {p.abdicated && <span className="flat-pill" style={{ marginLeft: 6 }} title="Its ruler kept another kingdom">unmanned</span>}
                     <div className="flat-hint">{settlementTitle(p)}</div>
                   </td>
                   <td>{RACE_NAMES[p.race]}</td>
